@@ -1,9 +1,9 @@
 {% load herald_tags %}{% with pagekey=p.prefix|add:"page" %}
-<form method="get" action="#{{ anchor }}" class="d-flex gap-1 flex-wrap" role="search">
+<form method="get" action="#{{ anchor }}" class="d-flex gap-1 flex-nowrap" role="search">
   {% for k, v in p.carry_params %}{% if k != field %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
   <input type="hidden" name="{{ p.prefix }}per_page" value="{{ p.per_page }}">
-  <input type="search" name="{{ field }}" value="{{ value }}" class="form-control form-control-sm" style="width: min(300px, 100%)" placeholder="{{ placeholder }}" aria-label="{{ placeholder }}">
-  <button class="btn btn-sm btn-dark"><i class="bi bi-search"></i> Search</button>
+  <input type="search" name="{{ field }}" value="{{ value }}" class="form-control form-control-sm" style="width: 280px; max-width: 50vw" placeholder="{{ placeholder }}" aria-label="{{ placeholder }}">
+  <button class="btn btn-sm btn-dark text-nowrap"><i class="bi bi-search"></i> Search</button>
   {% if value %}<a class="btn btn-sm btn-outline-secondary" href="{% qs_pairs field None pagekey None %}#{{ anchor }}">Clear</a>{% endif %}
 </form>
 {% endwith %}
