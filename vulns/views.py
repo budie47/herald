@@ -383,6 +383,9 @@ def _detail_vulns(request, app_id):
     return filter_vulns(vulns_for_app(app_id), params), params
 
 
+ACCOUNT_PREFIX = "acct_"
+
+
 @login_required
 def app_detail(request, app_id):
     if not can_view_app(request.user, app_id):
@@ -403,6 +406,14 @@ def app_detail(request, app_id):
     for account in cloud_accounts:
         account.app_open = open_by_account.get(account.pk, 0)
         account.is_assigned = bool(app and account.application_id == app.pk)
+    account_total = len(cloud_accounts)
+    account_q = (request.GET.get("acct_q") or "").strip()
+    if account_q:
+        needle = account_q.lower()
+        cloud_accounts = [
+            a for a in cloud_accounts
+            if any(needle in (value or "").lower() for value in (a.account_name, a.account_id, a.provider))
+        ]
     follow_up = None
     follow_up_events = []
     if app:
@@ -412,7 +423,11 @@ def app_detail(request, app_id):
         "follow_up_events": follow_up_events,
         "response_form": ResponseForm(initial={"responded_on": timezone.localdate()}),
         "followup_days": AppSettings.load().followup_overdue_days,
-        "cloud_accounts": sorted(cloud_accounts, key=lambda a: (-a.app_open, a.account_name)),
+        "accounts": paginate(
+            request, sorted(cloud_accounts, key=lambda a: (-a.app_open, a.account_name)), "10", ACCOUNT_PREFIX
+        ),
+        "account_total": account_total,
+        "account_q": account_q,
         "app": app,
         "app_id": app_id,
         "summary": summary,

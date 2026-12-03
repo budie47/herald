@@ -21,16 +21,17 @@
 
 {% if app %}{% include "vulns/_follow_up.html" %}{% endif %}
 
-<div class="card mb-3"><div class="card-body">
+<div class="card mb-3" id="servers"><div class="card-body">
   <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-    <h2 class="h6 mb-0">Servers <span class="text-muted fw-normal small">({{ server_total|intcomma }})</span></h2>
-    {% if server_total > servers|length %}<a class="small" href="{% url 'server_list' %}?state=all&amp;app={{ app_id|urlencode }}">Show all {{ server_total|intcomma }} servers</a>{% endif %}
+    <h2 class="h6 mb-0">Servers <span class="text-muted fw-normal small">({% if server_q %}{{ server_page.page.paginator.count|intcomma }} of {% endif %}{{ server_total|intcomma }})</span>
+      {% if server_total %}<a class="small fw-normal ms-2" href="{% url 'server_list' %}?state=all&amp;app={{ app_id|urlencode }}">Open in the Servers list</a>{% endif %}</h2>
+    {% if server_total > 10 or server_q %}{% include "_list_search.html" with p=server_page field="srv_q" value=server_q anchor="servers" placeholder="Server name, FQDN, IP, environment, class or OS" %}{% endif %}
   </div>
   <div class="table-responsive">
   <table class="table table-sm align-middle mb-0 small">
     <thead><tr><th>Server</th><th>Class</th><th>Environment</th><th>OS</th><th>IP address</th><th>How it is linked</th><th class="text-end">Open</th><th class="text-end">Critical</th><th class="text-end">High</th><th class="text-end">KEV</th></tr></thead>
     <tbody>
-    {% for s in servers %}
+    {% for s in server_page.page %}
       <tr>
         <td><a href="{% url 'server_detail' s.pk %}">{{ s.name }}</a></td>
         <td>{{ s.server_class|default:"—" }}</td>
@@ -43,10 +44,11 @@
         <td class="text-end">{{ s.high_open }}</td>
         <td class="text-end {% if s.kev_open %}text-danger fw-semibold{% endif %}">{{ s.kev_open }}</td>
       </tr>
-    {% empty %}<tr><td colspan="10" class="text-muted">No servers belong to this App ID.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="10" class="text-muted">{% if server_q %}No servers match “{{ server_q }}”.{% else %}No servers belong to this App ID.{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>
   </div>
+  {% if server_page.page.paginator.count > 10 %}{% include "_sub_pagination.html" with p=server_page anchor="servers" %}{% endif %}
 </div></div>
 
 <div class="card"><div class="card-body">

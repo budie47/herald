@@ -20,13 +20,16 @@
 
 {% if app %}{% include "vulns/_follow_up.html" %}{% endif %}
 
-<div class="card mb-3"><div class="card-body">
-  <h2 class="h6">Cloud accounts <span class="text-muted fw-normal small">({{ cloud_accounts|length }})</span></h2>
+<div class="card mb-3" id="cloud-accounts"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+    <h2 class="h6 mb-0">Cloud accounts <span class="text-muted fw-normal small">({% if account_q %}{{ accounts.page.paginator.count }} of {% endif %}{{ account_total }})</span></h2>
+    {% if account_total > 10 or account_q %}{% include "_list_search.html" with p=accounts field="acct_q" value=account_q anchor="cloud-accounts" placeholder="Account name, account ID or provider" %}{% endif %}
+  </div>
   <div class="table-responsive">
   <table class="table table-sm align-middle mb-0 small">
     <thead><tr><th>Provider</th><th>Account name</th><th>Account ID</th><th>How it is linked</th><th class="text-end">Open for this app</th></tr></thead>
     <tbody>
-    {% for a in cloud_accounts %}
+    {% for a in accounts.page %}
       <tr>
         <td>{{ a.provider|default:"—" }}</td>
         <td>{% url 'account_detail' a.account_id as account_href %}{% if user.can_assign_accounts and account_href %}<a href="{{ account_href }}">{{ a.account_name }}</a>{% else %}{{ a.account_name }}{% endif %}</td>
@@ -34,10 +37,11 @@
         <td>{% if a.is_assigned %}<span class="badge text-bg-primary">assigned</span>{% else %}<span class="badge text-bg-secondary">tagged alerts</span>{% endif %}</td>
         <td class="text-end">{{ a.app_open }}</td>
       </tr>
-    {% empty %}<tr><td colspan="5" class="text-muted">No cloud accounts are linked yet.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="5" class="text-muted">{% if account_q %}No cloud accounts match “{{ account_q }}”.{% else %}No cloud accounts are linked yet.{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>
   </div>
+  {% if accounts.page.paginator.count > 10 %}{% include "_sub_pagination.html" with p=accounts anchor="cloud-accounts" %}{% endif %}
 </div></div>
 
 <div class="card"><div class="card-body">

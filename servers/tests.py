@@ -10,7 +10,7 @@ from openpyxl import Workbook
 from accounts.models import Role, User
 from core.models import AppSettings
 from vulns import followups
-from vulns.models import CONTAINERS, SERVERS, AlertSummary, Application, FollowUp, Job, Notification
+from vulns.models import CONTAINERS, SERVERS, AlertSummary, Application, CloudAccount, FollowUp, Job, Notification
 from vulns.notify import NotificationNotAllowed
 from vulns.parsing import FileFormatError
 
@@ -530,6 +530,46 @@ class ApplicationTabTests(Base):
         user = User.objects.create_user("u@example.com", "pw-Example-123", role=Role.objects.get(key=Role.USER))
         self.client.force_login(user)
         self.assertNotContains(self.client.get("/applications/"), "Cloud Accounts")
+
+
+class AppPageListTests(Base):
+    """The cloud account list on an app's Containers tab and the server list on its Servers tab."""
+
+    def setUp(self):
+        super().setUp()
+        load_cmdb(self.admin, *[cmdb(f"web-{n:02d}", "APP-L", env="Test" if n == 7 else "Production") for n in range(1, 13)])
+        self.app = Application.objects.get(app_id="APP-L")
+        for n in range(1, 13):
+            CloudAccount.objects.create(
+                account_id=f"1000000000{n:02d}", account_name=f"payments-{n:02d}", provider="AWS", application=self.app
+            )
+        self.client.force_login(self.admin)
+
+    def test_servers_are_paged_and_searchable(self):
+        page = self.client.get("/applications/APP-L/servers/")
+        self.assertEqual(len(page.context["server_page"]["page"]), 10)
+        self.assertContains(page, 'name="srv_q"')
+        self.assertContains(page, "srv_page=2#servers")
+        second = self.client.get("/applications/APP-L/servers/?srv_page=2&status=all")
+        self.assertEqual(len(second.context["server_page"]["page"]), 2)
+        self.assertEqual(second.context["params"]["status"], "all")  # the finding filters are untouched
+        found = self.client.get("/applications/APP-L/servers/?srv_q=WEB-03")
+        self.assertEqual([s.name for s in found.context["server_page"]["page"]], ["web-03"])
+        self.assertContains(found, "(1 of 12)")
+        by_env = self.client.get("/applications/APP-L/servers/?srv_q=test")
+        self.assertEqual([s.name for s in by_env.context["server_page"]["page"]], ["web-07"])
+        self.assertContains(self.client.get("/applications/APP-L/servers/?srv_q=nothing"), "No servers match")
+
+    def test_cloud_accounts_are_paged_and_searchable(self):
+        page = self.client.get("/applications/APP-L/")
+        self.assertEqual(len(page.context["accounts"]["page"]), 10)
+        self.assertContains(page, 'name="acct_q"')
+        self.assertEqual(len(self.client.get("/applications/APP-L/?acct_page=2").context["accounts"]["page"]), 2)
+        found = self.client.get("/applications/APP-L/?acct_q=100000000005")
+        self.assertEqual([a.account_name for a in found.context["accounts"]["page"]], ["payments-05"])
+        self.assertContains(found, "(1 of 12)")
+        self.assertEqual(self.client.get("/applications/APP-L/?acct_q=PAYMENTS-1").context["accounts"]["page"].paginator.count, 3)
+        self.assertContains(self.client.get("/applications/APP-L/?acct_q=nothing"), "No cloud accounts match")
 
 
 class AccessAndPageTests(Base):

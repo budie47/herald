@@ -83,22 +83,27 @@ def scoped_followups(user, module=None):
     return qs if ids is None else qs.filter(application__app_id__in=ids)
 
 
-def paginate(request, items, default="25"):
-    """Page-number paging for short lists. "All" is offered only while the list stays small."""
+def paginate(request, items, default="25", prefix=""):
+    """Page-number paging for short lists. "All" is offered only while the list stays small.
+
+    A prefix gives a second list on the same page its own parameters, such as acct_page and acct_per_page.
+    """
+    page_key, size_key = f"{prefix}page", f"{prefix}per_page"
     total = len(items) if isinstance(items, list) else items.count()
     sizes = PAGE_SIZES + ["all"] if total <= ALL_ROWS_LIMIT else PAGE_SIZES
-    per_page = request.GET.get("per_page", default)
+    per_page = request.GET.get(size_key, default)
     if per_page not in sizes:
         per_page = default
     paginator = Paginator(items, max(total, 1) if per_page == "all" else int(per_page))
-    page = paginator.get_page(request.GET.get("page"))
+    page = paginator.get_page(request.GET.get(page_key))
     return {
+        "prefix": prefix,
         "page": page,
         "per_page": per_page,
         "page_sizes": sizes,
         "page_range": paginator.get_elided_page_range(page.number, on_each_side=2, on_ends=1),
         "carry_params": [
-            (k, v) for k in request.GET for v in request.GET.getlist(k) if k not in ("page", "per_page")
+            (k, v) for k in request.GET for v in request.GET.getlist(k) if k not in (page_key, size_key)
         ],
     }
 

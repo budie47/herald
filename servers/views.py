@@ -36,7 +36,7 @@ REJECTED_SAMPLE = 200
 SERVER_STATES = [
     ("findings", "With open vulnerabilities"), ("unassigned", "Unassigned"), ("not_in_cmdb", "Not in CMDB"), ("all", "All"),
 ]
-APP_SERVER_LIMIT = 50
+SERVER_PREFIX = "srv_"
 
 
 def _choices(qs, field):
@@ -212,6 +212,13 @@ def app_servers(request, app_id):
     summary = summary_totals(app_summary)
     findings, params = _app_findings(request, app_id)
     servers = Server.objects.filter(app_id=app_id).order_by("-kev_open", "-critical_open", "-open_count", "name_key")
+    server_q = (request.GET.get("srv_q") or "").strip()
+    shown = servers
+    if server_q:
+        shown = servers.filter(
+            Q(name__icontains=server_q) | Q(fqdn__icontains=server_q) | Q(ip_address__icontains=server_q)
+            | Q(environment__icontains=server_q) | Q(server_class__icontains=server_q) | Q(os__icontains=server_q)
+        )
     follow_up, events = followup_context(request, app, SERVERS) if app else (None, [])
     context = {
         **paginate(request, findings),
@@ -220,8 +227,9 @@ def app_servers(request, app_id):
         "module": SERVERS,
         "summary": summary,
         "severity_counts": [(s, summary[s.lower()]) for s in SEVERITY_ORDER],
-        "servers": servers[:APP_SERVER_LIMIT],
+        "server_page": paginate(request, shown, "10", SERVER_PREFIX),
         "server_total": servers.count(),
+        "server_q": server_q,
         "follow_up": follow_up,
         "follow_up_events": events,
         "response_form": ResponseForm(initial={"responded_on": timezone.localdate()}),

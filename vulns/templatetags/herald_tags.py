@@ -20,6 +20,19 @@ def qs(context, **kwargs):
 
 
 @register.simple_tag(takes_context=True)
+def qs_pairs(context, *pairs):
+    """Like qs, for parameter names built in the template: {% qs_pairs "acct_page" 2 "acct_q" None %}."""
+    params = context["request"].GET.copy()
+    for key, value in zip(pairs[::2], pairs[1::2]):
+        if value is None or value == "":
+            params.pop(key, None)
+        else:
+            params[key] = value
+    encoded = params.urlencode()
+    return f"?{encoded}" if encoded else "?"
+
+
+@register.simple_tag(takes_context=True)
 def active(context, *prefixes):
     match = getattr(context["request"], "resolver_match", None)
     name = (match.url_name if match else "") or ""

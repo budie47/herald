@@ -1,0 +1,16 @@
+{% load herald_tags %}{% with pagekey=p.prefix|add:"page" sizekey=p.prefix|add:"per_page" page=p.page %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
+  <div class="small text-muted">{% if page.paginator.count %}Showing {{ page.start_index }}–{{ page.end_index }} of {{ page.paginator.count }}{% else %}Nothing to show{% endif %}</div>
+  <div class="d-flex align-items-center gap-2">
+    <span class="small text-muted">Per page</span>
+    <ul class="pagination pagination-sm mb-0">{% for size in p.page_sizes %}<li class="page-item {% if size == p.per_page %}active{% endif %}"><a class="page-link" href="{% qs_pairs sizekey size pagekey None %}#{{ anchor }}">{{ size|capfirst }}</a></li>{% endfor %}</ul>
+    {% if page.paginator.num_pages > 1 %}
+    <ul class="pagination pagination-sm mb-0">
+      <li class="page-item {% if not page.has_previous %}disabled{% endif %}"><a class="page-link" href="{% if page.has_previous %}{% qs_pairs pagekey page.previous_page_number %}#{{ anchor }}{% else %}#{% endif %}" aria-label="Previous page">&laquo;</a></li>
+      {% for n in p.page_range %}{% if n == page.paginator.ELLIPSIS %}<li class="page-item disabled"><span class="page-link">…</span></li>{% else %}<li class="page-item {% if n == page.number %}active{% endif %}"><a class="page-link" href="{% qs_pairs pagekey n %}#{{ anchor }}">{{ n }}</a></li>{% endif %}{% endfor %}
+      <li class="page-item {% if not page.has_next %}disabled{% endif %}"><a class="page-link" href="{% if page.has_next %}{% qs_pairs pagekey page.next_page_number %}#{{ anchor }}{% else %}#{% endif %}" aria-label="Next page">&raquo;</a></li>
+    </ul>
+    {% endif %}
+  </div>
+</div>
+{% endwith %}
