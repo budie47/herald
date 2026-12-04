@@ -87,11 +87,11 @@ def _continue_batch(job, message):
     if batch is None or batch.status == SendBatch.DONE:
         return
     batches.resolve_interrupted(batch, f"{batches.INTERRUPTED} The worker reported: {message}"[:2000])
-    if batch.items.filter(status=SendItem.WAITING).exists():
-        enqueue(SEND_BATCH, {"batch": batch.pk}, batch.created_by)
-    else:
+    if not batch.items.filter(status=SendItem.WAITING).exists():
         batch.status, batch.finished_at = SendBatch.DONE, timezone.now()
         batch.save(update_fields=["status", "finished_at"])
+    elif batch.status != SendBatch.PAUSED:
+        batches.requeue(batch)
 
 
 def run(job):

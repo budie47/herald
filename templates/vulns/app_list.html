@@ -51,7 +51,7 @@
   {% if user.is_admin %}
   <div class="d-flex align-items-center gap-2 mb-2">
     <input type="hidden" name="module" value="{{ tab }}">
-    <button class="btn btn-sm btn-outline-primary" id="bulk-btn" disabled onclick="return confirm('Send {{ noun }} vulnerabilities to the support teams of the selected applications? Apps with an open {{ noun }} follow-up get a reminder.')"><i class="bi bi-envelope"></i> Send {{ noun }} vulnerabilities to support (<span id="bulk-count">0</span>)</button>
+    <button class="btn btn-sm btn-outline-primary" id="bulk-btn" disabled formaction="{% url 'app_notify_preview' %}"><i class="bi bi-envelope"></i> Send {{ noun }} vulnerabilities to support (<span id="bulk-count">0</span>)</button>
     <input type="text" name="remark" class="form-control form-control-sm w-auto flex-grow-1" style="max-width: 340px" placeholder="Optional remark" aria-label="Optional remark">
     <div class="form-check small mb-0"><input class="form-check-input" type="checkbox" name="include_in_email" id="bulk-include"><label class="form-check-label" for="bulk-include">Include in email</label></div>
     <span class="small text-muted">Only registered apps with a team email can be selected.</span>

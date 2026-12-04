@@ -44,7 +44,7 @@ def _attach(message, app, base_name):
     )
 
 
-def send_server_notification(app, user, kind, to, cc=(), follow_up=None, remark="", escalation=None):
+def send_server_notification(app, user, kind, to, cc=(), follow_up=None, remark="", escalation=None, connection=None):
     """Emails the application's open server vulnerabilities and logs the attempt, whether it worked or not."""
     if app is None:
         raise NotificationNotAllowed("This App ID is not registered.")
@@ -98,7 +98,7 @@ def send_server_notification(app, user, kind, to, cc=(), follow_up=None, remark=
         f"[Herald] {SUBJECT_PREFIX.get(kind, '')}{app.app_id}: {total} open server vulnerabilities "
         f"({counts['past_slo']} past SLO{', ' + str(counts['kev']) + ' actively exploited' if counts['kev'] else ''})"
     )
-    message = EmailMultiAlternatives(subject=subject, to=list(to), cc=list(cc))
+    message = EmailMultiAlternatives(subject=subject, to=list(to), cc=list(cc), connection=connection)
     context["attached"], attachment = _attach(message, app, f"{app.app_id}_open_server_vulnerabilities_{now:%Y%m%d}")
     message.body = render_to_string("emails/server_notification.txt", context)
     message.attach_alternative(render_to_string("emails/server_notification.html", context), "text/html")

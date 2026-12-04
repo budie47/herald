@@ -1,4 +1,4 @@
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from .crypto import decrypt, encrypt
@@ -65,6 +65,11 @@ class EmailSettings(SingletonModel):
     max_attachment_mb = models.PositiveIntegerField(
         "Largest email attachment (MB)", default=10, validators=[MinValueValidator(1)],
         help_text="Larger CSVs are zipped. If still too large, the email links to a signed-in download instead.",
+    )
+    emails_per_minute = models.PositiveIntegerField(
+        "Emails per minute", default=20, db_default=20, validators=[MinValueValidator(1), MaxValueValidator(600)],
+        help_text="The most emails a bulk send sends in a minute. Microsoft 365 allows about 30, so 20 is safe for it. "
+        "A relay you control can usually take more.",
     )
     updated_at = models.DateTimeField(auto_now=True)
 

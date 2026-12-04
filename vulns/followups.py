@@ -33,44 +33,58 @@ def _event(follow_up, kind, user, remark="", include=False, notification=None, *
     )
 
 
-@transaction.atomic
-def notify_support(app, user, remark="", include=False, module=CONTAINERS):
-    """Opens a follow-up, or sends a reminder on the one already open for this module."""
+def notify_support(app, user, remark="", include=False, module=CONTAINERS, connection=None):
+    """Opens a follow-up, or sends a reminder on the one already open for this module.
+
+    The application is locked only to decide who gets the email and, afterwards, to record the result. It is not
+    locked while the email is built and sent, so a slow mail server doesn't hold up other work on the application.
+    """
     if app is None:
         raise NotificationNotAllowed("This App ID is not registered.")
-    app = Application.objects.select_for_update().get(pk=app.pk)
-    support = app.support_email_list()
-    if not support:
-        raise NotificationNotAllowed(f"{app.app_id} has no team email. Add one to the application first.")
+    with transaction.atomic():
+        app = Application.objects.select_for_update().get(pk=app.pk)
+        support = app.support_email_list()
+        if not support:
+            raise NotificationNotAllowed(f"{app.app_id} has no team email. Add one to the application first.")
+        follow_up = FollowUp.objects.filter(application=app, module=module).exclude(status=FollowUp.CLOSED).first()
+        if follow_up and follow_up.status == FollowUp.ESCALATED:
+            to, cc = _owner_recipients(app)
+        else:
+            to, cc = support, unique_emails(app.extra_email_list(), exclude=support)
+        kind = Notification.REMINDER if follow_up else Notification.SUPPORT
+    log = _sender(module)(
+        app, user, kind, to, cc, follow_up=follow_up, remark=remark if include else "", connection=connection
+    )
+    if log.status != Notification.SENT:
+        return log
+    with transaction.atomic():
+        return _record_sent(app, user, remark, include, module, log)
 
+
+def _record_sent(app, user, remark, include, module, log):
+    """Opens the follow-up, or counts a reminder on the open one. Re-read under the lock, because another send for
+    this application may have opened a follow-up while this email was going out."""
+    Application.objects.select_for_update().get(pk=app.pk)
     follow_up = (
         FollowUp.objects.select_for_update().filter(application=app, module=module).exclude(status=FollowUp.CLOSED).first()
     )
-    if follow_up and follow_up.status == FollowUp.ESCALATED:
-        to, cc = _owner_recipients(app)
-    else:
-        to, cc = support, unique_emails(app.extra_email_list(), exclude=support)
-    kind = Notification.REMINDER if follow_up else Notification.SUPPORT
-    log = _sender(module)(app, user, kind, to, cc, follow_up=follow_up, remark=remark if include else "")
-    if log.status != Notification.SENT:
-        return log
-
     now = timezone.now()
     if follow_up is None:
         follow_up = FollowUp.objects.create(
             application=app, app_id=app.app_id, module=module, opened_at=now, opened_by=user, waiting_since=now,
             first_vuln_count=log.vuln_count,
         )
+        _event(follow_up, FollowUpEvent.SENT, user, remark, include, log)
+    else:
+        follow_up.reminder_count += 1
+        if follow_up.status == FollowUp.RESPONDED:  # a new request after the last answer starts a new wait
+            follow_up.status = FollowUp.WAITING
+            follow_up.waiting_since = now
+        follow_up.save(update_fields=["reminder_count", "status", "waiting_since"])
+        _event(follow_up, FollowUpEvent.REMINDER, user, remark, include, log)
+    if log.follow_up_id != follow_up.pk:
         log.follow_up = follow_up
         log.save(update_fields=["follow_up"])
-        _event(follow_up, FollowUpEvent.SENT, user, remark, include, log)
-        return log
-    follow_up.reminder_count += 1
-    if follow_up.status == FollowUp.RESPONDED:  # a new request after the last answer starts a new wait
-        follow_up.status = FollowUp.WAITING
-        follow_up.waiting_since = now
-    follow_up.save(update_fields=["reminder_count", "status", "waiting_since"])
-    _event(follow_up, FollowUpEvent.REMINDER, user, remark, include, log)
     return log
 
 

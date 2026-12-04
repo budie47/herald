@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Check before sending{% endblock %}
+{% block content %}
+<a class="small" href="{{ next }}">&larr; Back to Applications</a>
+<h1 class="h3 mb-3">Send {% if plan.module == "servers" %}server{% else %}container{% endif %} vulnerabilities to {{ plan.app_ids|length|intcomma }} application{{ plan.app_ids|length|pluralize }}?</h1>
+<div class="card mb-3" style="max-width: 980px"><div class="card-body">
+  <div class="row g-2 mb-3 row-cols-2 row-cols-md-4">
+    <div class="col"><div class="border rounded p-2 h-100"><div class="stat">{{ plan.first|length|intcomma }}</div><div class="small text-muted">first email to the support team</div></div></div>
+    <div class="col"><div class="border rounded p-2 h-100"><div class="stat">{{ plan.reminders|intcomma }}</div><div class="small text-muted">reminder{% if plan.escalated %}s, {{ plan.escalated|length }} of them to the owner (escalated){% else %}s on an open follow-up{% endif %}</div></div></div>
+    <div class="col"><div class="border rounded p-2 h-100"><div class="stat {% if plan.skipped_total %}text-warning{% endif %}">{{ plan.skipped_total|intcomma }}</div><div class="small text-muted">will be skipped</div></div></div>
+    <div class="col"><div class="border rounded p-2 h-100"><div class="stat">{% if plan.to_send %}~{{ plan.minutes }} min{% else %}—{% endif %}</div><div class="small text-muted">at {{ plan.per_minute }} emails a minute</div></div></div>
+  </div>
+
+  {% if plan.skip_rows %}
+  <h2 class="h6">Skipped</h2>
+  <ul class="small">
+    {% for reason, ids in plan.skip_rows %}<li><strong>{{ ids|length }}</strong> {{ reason }}: {% for app_id in ids|slice:":12" %}{{ app_id }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if ids|length > 12 %} and {{ ids|length|add:"-12" }} more{% endif %}</li>{% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if plan.largest %}
+  <h2 class="h6">Largest lists</h2>
+  <p class="small mb-1">Each email attaches all of that application's open vulnerabilities. A file over {{ plan.max_attachment_mb }} MB is zipped, and if still too large, the email links to a download instead.</p>
+  <ul class="small">{% for n, app_id in plan.largest %}<li>{{ app_id }}: {{ n|intcomma }} open vulnerabilit{{ n|pluralize:"y,ies" }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  {% if remark %}<p class="small"><strong>Remark</strong> ({% if include %}included in the email{% else %}internal only{% endif %}): {{ remark }}</p>{% endif %}
+
+  <form method="post" action="{% url 'app_notify_bulk' %}" class="d-flex gap-2 align-items-center flex-wrap">{% csrf_token %}
+    {% for app_id in plan.app_ids %}<input type="hidden" name="app_ids" value="{{ app_id }}">{% endfor %}
+    <input type="hidden" name="module" value="{{ plan.module }}">
+    <input type="hidden" name="remark" value="{{ remark }}">
+    {% if include %}<input type="hidden" name="include_in_email" value="on">{% endif %}
+    <button class="btn btn-primary" {% if not plan.to_send %}disabled{% endif %}><i class="bi bi-send"></i> Start sending {{ plan.to_send|intcomma }} email{{ plan.to_send|pluralize }}</button>
+    <a class="btn btn-outline-secondary" href="{{ next }}">Cancel</a>
+    <span class="small text-muted">You'll see each email as it goes out, and can pause or cancel the rest.</span>
+  </form>
+  {% if not plan.to_send %}<p class="small text-muted mt-2 mb-0">None of these applications can be emailed right now.</p>{% endif %}
+</div></div>
+{% endblock %}

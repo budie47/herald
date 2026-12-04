@@ -21,7 +21,7 @@
         <td class="text-end {% if b.failed %}text-danger fw-semibold{% endif %}">{{ b.failed|intcomma }}</td>
         <td class="text-end">{{ b.skipped|intcomma }}</td>
         <td class="text-end {% if b.check %}text-warning fw-semibold{% endif %}">{{ b.check|intcomma }}</td>
-        <td class="nowrap">{% if b.status == "done" %}{% if b.failed or b.check %}<span class="badge text-bg-warning">Done, needs attention</span>{% else %}<span class="badge text-bg-success">Done</span>{% endif %}{% elif b.status == "running" %}<span class="badge text-bg-primary">Sending</span>{% else %}<span class="badge text-bg-secondary">Waiting to start</span>{% endif %}</td>
+        <td class="nowrap">{% if b.status == "done" %}{% if b.failed or b.check %}<span class="badge text-bg-warning">Done, needs attention</span>{% else %}<span class="badge text-bg-success">Done</span>{% endif %}{% elif b.status == "running" %}<span class="badge text-bg-primary">Sending</span>{% elif b.status == "paused" %}<span class="badge text-bg-warning">Paused</span>{% else %}<span class="badge text-bg-secondary">Waiting to start</span>{% endif %}</td>
       </tr>
     {% empty %}<tr><td colspan="10" class="text-muted">No bulk sends yet. Tick applications on the <a href="{% url 'app_list' %}">Applications</a> page to send to several at once.</td></tr>{% endfor %}
     </tbody>

@@ -22,7 +22,7 @@ class EmailSettingsForm(BootstrapMixin, forms.ModelForm):
 
     class Meta:
         model = EmailSettings
-        fields = ["host", "port", "security", "username", "sender", "max_attachment_mb"]
+        fields = ["host", "port", "security", "username", "sender", "max_attachment_mb", "emails_per_minute"]
 
     def save(self, commit=True):
         cfg = super().save(commit=False)

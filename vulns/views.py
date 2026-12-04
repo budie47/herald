@@ -620,6 +620,24 @@ def app_notify(request, app_id):
 
 @admin_required
 @require_POST
+def notify_preview(request):
+    """The check before a bulk send: who gets a first email, a reminder, or nothing, and how long it will take."""
+    app_ids = request.POST.getlist("app_ids")
+    if not app_ids:
+        messages.warning(request, "Tick at least one application to notify.")
+        return _back(request, "app_list")
+    remark, include = _remark(request)
+    context = {
+        "plan": batches.preview(app_ids, request.POST.get("module")),
+        "remark": remark,
+        "include": include,
+        "next": _safe_next(request) or reverse("app_list"),
+    }
+    return render(request, "vulns/notify_preview.html", context)
+
+
+@admin_required
+@require_POST
 def notify_bulk(request):
     app_ids = request.POST.getlist("app_ids")
     if not app_ids:
@@ -707,7 +725,7 @@ def _followup_back(follow_up):
 
 BATCH_FILTERS = [
     ("", "All"), (SendItem.WAITING, "Waiting"), (SendItem.SENT, "Sent"), (SendItem.FAILED, "Failed"),
-    (SendItem.SKIPPED, "Skipped"), (SendItem.CHECK, "Check"),
+    (SendItem.SKIPPED, "Skipped"), (SendItem.CHECK, "Check"), (SendItem.CANCELLED, "Cancelled"),
 ]
 
 
@@ -715,8 +733,60 @@ BATCH_FILTERS = [
 def notification_batches(request):
     finished = {status: Count("items", filter=Q(items__status=status)) for status in SendItem.FINISHED}
     batch_rows = SendBatch.objects.select_related("created_by").annotate(**finished).order_by("-id")
-    context = {**paginate(request, batch_rows), "running": SendBatch.objects.exclude(status=SendBatch.DONE).count()}
+    context = {**paginate(request, batch_rows), "running": SendBatch.objects.filter(status__in=[SendBatch.QUEUED, SendBatch.RUNNING]).count()}
     return render(request, "vulns/notification_batches.html", context)
+
+
+def _batch_action(request, pk, action):
+    batch = get_object_or_404(SendBatch, pk=pk)
+    message = action(batch)
+    if message:
+        messages.success(request, message)
+    return redirect("notification_batch", pk=pk)
+
+
+@admin_required
+@require_POST
+def batch_pause(request, pk):
+    return _batch_action(request, pk, lambda b: (
+        "Paused. The email being sent now finishes; the rest waits until you resume."
+        if batches.pause(b).status == SendBatch.PAUSED else None
+    ))
+
+
+@admin_required
+@require_POST
+def batch_resume(request, pk):
+    return _batch_action(request, pk, lambda b: "Sending again." if b.status == SendBatch.PAUSED and batches.resume(b) else None)
+
+
+@admin_required
+@require_POST
+def batch_cancel(request, pk):
+    def cancel(batch):
+        n = batches.cancel(batch, request.user)
+        return f"Cancelled {n} email{'s' if n != 1 else ''} not sent yet." if n else "Nothing was waiting to be sent."
+
+    return _batch_action(request, pk, cancel)
+
+
+@admin_required
+@require_POST
+def batch_retry(request, pk):
+    def retry(batch):
+        n = batches.retry_failed(batch)
+        return f"Sending {n} failed email{'s' if n != 1 else ''} again." if n else "No failed emails to send again."
+
+    return _batch_action(request, pk, retry)
+
+
+@admin_required
+@require_POST
+def batch_send_again(request, pk, item_pk):
+    item = get_object_or_404(SendItem, pk=item_pk, batch_id=pk)
+    if batches.send_again(item):
+        messages.success(request, f"Sending to {item.app_id} again.")
+    return redirect("notification_batch", pk=pk)
 
 
 @view_all_required
@@ -768,7 +838,7 @@ def notification_log(request):
         "modules": MODULE_CHOICES,
         "followup_statuses": FollowUp.STATUS_CHOICES,
         "cutoff": followup_cutoff(),
-        "running": SendBatch.objects.exclude(status=SendBatch.DONE).count() if request.user.can_view_all else 0,
+        "running": SendBatch.objects.filter(status__in=[SendBatch.QUEUED, SendBatch.RUNNING]).count() if request.user.can_view_all else 0,
     }
     return render(request, "vulns/notification_log.html", context)
 

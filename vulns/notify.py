@@ -111,7 +111,7 @@ def attach_open_vulns(message, app, base_name):
 SUBJECT_PREFIX = {Notification.REMINDER: "Reminder: ", Notification.ESCALATION: "ESCALATION: "}
 
 
-def send_app_notification(app, user, kind, to, cc=(), follow_up=None, remark="", escalation=None):
+def send_app_notification(app, user, kind, to, cc=(), follow_up=None, remark="", escalation=None, connection=None):
     """Emails the open vulnerabilities and logs the attempt, whether it worked or not."""
     if app is None:
         raise NotificationNotAllowed("This App ID is not registered.")
@@ -163,7 +163,7 @@ def send_app_notification(app, user, kind, to, cc=(), follow_up=None, remark="",
         f"[Herald] {SUBJECT_PREFIX.get(kind, '')}{app.app_id}: {total} open container vulnerabilities "
         f"({counts['past_slo']} past SLO)"
     )
-    message = EmailMultiAlternatives(subject=subject, to=list(to), cc=list(cc))
+    message = EmailMultiAlternatives(subject=subject, to=list(to), cc=list(cc), connection=connection)
     context["attached"], attachment = attach_open_vulns(message, app, f"{app.app_id}_open_vulnerabilities_{now:%Y%m%d}")
     message.body = render_to_string("emails/notification.txt", context)
     message.attach_alternative(render_to_string("emails/notification.html", context), "text/html")

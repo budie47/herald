@@ -641,8 +641,8 @@ class SendBatch(models.Model):
     """A bulk send from the Applications page. The worker sends its items one by one, so progress is visible and a
     restart carries on where it stopped instead of emailing teams twice."""
 
-    QUEUED, RUNNING, DONE = "queued", "running", "done"
-    STATUS_CHOICES = [(QUEUED, "Waiting to start"), (RUNNING, "Sending"), (DONE, "Done")]
+    QUEUED, RUNNING, PAUSED, DONE = "queued", "running", "paused", "done"
+    STATUS_CHOICES = [(QUEUED, "Waiting to start"), (RUNNING, "Sending"), (PAUSED, "Paused"), (DONE, "Done")]
 
     module = models.CharField(max_length=10, choices=MODULE_CHOICES)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=QUEUED)
@@ -661,12 +661,14 @@ class SendBatch(models.Model):
 class SendItem(models.Model):
     """One application in a send batch: the checklist row on the batch page."""
 
-    WAITING, SENDING, SENT, FAILED, SKIPPED, CHECK = "waiting", "sending", "sent", "failed", "skipped", "check"
+    WAITING, SENDING, SENT, FAILED, SKIPPED, CHECK, CANCELLED = (
+        "waiting", "sending", "sent", "failed", "skipped", "check", "cancelled"
+    )
     STATUS_CHOICES = [
         (WAITING, "Waiting"), (SENDING, "Sending"), (SENT, "Sent"), (FAILED, "Failed"), (SKIPPED, "Skipped"),
-        (CHECK, "Check"),
+        (CHECK, "Check"), (CANCELLED, "Cancelled"),
     ]
-    FINISHED = (SENT, FAILED, SKIPPED, CHECK)
+    FINISHED = (SENT, FAILED, SKIPPED, CHECK, CANCELLED)
 
     batch = models.ForeignKey(SendBatch, on_delete=models.CASCADE, related_name="items")
     position = models.PositiveIntegerField()
