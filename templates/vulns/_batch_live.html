@@ -1,0 +1,47 @@
+{% load herald_tags humanize %}
+<div id="batch-live" data-done="{% if batch.status == 'done' %}1{% else %}0{% endif %}">
+<div class="card mb-3"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+    <div>
+      <span class="badge {% if batch.status == 'done' %}{% if progress.failed or progress.check %}text-bg-warning{% else %}text-bg-success{% endif %}{% elif batch.status == 'running' %}text-bg-primary{% else %}text-bg-secondary{% endif %}">{% if batch.status == "done" and progress.failed or batch.status == "done" and progress.check %}Done, needs attention{% else %}{{ batch.get_status_display }}{% endif %}</span>
+      <span class="small text-muted ms-1">{% if batch.status == "done" %}Finished {{ batch.finished_at|date:"Y-m-d H:i" }} UTC{% elif batch.started_at %}Started {{ batch.started_at|date:"Y-m-d H:i" }} UTC{% else %}Waiting for the worker to start it{% endif %}</span>
+    </div>
+    <div class="small text-muted">{% if batch.status != "done" %}{% if progress.eta_minutes %}About {{ progress.eta_minutes }} min left{% if progress.rate %} · {{ progress.rate }} emails a minute{% endif %} · {% endif %}<i class="bi bi-arrow-repeat"></i> Updates every few seconds{% endif %}</div>
+  </div>
+  <div class="progress-stacked mb-1" style="height: 14px" role="progressbar" aria-label="Batch progress" aria-valuenow="{{ progress.percent }}" aria-valuemin="0" aria-valuemax="100">
+    <div class="progress" style="width: {{ progress.widths.sent }}%" title="Sent"><div class="progress-bar bg-success"></div></div>
+    <div class="progress" style="width: {{ progress.widths.failed }}%" title="Failed"><div class="progress-bar bg-danger"></div></div>
+    <div class="progress" style="width: {{ progress.widths.check }}%" title="Check"><div class="progress-bar bg-warning"></div></div>
+    <div class="progress" style="width: {{ progress.widths.skipped }}%" title="Skipped"><div class="progress-bar bg-secondary"></div></div>
+  </div>
+  <div class="small mb-3"><strong>{{ progress.done|intcomma }} of {{ progress.total|intcomma }} done</strong> ({{ progress.percent }}%)</div>
+
+  <ul class="nav nav-pills small mb-2 gap-1">
+    {% for value, label in filters %}<li class="nav-item"><a class="nav-link py-1 px-2 {% if show == value %}active{% endif %}" href="{% qs show=value page=None %}">{{ label }}
+      <span class="badge {% if value == 'failed' and progress.failed %}text-bg-danger{% elif value == 'check' and progress.check %}text-bg-warning{% elif value == 'sent' %}text-bg-success{% else %}text-bg-light border{% endif %}">{% if value == "" %}{{ progress.total|intcomma }}{% elif value == "waiting" %}{{ progress.waiting|add:progress.sending|intcomma }}{% elif value == "sent" %}{{ progress.sent|intcomma }}{% elif value == "failed" %}{{ progress.failed|intcomma }}{% elif value == "skipped" %}{{ progress.skipped|intcomma }}{% else %}{{ progress.check|intcomma }}{% endif %}</span></a></li>{% endfor %}
+  </ul>
+  {% if progress.check %}<div class="alert alert-warning py-2 small"><i class="bi bi-exclamation-triangle"></i> <strong>{{ progress.check }} email{{ progress.check|pluralize }} to check.</strong> Herald stopped while sending {{ progress.check|pluralize:"it,them" }}, so {{ progress.check|pluralize:"it,they" }} may or may not have gone out. {{ progress.check|pluralize:"It wasn't,They weren't" }} sent again automatically. Check with the team, then send from the application's page if needed.</div>{% endif %}
+
+  <div class="table-responsive">
+  <table class="table table-sm align-middle mb-0 small">
+    <thead><tr><th class="text-end">#</th><th>App ID</th><th>Status</th><th>Type</th><th>To</th><th class="text-end">Vulnerabilities</th><th>Attachment</th><th>Finished (UTC)</th><th>Note</th></tr></thead>
+    <tbody>
+    {% for item in page %}
+      <tr>
+        <td class="text-end text-muted">{{ item.position }}</td>
+        <td class="nowrap">{% if batch.module == "servers" %}{% url 'app_servers' item.app_id as app_href %}{% else %}{% url 'app_detail' item.app_id as app_href %}{% endif %}{% if app_href %}<a href="{{ app_href }}">{{ item.app_id }}</a>{% else %}{{ item.app_id }}{% endif %}</td>
+        <td class="nowrap">{% if item.status == "sent" %}<span class="badge text-bg-success"><i class="bi bi-check-lg"></i> Sent</span>{% elif item.status == "failed" %}<span class="badge text-bg-danger"><i class="bi bi-x-lg"></i> Failed</span>{% elif item.status == "skipped" %}<span class="badge text-bg-secondary">Skipped</span>{% elif item.status == "check" %}<span class="badge text-bg-warning"><i class="bi bi-question-lg"></i> Check</span>{% elif item.status == "sending" %}<span class="badge text-bg-primary"><span class="spinner-border spinner-border-sm" style="width: .7rem; height: .7rem" aria-hidden="true"></span> Sending</span>{% else %}<span class="badge text-bg-light border">Waiting</span>{% endif %}</td>
+        <td class="nowrap">{{ item.get_kind_display|default:"—" }}</td>
+        <td class="text-truncate" style="max-width: 260px" title="{{ item.recipients }}">{{ item.recipients|default:"—" }}</td>
+        <td class="text-end">{% if item.vuln_count %}{{ item.vuln_count|intcomma }}{% else %}—{% endif %}</td>
+        <td class="nowrap">{{ item.attachment|default:"—" }}</td>
+        <td class="nowrap">{{ item.finished_at|date:"H:i:s"|default:"—" }}</td>
+        <td class="{% if item.status == 'failed' %}text-danger{% else %}text-muted{% endif %}" style="min-width: 200px; max-width: 380px" title="{{ item.note }}">{{ item.note|truncatechars:140 }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="9" class="text-muted">Nothing here.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% include "_pagination.html" %}
+</div></div>
+</div>

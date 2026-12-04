@@ -5,7 +5,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
 from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -16,19 +16,20 @@ from openpyxl import Workbook
 from openpyxl.styles import Font
 
 from accounts.permissions import (
-    account_assigner_required, admin_required, can_view_app, response_recorder_required,
+    account_assigner_required, admin_required, can_view_app, response_recorder_required, view_all_required,
 )
 from core.models import AppSettings
 from servers.queries import SERVER_SEVERITIES, module_open_counts, server_application_rows
 from servers.queries import environments as server_environments
 from servers.queries import scoped_summary as scoped_server_summary
 
-from . import assignment, contacts, followups, jobs, lifecycle
+from . import assignment, batches, contacts, followups, jobs, lifecycle
 from .columns import COLUMNS, SEVERITY_ORDER
 from .forms import ApplicationForm, ContactUploadForm, ResponseForm, UploadForm
 from .models import (
     CONTAINERS, MODULE_CHOICES, SERVERS, AlertSummary, Application, CloudAccount, ContactImport, ContactImportRow,
-    FollowUp, FollowUpEvent, ImportRun, Job, LegacyUpload, Notification, PlannedRemediation, Vulnerability,
+    FollowUp, FollowUpEvent, ImportRun, Job, LegacyUpload, Notification, PlannedRemediation, SendBatch, SendItem,
+    Vulnerability,
 )
 from .notify import NotificationNotAllowed, stream_vulns_csv
 from .parsing import FileFormatError
@@ -626,15 +627,14 @@ def notify_bulk(request):
         return _back(request, "app_list")
     remark, include = _remark(request)
     module = SERVERS if request.POST.get("module") == SERVERS else CONTAINERS
-    payload = {"app_ids": app_ids, "remark": remark, "include": include, "module": module}
-    jobs.enqueue(jobs.NOTIFY, payload, request.user)
+    batch = batches.create(app_ids, module, remark, include, request.user)
     noun = "server" if module == SERVERS else "container"
     messages.success(
         request,
-        f"Sending {noun} vulnerabilities to the support teams of {len(app_ids)} application(s). "
-        "Results appear in the Notification log.",
+        f"Sending {noun} vulnerabilities to the support teams of {batch.total} application(s). "
+        "This page shows each email as it goes out. You can leave it and come back.",
     )
-    return _back(request, "app_list")
+    return redirect("notification_batch", pk=batch.pk)
 
 
 @admin_required
@@ -705,6 +705,41 @@ def _followup_back(follow_up):
     return redirect("notification_log")
 
 
+BATCH_FILTERS = [
+    ("", "All"), (SendItem.WAITING, "Waiting"), (SendItem.SENT, "Sent"), (SendItem.FAILED, "Failed"),
+    (SendItem.SKIPPED, "Skipped"), (SendItem.CHECK, "Check"),
+]
+
+
+@view_all_required
+def notification_batches(request):
+    finished = {status: Count("items", filter=Q(items__status=status)) for status in SendItem.FINISHED}
+    batch_rows = SendBatch.objects.select_related("created_by").annotate(**finished).order_by("-id")
+    context = {**paginate(request, batch_rows), "running": SendBatch.objects.exclude(status=SendBatch.DONE).count()}
+    return render(request, "vulns/notification_batches.html", context)
+
+
+@view_all_required
+def notification_batch(request, pk):
+    batch = get_object_or_404(SendBatch.objects.select_related("created_by"), pk=pk)
+    partial = request.GET.get("partial") == "1"
+    if partial:  # the page refreshes this part itself; its links must not carry the flag
+        request.GET = request.GET.copy()
+        request.GET.pop("partial")
+    show = request.GET.get("show", "")
+    items = batch.items.select_related("notification")
+    if show in dict(BATCH_FILTERS) and show:
+        items = items.filter(status__in=[SendItem.WAITING, SendItem.SENDING] if show == SendItem.WAITING else [show])
+    context = {
+        **paginate(request, items, "50"),
+        "batch": batch,
+        "progress": batches.progress(batch),
+        "show": show,
+        "filters": BATCH_FILTERS,
+    }
+    return render(request, "vulns/_batch_live.html" if partial else "vulns/notification_batch.html", context)
+
+
 @login_required
 def notification_log(request):
     logs = scoped_notifications(request.user)
@@ -733,6 +768,7 @@ def notification_log(request):
         "modules": MODULE_CHOICES,
         "followup_statuses": FollowUp.STATUS_CHOICES,
         "cutoff": followup_cutoff(),
+        "running": SendBatch.objects.exclude(status=SendBatch.DONE).count() if request.user.can_view_all else 0,
     }
     return render(request, "vulns/notification_log.html", context)
 

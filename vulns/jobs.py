@@ -15,6 +15,7 @@ PARSE, PLAN, FINALIZE, ASSIGN, SUMMARIES, NOTIFY, ARCHIVE = (
 SERVER_PARSE, SERVER_PLAN, SERVER_FINALIZE, INVENTORY_READ, INVENTORY_APPLY = (
     "server_parse", "server_plan", "server_final", "cmdb_read", "cmdb_apply"
 )
+SEND_BATCH = "send_batch"
 MAX_ATTEMPTS = 2
 
 
@@ -61,6 +62,8 @@ def _failed(job, message):
         from servers import inventory
 
         inventory.fail(job.payload.get("inventory"), message)
+    elif job.kind == SEND_BATCH:
+        _continue_batch(job, message)
     job.status = Job.FAILED
     job.message = message[:2000]
     job.finished_at = timezone.now()
@@ -73,6 +76,22 @@ def _failed(job, message):
         from servers.models import ServerImport
 
         ServerImport.objects.filter(pk=job.payload.get("run")).update(phase="")
+
+
+def _continue_batch(job, message):
+    """A batch job that failed: the row it was sending needs checking, and the rest of the batch carries on."""
+    from . import batches
+    from .models import SendBatch, SendItem
+
+    batch = SendBatch.objects.filter(pk=job.payload.get("batch")).first()
+    if batch is None or batch.status == SendBatch.DONE:
+        return
+    batches.resolve_interrupted(batch, f"{batches.INTERRUPTED} The worker reported: {message}"[:2000])
+    if batch.items.filter(status=SendItem.WAITING).exists():
+        enqueue(SEND_BATCH, {"batch": batch.pk}, batch.created_by)
+    else:
+        batch.status, batch.finished_at = SendBatch.DONE, timezone.now()
+        batch.save(update_fields=["status", "finished_at"])
 
 
 def run(job):
@@ -92,7 +111,7 @@ def _handlers():
     from servers import inventory, lifecycle as server_lifecycle, summaries as server_summaries
     from servers.models import ServerImport
 
-    from . import archive, assignment, followups, lifecycle, summaries
+    from . import archive, assignment, batches, followups, lifecycle, summaries
     from .models import ImportRun
 
     def plan(job):
@@ -143,7 +162,8 @@ def _handlers():
         FINALIZE: finalize,
         ASSIGN: assign,
         SUMMARIES: refresh_all,
-        NOTIFY: lambda job: followups.notify_many(job.payload, job.created_by),
+        NOTIFY: lambda job: followups.notify_many(job.payload, job.created_by),  # bulk sends queued before batches
+        SEND_BATCH: lambda job: batches.run(job.payload["batch"]),
         ARCHIVE: archive_and_refresh,
         SERVER_PARSE: lambda job: server_lifecycle.process_file(job.payload["file"]),
         SERVER_PLAN: server_plan,

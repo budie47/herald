@@ -1,16 +1,20 @@
 import csv
 import io
 from datetime import datetime, timezone as dt_timezone
+from unittest import mock
 
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from openpyxl import Workbook
 
 from accounts.models import Role, User
 from core.models import AppSettings
-from vulns import followups
-from vulns.models import CONTAINERS, SERVERS, AlertSummary, Application, CloudAccount, FollowUp, Job, Notification
+from vulns import batches, followups, jobs
+from vulns.models import (
+    CONTAINERS, SERVERS, AlertSummary, Application, CloudAccount, FollowUp, Job, Notification, SendBatch, SendItem,
+)
 from vulns.notify import NotificationNotAllowed
 from vulns.parsing import FileFormatError
 
@@ -570,6 +574,104 @@ class AppPageListTests(Base):
         self.assertContains(found, "(1 of 12)")
         self.assertEqual(self.client.get("/applications/APP-L/?acct_q=PAYMENTS-1").context["accounts"]["page"].paginator.count, 3)
         self.assertContains(self.client.get("/applications/APP-L/?acct_q=nothing"), "No cloud accounts match")
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class SendBatchTests(Base):
+    """Bulk sends: one checklist row per application, safe to resume, and never blocking other jobs for long."""
+
+    def setUp(self):
+        super().setUp()
+        load_cmdb(self.admin, cmdb("srv-a", "APP-1"), cmdb("srv-b", "APP-2"), cmdb("srv-c", "APP-3"))
+        Application.objects.filter(app_id__in=["APP-1", "APP-2"]).update(support_emails="team@example.com")
+        finish(self.admin, mfs_file(mfs("srv-a", "1"), mfs("srv-b", "2"), mfs("srv-c", "3")))
+        self.client.force_login(self.admin)
+
+    def test_bulk_send_runs_as_a_batch_with_a_row_per_app(self):
+        response = self.client.post(
+            "/applications/notify/", {"app_ids": ["APP-1", "APP-2", "APP-3", "APP-1"], "module": SERVERS}
+        )
+        batch = SendBatch.objects.get()
+        self.assertRedirects(response, f"/notifications/batches/{batch.pk}/", fetch_redirect_response=False)
+        self.assertEqual((batch.status, batch.total, batch.module), (SendBatch.DONE, 3, SERVERS))
+        rows = {i.app_id: i for i in batch.items.all()}
+        self.assertEqual([rows[a].status for a in ("APP-1", "APP-2", "APP-3")], ["sent", "sent", "skipped"])
+        self.assertIn("no team email", rows["APP-3"].note)
+        self.assertEqual((rows["APP-1"].kind, rows["APP-1"].vuln_count), (Notification.SUPPORT, 1))
+        self.assertRegex(rows["APP-1"].attachment, r"^CSV \d+ KB$")
+        self.assertEqual(rows["APP-1"].notification.attachment, rows["APP-1"].attachment)
+        self.assertEqual(len(mail.outbox), 2)
+        page = self.client.get(f"/notifications/batches/{batch.pk}/")
+        self.assertContains(page, "3 of 3 done")
+        self.assertContains(page, 'data-done="1"')
+        self.assertContains(self.client.get("/notifications/"), rows["APP-1"].attachment)
+
+    def test_failed_email_is_one_failed_row(self):
+        with mock.patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError("Connection refused")):
+            batch = batches.create(["APP-1", "APP-2"], SERVERS, "", False, self.admin)
+        self.assertEqual(sorted(batch.items.values_list("status", flat=True)), ["failed", "failed"])
+        self.assertEqual(batch.items.first().note, "Connection refused")
+        self.assertIn("failed 2", batches.summary(batch))
+
+    def test_restart_resumes_without_sending_twice(self):
+        batch = SendBatch.objects.create(module=SERVERS, total=3, created_by=self.admin, status=SendBatch.RUNNING)
+        started = timezone.now()
+        SendItem.objects.create(batch=batch, position=1, app_id="APP-1", status=SendItem.SENDING, started_at=started)
+        SendItem.objects.create(batch=batch, position=2, app_id="APP-2", status=SendItem.SENDING, started_at=started)
+        SendItem.objects.create(batch=batch, position=3, app_id="APP-3")
+        # APP-1's email went out and was logged before the restart; APP-2's was cut off mid-send.
+        sent = followups.notify_support(Application.objects.get(app_id="APP-1"), self.admin, module=SERVERS)
+        mail.outbox.clear()
+        batches.run(batch.pk)
+        rows = {i.app_id: i for i in batch.items.all()}
+        self.assertEqual((rows["APP-1"].status, rows["APP-1"].notification), (SendItem.SENT, sent))
+        self.assertEqual(rows["APP-2"].status, SendItem.CHECK)
+        self.assertEqual(rows["APP-3"].status, SendItem.SKIPPED)
+        self.assertEqual(len(mail.outbox), 0)  # nothing was sent again
+        batch.refresh_from_db()
+        self.assertEqual(batch.status, SendBatch.DONE)
+        self.assertContains(self.client.get(f"/notifications/batches/{batch.pk}/"), "1 email to check")
+
+    @override_settings(HERALD_JOBS_EAGER=False)
+    def test_a_long_batch_lets_other_jobs_run(self):
+        batch = batches.create(["APP-1", "APP-2", "APP-3"], SERVERS, "", False, self.admin)
+        waiting_import = Job.objects.create(kind=jobs.SUMMARIES)
+        first = jobs.claim()
+        self.assertEqual((first.kind, first.payload), (jobs.SEND_BATCH, {"batch": batch.pk}))
+        self.assertIn("1 of 3 done so far", batches.run(batch.pk, seconds=0))
+        follow_on = Job.objects.filter(kind=jobs.SEND_BATCH, status=Job.QUEUED).get()
+        self.assertGreater(follow_on.pk, waiting_import.pk)  # the waiting job goes first
+        self.assertEqual(batch.items.filter(status=SendItem.WAITING).count(), 2)
+
+    @override_settings(HERALD_JOBS_EAGER=False)
+    def test_a_job_that_crashed_twice_hands_over_the_rest(self):
+        batch = batches.create(["APP-1", "APP-2"], SERVERS, "", False, self.admin)
+        job = jobs.claim()
+        batch.items.filter(app_id="APP-1").update(status=SendItem.SENDING, started_at=timezone.now())
+        jobs._failed(job, "The worker stopped twice while running this job.")
+        self.assertEqual(batch.items.get(app_id="APP-1").status, SendItem.CHECK)
+        self.assertIn("stopped twice", batch.items.get(app_id="APP-1").note)
+        self.assertTrue(Job.objects.filter(kind=jobs.SEND_BATCH, status=Job.QUEUED).exists())
+
+    def test_pages_and_access(self):
+        batch = batches.create(["APP-1", "APP-3"], SERVERS, "Patch this week", True, self.admin)
+        newer = batches.create(["APP-2"], SERVERS, "", False, self.admin)
+        listing = self.client.get("/notifications/batches/")
+        self.assertEqual([b.pk for b in listing.context["page"]], [newer.pk, batch.pk])  # newest first
+        detail = f"/notifications/batches/{batch.pk}/"
+        self.assertContains(self.client.get(detail), "Patch this week")
+        partial = self.client.get(detail + "?partial=1&show=skipped")
+        self.assertNotContains(partial, "<html")
+        self.assertContains(partial, "APP-3")
+        self.assertNotContains(partial, "partial=1")  # links on the refreshed part don't keep the flag
+        self.assertNotContains(self.client.get(detail + "?show=sent"), "APP-3")
+        user = User.objects.create_user("u@example.com", "pw-Example-123", role=Role.objects.get(key=Role.USER))
+        operation = User.objects.create_user("o@example.com", "pw-Example-123", role=Role.objects.get(key=Role.OPERATION))
+        self.client.force_login(user)
+        self.assertEqual(self.client.get(detail).status_code, 403)
+        self.assertNotContains(self.client.get("/notifications/"), "Batches")
+        self.client.force_login(operation)
+        self.assertEqual(self.client.get(detail).status_code, 200)
 
 
 class AccessAndPageTests(Base):

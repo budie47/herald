@@ -29,6 +29,19 @@ def account_assigner_required(view):
     return wrapper
 
 
+def view_all_required(view):
+    """Superadmin, Administrator and Operation: the roles that see every App ID."""
+
+    @wraps(view)
+    @login_required
+    def wrapper(request, *args, **kwargs):
+        if not request.user.can_view_all:
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+
+    return wrapper
+
+
 def response_recorder_required(view):
     """Superadmin, Administrator and Operation."""
 

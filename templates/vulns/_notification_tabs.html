@@ -1,0 +1,6 @@
+{% if user.can_view_all %}
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item"><a class="nav-link {% if tab == 'emails' %}active{% endif %}" href="{% url 'notification_log' %}"><i class="bi bi-envelope"></i> Emails</a></li>
+  <li class="nav-item"><a class="nav-link {% if tab == 'batches' %}active{% endif %}" href="{% url 'notification_batches' %}"><i class="bi bi-collection"></i> Batches{% if running %} <span class="badge text-bg-primary">{{ running }} sending</span>{% endif %}</a></li>
+</ul>
+{% endif %}

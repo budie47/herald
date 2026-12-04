@@ -1,8 +1,4 @@
 """Server vulnerability emails. Same flow as containers: support team first, then escalation to the owner."""
-import os
-import tempfile
-import zipfile
-
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.db.models import Count, Q
@@ -10,10 +6,9 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import EmailSettings
 from vulns.columns import SEVERITY_ORDER
 from vulns.models import SERVERS, Notification
-from vulns.notify import SUBJECT_PREFIX, NotificationNotAllowed, write_vulns_csv
+from vulns.notify import SUBJECT_PREFIX, NotificationNotAllowed, attach_csv, write_vulns_csv
 
 from .models import ServerFinding
 from .queries import SORT_COLUMNS, findings_for_app, iter_findings
@@ -43,24 +38,10 @@ def with_server_columns(findings):
 
 
 def _attach(message, app, base_name):
-    limit = EmailSettings.load().max_attachment_mb * 1024 * 1024 * 3 // 4
     query = findings_for_app(app.app_id).filter(status=ServerFinding.OPEN).select_related("server").order_by(*SORT_COLUMNS)
-    with tempfile.NamedTemporaryFile("w+", newline="", suffix=".csv", encoding="utf-8") as csv_file:
-        write_vulns_csv(csv_file, with_server_columns(iter_findings(query)), CSV_COLUMNS)
-        csv_file.flush()
-        if os.path.getsize(csv_file.name) <= limit:
-            csv_file.seek(0)
-            message.attach(f"{base_name}.csv", csv_file.read(), "text/csv")
-            return True
-        with tempfile.NamedTemporaryFile(suffix=".zip") as zip_file:
-            with zipfile.ZipFile(zip_file, "w", zipfile.ZIP_DEFLATED) as archive:
-                archive.write(csv_file.name, f"{base_name}.csv")
-            zip_file.flush()
-            if os.path.getsize(zip_file.name) > limit:
-                return False
-            zip_file.seek(0)
-            message.attach(f"{base_name}.zip", zip_file.read(), "application/zip")
-            return True
+    return attach_csv(
+        message, base_name, lambda handle: write_vulns_csv(handle, with_server_columns(iter_findings(query)), CSV_COLUMNS)
+    )
 
 
 def send_server_notification(app, user, kind, to, cc=(), follow_up=None, remark="", escalation=None):
@@ -118,14 +99,14 @@ def send_server_notification(app, user, kind, to, cc=(), follow_up=None, remark=
         f"({counts['past_slo']} past SLO{', ' + str(counts['kev']) + ' actively exploited' if counts['kev'] else ''})"
     )
     message = EmailMultiAlternatives(subject=subject, to=list(to), cc=list(cc))
-    context["attached"] = _attach(message, app, f"{app.app_id}_open_server_vulnerabilities_{now:%Y%m%d}")
+    context["attached"], attachment = _attach(message, app, f"{app.app_id}_open_server_vulnerabilities_{now:%Y%m%d}")
     message.body = render_to_string("emails/server_notification.txt", context)
     message.attach_alternative(render_to_string("emails/server_notification.html", context), "text/html")
 
     log = Notification(
         app_id=app.app_id, application=app, module=SERVERS, follow_up=follow_up, kind=kind, sent_by=user,
         recipients=", ".join(to), cc=", ".join(cc), subject=subject[:255], vuln_count=total,
-        past_slo_count=counts["past_slo"],
+        past_slo_count=counts["past_slo"], attachment=attachment,
     )
     try:
         message.send()

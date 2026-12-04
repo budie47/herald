@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Batch #{{ batch.pk }}{% endblock %}
+{% block content %}
+<a class="small" href="{% url 'notification_batches' %}">&larr; Batches</a>
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+  <h1 class="h3 mb-0">Batch #{{ batch.pk }} <span class="fs-6 text-muted">· {% if batch.module == "servers" %}Server{% else %}Container{% endif %} vulnerabilities to support</span></h1>
+  <div class="small text-muted">Started by {{ batch.created_by.email|default:"(deleted user)" }} · {{ batch.created_at|date:"Y-m-d H:i" }} UTC{% if batch.remark %} · Remark {% if batch.include %}included in the email{% else %}kept internal{% endif %}: “{{ batch.remark|truncatechars:80 }}”{% endif %}</div>
+</div>
+{% include "vulns/_batch_live.html" %}
+{% endblock %}
+{% block scripts %}
+<script>
+  (() => {
+    const tick = async () => {
+      const box = document.getElementById('batch-live');
+      if (!box || box.dataset.done === '1') return;
+      const url = new URL(window.location.href);
+      url.searchParams.set('partial', '1');
+      try {
+        const response = await fetch(url, {credentials: 'same-origin'});
+        if (!response.ok || response.redirected) return;  // signed out or an error: stop, and keep what is shown
+        box.outerHTML = await response.text();
+      } catch (e) { /* network blip: try again next time */ }
+      setTimeout(tick, 3000);
+    };
+    setTimeout(tick, 3000);
+  })();
+</script>
+{% endblock %}

@@ -631,9 +631,60 @@ class Notification(models.Model):
     error = models.TextField(blank=True)
     vuln_count = models.PositiveIntegerField(default=0)
     past_slo_count = models.PositiveIntegerField(default=0)
+    attachment = models.CharField(max_length=60, blank=True, default="", db_default="")  # e.g. "CSV 0.9 MB"
 
     class Meta:
         ordering = ["-sent_at"]
+
+
+class SendBatch(models.Model):
+    """A bulk send from the Applications page. The worker sends its items one by one, so progress is visible and a
+    restart carries on where it stopped instead of emailing teams twice."""
+
+    QUEUED, RUNNING, DONE = "queued", "running", "done"
+    STATUS_CHOICES = [(QUEUED, "Waiting to start"), (RUNNING, "Sending"), (DONE, "Done")]
+
+    module = models.CharField(max_length=10, choices=MODULE_CHOICES)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=QUEUED)
+    remark = models.TextField(blank=True)
+    include = models.BooleanField(default=False)  # show the remark in the email
+    total = models.PositiveIntegerField(default=0)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+
+class SendItem(models.Model):
+    """One application in a send batch: the checklist row on the batch page."""
+
+    WAITING, SENDING, SENT, FAILED, SKIPPED, CHECK = "waiting", "sending", "sent", "failed", "skipped", "check"
+    STATUS_CHOICES = [
+        (WAITING, "Waiting"), (SENDING, "Sending"), (SENT, "Sent"), (FAILED, "Failed"), (SKIPPED, "Skipped"),
+        (CHECK, "Check"),
+    ]
+    FINISHED = (SENT, FAILED, SKIPPED, CHECK)
+
+    batch = models.ForeignKey(SendBatch, on_delete=models.CASCADE, related_name="items")
+    position = models.PositiveIntegerField()
+    app_id = models.CharField(max_length=100)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=WAITING)
+    kind = models.CharField(max_length=10, choices=Notification.KIND_CHOICES, blank=True)
+    recipients = models.TextField(blank=True)
+    vuln_count = models.PositiveIntegerField(default=0)
+    attachment = models.CharField(max_length=60, blank=True)
+    note = models.TextField(blank=True)  # why it failed, was skipped, or needs checking
+    notification = models.ForeignKey(Notification, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["position"]
+        constraints = [models.UniqueConstraint(fields=["batch", "app_id"], name="one_item_per_app_per_batch")]
+        indexes = [models.Index(fields=["batch", "status", "position"], name="send_item_queue")]
 
 
 class FollowUpEvent(models.Model):

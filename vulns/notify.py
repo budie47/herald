@@ -70,27 +70,42 @@ def stream_vulns_csv(vulns, columns):
         yield writer.writerow([_cell(vuln, attr) for _, attr in columns])
 
 
-def attach_open_vulns(message, app, base_name):
-    """Attaches all open alerts. A large file is zipped; if it is still too big, returns False to link to it instead."""
+def _mb(size):
+    if size < 1024 * 1024:
+        return f"{max(1, round(size / 1024))} KB"
+    return f"{size / (1024 * 1024):.1f} MB"
+
+
+def attach_csv(message, base_name, write):
+    """Attaches the CSV that write(handle) produces. A large file is zipped; if it is still too big, nothing is attached.
+
+    Returns (attached, label). The label, such as "CSV 0.9 MB" or "Link only (24.0 MB)", goes in the Notification log.
+    """
     limit = EmailSettings.load().max_attachment_mb * 1024 * 1024 * 3 // 4  # base64 grows attachments by a third
-    query = vulns_for_app(app.app_id).filter(status=Vulnerability.OPEN).browse().order_by(*SORT_COLUMNS)
     with tempfile.NamedTemporaryFile("w+", newline="", suffix=".csv", encoding="utf-8") as csv_file:
-        write_vulns_csv(csv_file, iter_vulns(query))
+        write(csv_file)
         csv_file.flush()
         size = os.path.getsize(csv_file.name)
         if size <= limit:
             csv_file.seek(0)
             message.attach(f"{base_name}.csv", csv_file.read(), "text/csv")
-            return True
+            return True, f"CSV {_mb(size)}"
         with tempfile.NamedTemporaryFile(suffix=".zip") as zip_file:
             with zipfile.ZipFile(zip_file, "w", zipfile.ZIP_DEFLATED) as archive:
                 archive.write(csv_file.name, f"{base_name}.csv")
             zip_file.flush()
-            if os.path.getsize(zip_file.name) > limit:
-                return False
+            zipped = os.path.getsize(zip_file.name)
+            if zipped > limit:
+                return False, f"Link only ({_mb(size)})"
             zip_file.seek(0)
             message.attach(f"{base_name}.zip", zip_file.read(), "application/zip")
-            return True
+            return True, f"ZIP {_mb(zipped)}"
+
+
+def attach_open_vulns(message, app, base_name):
+    """Attaches all open alerts, as attach_csv does."""
+    query = vulns_for_app(app.app_id).filter(status=Vulnerability.OPEN).browse().order_by(*SORT_COLUMNS)
+    return attach_csv(message, base_name, lambda handle: write_vulns_csv(handle, iter_vulns(query)))
 
 
 SUBJECT_PREFIX = {Notification.REMINDER: "Reminder: ", Notification.ESCALATION: "ESCALATION: "}
@@ -149,7 +164,7 @@ def send_app_notification(app, user, kind, to, cc=(), follow_up=None, remark="",
         f"({counts['past_slo']} past SLO)"
     )
     message = EmailMultiAlternatives(subject=subject, to=list(to), cc=list(cc))
-    context["attached"] = attach_open_vulns(message, app, f"{app.app_id}_open_vulnerabilities_{now:%Y%m%d}")
+    context["attached"], attachment = attach_open_vulns(message, app, f"{app.app_id}_open_vulnerabilities_{now:%Y%m%d}")
     message.body = render_to_string("emails/notification.txt", context)
     message.attach_alternative(render_to_string("emails/notification.html", context), "text/html")
 
@@ -164,6 +179,7 @@ def send_app_notification(app, user, kind, to, cc=(), follow_up=None, remark="",
         subject=subject[:255],
         vuln_count=total,
         past_slo_count=counts["past_slo"],
+        attachment=attachment,
     )
     try:
         message.send()
