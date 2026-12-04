@@ -21,3 +21,25 @@
   <li class="nav-item"><a class="nav-link {% if module != 'servers' %}active{% endif %}" href="{% url 'app_detail' app_id %}"><i class="bi bi-box-seam"></i> Containers <span class="badge text-bg-light border">{{ tab_counts.containers }}</span></a></li>
   <li class="nav-item"><a class="nav-link {% if module == 'servers' %}active{% endif %}" href="{% url 'app_servers' app_id %}"><i class="bi bi-hdd-rack"></i> Servers <span class="badge text-bg-light border">{{ tab_counts.servers }}</span></a></li>
 </ul>
+
+{% include "vulns/_send_status.html" %}
+<script>
+  (() => {  // while an email from this page is queued, refresh its card; reload once it's done, to show the follow-up
+    const poll = async () => {
+      const box = document.getElementById('send-status');
+      if (!box || box.dataset.pending !== '1') return;
+      try {
+        const response = await fetch(box.dataset.url, {credentials: 'same-origin'});
+        if (response.ok && !response.redirected) {
+          const holder = document.createElement('div');
+          holder.innerHTML = await response.text();
+          const fresh = holder.querySelector('#send-status');
+          if (fresh && fresh.dataset.pending === '0') { window.location.reload(); return; }
+          if (fresh) box.replaceWith(fresh);
+        }
+      } catch (e) { /* network blip: try again next time */ }
+      setTimeout(poll, 3000);
+    };
+    setTimeout(poll, 3000);
+  })();
+</script>

@@ -1,0 +1,17 @@
+{% autoescape off %}Hello,
+
+Batch #{{ batch.pk }} ({% if batch.module == "servers" %}server{% else %}container{% endif %} vulnerabilities to support) has finished, and some emails need your attention:
+
+  Sent:      {{ counts.sent }}
+  Failed:    {{ counts.failed }}
+  To check:  {{ counts.check }}
+  Skipped:   {{ counts.skipped }}{% if counts.cancelled %}
+  Cancelled: {{ counts.cancelled }}{% endif %}
+{% if counts.failed %}
+Failed emails were refused by the mail server. Fix the cause, then click Retry failed on the batch page.{% endif %}{% if counts.check %}
+Emails to check may or may not have arrived, because Herald stopped while sending them. Ask those teams, then use Send again if needed.{% endif %}
+
+Open the batch: {{ url }}
+
+This message was sent by Herald because you started this batch.
+{% endautoescape %}

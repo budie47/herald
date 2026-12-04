@@ -13,13 +13,13 @@ from django.views.decorators.http import require_POST
 from accounts.permissions import account_assigner_required, admin_required, can_view_app
 from core.models import AppSettings
 from vulns import assignment as account_assignment
-from vulns import followups, jobs
+from vulns import jobs
 from vulns.columns import SEVERITY_ORDER
 from vulns.forms import ContactUploadForm, ResponseForm, UploadForm
 from vulns.models import SERVERS, Application, FollowUp, Job, Notification
-from vulns.notify import NotificationNotAllowed, stream_vulns_csv
+from vulns.notify import stream_vulns_csv
 from vulns.queries import followup_cutoff, overdue_q, paginate, scoped_apps, scoped_followups, scoped_notifications
-from vulns.views import _back, _remark, _report_send, followup_context
+from vulns.views import _back, followup_context, queue_single_send, send_status_context
 
 from . import assignment, inventory, lifecycle
 from .columns import CMDB_CHANGE_LABELS, CMDB_COLUMNS, MFS12_COLUMNS, QUALYS_COLUMNS
@@ -236,6 +236,7 @@ def app_servers(request, app_id):
         "followup_days": AppSettings.load().followup_overdue_days,
         "notifications": Notification.objects.filter(app_id=app_id, module=SERVERS).select_related("sent_by")[:10],
         "notify_url": reverse("app_servers_notify", args=[app_id]),
+        **send_status_context(app_id, SERVERS),
         "tab_counts": module_open_counts(app_id),
         "statuses": FINDING_STATUSES,
         "severities": SEVERITY_ORDER,
@@ -259,15 +260,8 @@ def app_servers_export(request, app_id):
 @admin_required
 @require_POST
 def app_servers_notify(request, app_id):
-    app = Application.objects.filter(app_id=app_id).first()
-    remark, include = _remark(request)
-    try:
-        log = followups.notify_support(app, request.user, remark, include, SERVERS)
-    except NotificationNotAllowed as exc:
-        messages.error(request, str(exc))
-    else:
-        _report_send(request, app_id, log)
-    if app:
+    queue_single_send(request, app_id, SERVERS)
+    if Application.objects.filter(app_id=app_id).exists():
         return _back(request, reverse("app_servers", args=[app_id]))
     return _back(request, "app_list")
 

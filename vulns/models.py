@@ -643,7 +643,13 @@ class SendBatch(models.Model):
 
     QUEUED, RUNNING, PAUSED, DONE = "queued", "running", "paused", "done"
     STATUS_CHOICES = [(QUEUED, "Waiting to start"), (RUNNING, "Sending"), (PAUSED, "Paused"), (DONE, "Done")]
+    BULK, SINGLE, ESCALATION = "bulk", "single", "escalation"
+    SOURCE_CHOICES = [(BULK, "Bulk send"), (SINGLE, "Single send"), (ESCALATION, "Escalation")]
 
+    source = models.CharField(max_length=10, choices=SOURCE_CHOICES, default=BULK, db_default=BULK)
+    follow_up = models.ForeignKey(  # the follow-up an escalation is for
+        "FollowUp", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
     module = models.CharField(max_length=10, choices=MODULE_CHOICES)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=QUEUED)
     remark = models.TextField(blank=True)

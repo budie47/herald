@@ -5,14 +5,16 @@
 <h1 class="h3 mb-3">Notification log</h1>
 {% include "vulns/_notification_tabs.html" with tab="batches" %}
 <div class="card"><div class="card-body">
-  <p class="small text-muted">Each bulk send from the <strong>Applications</strong> page is a batch. Open one to see every application's email as it goes out.</p>
+  <p class="small text-muted">Each bulk send from the <strong>Applications</strong> page is a batch. Emails sent from one application's page, and escalations, are batches of one. Open one to see each email as it goes out.</p>
+  <ul class="nav nav-pills small mb-2 gap-1">{% for value, label in sources %}<li class="nav-item"><a class="nav-link py-1 px-2 {% if source == value %}active{% endif %}" href="?source={{ value }}">{{ label }}</a></li>{% endfor %}</ul>
   <div class="table-responsive">
   <table class="table table-sm table-hover align-middle mb-0 small">
-    <thead><tr><th>Batch</th><th>Module</th><th>Started (UTC)</th><th>By</th><th class="text-end">Applications</th><th class="text-end">Sent</th><th class="text-end">Failed</th><th class="text-end">Skipped</th><th class="text-end">Check</th><th>Status</th></tr></thead>
+    <thead><tr><th>Batch</th><th>Type</th><th>Module</th><th>Started (UTC)</th><th>By</th><th class="text-end">Applications</th><th class="text-end">Sent</th><th class="text-end">Failed</th><th class="text-end">Skipped</th><th class="text-end">Check</th><th>Status</th></tr></thead>
     <tbody>
     {% for b in page %}
       <tr>
         <td><a href="{% url 'notification_batch' b.pk %}">#{{ b.pk }}</a></td>
+        <td class="nowrap">{{ b.get_source_display }}{% if b.source != "bulk" %} · {{ b.first_app }}{% endif %}</td>
         <td>{{ b.get_module_display }}</td>
         <td class="nowrap">{{ b.created_at|date:"Y-m-d H:i" }}</td>
         <td>{{ b.created_by.email|default:"—" }}</td>
@@ -23,7 +25,7 @@
         <td class="text-end {% if b.check %}text-warning fw-semibold{% endif %}">{{ b.check|intcomma }}</td>
         <td class="nowrap">{% if b.status == "done" %}{% if b.failed or b.check %}<span class="badge text-bg-warning">Done, needs attention</span>{% else %}<span class="badge text-bg-success">Done</span>{% endif %}{% elif b.status == "running" %}<span class="badge text-bg-primary">Sending</span>{% elif b.status == "paused" %}<span class="badge text-bg-warning">Paused</span>{% else %}<span class="badge text-bg-secondary">Waiting to start</span>{% endif %}</td>
       </tr>
-    {% empty %}<tr><td colspan="10" class="text-muted">No bulk sends yet. Tick applications on the <a href="{% url 'app_list' %}">Applications</a> page to send to several at once.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="11" class="text-muted">No bulk sends yet. Tick applications on the <a href="{% url 'app_list' %}">Applications</a> page to send to several at once.</td></tr>{% endfor %}
     </tbody>
   </table>
   </div>

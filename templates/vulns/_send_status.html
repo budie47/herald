@@ -1,0 +1,20 @@
+{% load humanize %}<div id="send-status" data-pending="{% if send_pending %}1{% else %}0{% endif %}" data-url="{{ send_status_url }}">
+{% if send_items %}
+<div class="card mb-3 border-primary-subtle"><div class="card-body py-2">
+  <div class="small fw-semibold mb-1"><i class="bi bi-send"></i> Emails sent from this page{% if send_pending %} <span class="fw-normal text-muted">· updates every few seconds</span>{% endif %}</div>
+  <ul class="list-unstyled small mb-0">
+  {% for item in send_items %}
+    <li class="d-flex flex-wrap gap-2 align-items-center py-1">
+      {% if item.status == "sent" %}<span class="badge text-bg-success"><i class="bi bi-check-lg"></i> Sent</span>{% elif item.status == "failed" %}<span class="badge text-bg-danger"><i class="bi bi-x-lg"></i> Failed</span>{% elif item.status == "skipped" %}<span class="badge text-bg-secondary">Not sent</span>{% elif item.status == "check" %}<span class="badge text-bg-warning"><i class="bi bi-question-lg"></i> Check</span>{% elif item.status == "cancelled" %}<span class="badge text-bg-light border text-muted">Cancelled</span>{% elif item.status == "sending" %}<span class="badge text-bg-primary"><span class="spinner-border spinner-border-sm" style="width: .7rem; height: .7rem" aria-hidden="true"></span> Sending</span>{% else %}<span class="badge text-bg-light border">Queued</span>{% endif %}
+      <span>{% if item.batch.source == "escalation" %}Escalation to the owner{% elif item.kind == "reminder" %}Reminder{% elif item.kind %}Email to support{% else %}Email{% endif %}</span>
+      <span class="text-muted">queued by {{ item.batch.created_by.email|default:"(deleted user)" }} at {{ item.batch.created_at|date:"H:i" }} UTC</span>
+      {% if item.status == "sent" %}<span>to {{ item.recipients }} · {{ item.vuln_count|intcomma }} vulnerabilities{% if item.attachment %} · {{ item.attachment }}{% endif %}</span>{% endif %}
+      {% if item.note %}<span class="{% if item.status == 'failed' %}text-danger{% else %}text-muted{% endif %}">{{ item.note|truncatechars:160 }}</span>{% endif %}
+      {% if user.can_view_all %}<a href="{% url 'notification_batch' item.batch_id %}">Details</a>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+  {% if send_pending and bulk_running %}<div class="small text-muted mt-1">A bulk send is running, so this may take up to a minute.</div>{% endif %}
+</div></div>
+{% endif %}
+</div>

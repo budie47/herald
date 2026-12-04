@@ -6,11 +6,16 @@ then queues the rest of the batch behind any other waiting jobs, so imports aren
 
 Emails go out no faster than Settings > Email > Emails per minute, over one mail server connection per slice.
 """
+import logging
 import time
+from datetime import timedelta
 
-from django.core.mail import get_connection
+from django.conf import settings
+from django.core.mail import EmailMessage, get_connection
 from django.db import InterfaceError, OperationalError, transaction
 from django.db.models import Count, Q, Sum
+from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
 
 from core.models import EmailSettings
@@ -19,22 +24,29 @@ from . import followups
 from .models import CONTAINERS, SERVERS, Application, Job, Notification, SendBatch, SendItem
 from .notify import NotificationNotAllowed
 
+log = logging.getLogger(__name__)
+
 SLICE_SECONDS = 60
+RECENT_SINGLE_MINUTES = 5
 INTERRUPTED = (
     "Herald stopped while sending this email, so it may or may not have gone out. Check with the team or the mail "
     "server before sending it again."
 )
 
 
-def create(app_ids, module, remark, include, user):
-    """Saves the batch and its rows, then queues it. Duplicate App IDs are sent once."""
+def create(app_ids, module, remark, include, user, source=SendBatch.BULK, follow_up=None):
+    """Saves the batch and its rows, then queues it. Duplicate App IDs are sent once.
+
+    A send from an application's page is a batch of one (source SINGLE, or ESCALATION with its follow-up), so it
+    goes through the same queue and limit, and the page doesn't wait for the mail server.
+    """
     from . import jobs
 
     app_ids = list(dict.fromkeys(a for a in app_ids if a))
     with transaction.atomic():
         batch = SendBatch.objects.create(
             module=SERVERS if module == SERVERS else CONTAINERS, remark=remark, include=include, total=len(app_ids),
-            created_by=user,
+            created_by=user, source=source, follow_up=follow_up,
         )
         SendItem.objects.bulk_create(
             SendItem(batch=batch, position=n, app_id=app_id) for n, app_id in enumerate(app_ids, start=1)
@@ -65,23 +77,33 @@ def interval():
 
 
 class Throttle:
-    """Spaces emails on one connection by the per-minute limit, at the moment each goes to the mail server, so rows
-    that are skipped (and send nothing) don't wait."""
+    """Spaces emails by the per-minute limit, at the moment each goes to the mail server, so rows that are skipped
+    (and send nothing) don't wait.
+
+    The time of the last email is shared by every batch, because one worker process sends them all: a single send
+    queued between two slices of a bulk send still keeps to the limit.
+    """
+
+    last = None
 
     def __init__(self, connection, gap, sleep=time.sleep):
-        self.gap, self.sleep, self.last = gap, sleep, None
+        self.gap, self.sleep = gap, sleep
         self._send = connection.send_messages
         connection.send_messages = self.send_messages
 
+    @classmethod
+    def reset(cls):
+        cls.last = None
+
     def next_send(self):
-        return None if self.last is None else self.last + self.gap
+        return None if Throttle.last is None else Throttle.last + self.gap
 
     def send_messages(self, messages):
-        if self.last is not None:
-            wait = self.gap - (time.monotonic() - self.last)
+        if Throttle.last is not None:
+            wait = self.gap - (time.monotonic() - Throttle.last)
             if wait > 0:
                 self.sleep(wait)
-        self.last = time.monotonic()
+        Throttle.last = time.monotonic()
         return self._send(messages)
 
 
@@ -108,6 +130,7 @@ def run(batch_id, seconds=SLICE_SECONDS, sleep=time.sleep):
                 return summary(batch)
             if not batch.items.filter(status=SendItem.WAITING).exists():
                 _finish(batch)
+                email_summary(batch)
                 return summary(batch)
             next_send = throttle.next_send()
             if handled and (time.monotonic() >= deadline or (next_send is not None and next_send >= deadline)):
@@ -159,9 +182,14 @@ def _claim(batch):
 
 def _send(batch, item, connection=None):
     """Sends one row and returns its new status."""
-    app = Application.objects.filter(app_id=item.app_id).first()
     try:
-        log = followups.notify_support(app, batch.created_by, batch.remark, batch.include, batch.module, connection)
+        if batch.source == SendBatch.ESCALATION:
+            if batch.follow_up is None:
+                raise NotificationNotAllowed("The follow-up was deleted before the escalation was sent.")
+            log = followups.escalate(batch.follow_up, batch.created_by, batch.remark, batch.include, connection)
+        else:
+            app = Application.objects.filter(app_id=item.app_id).first()
+            log = followups.notify_support(app, batch.created_by, batch.remark, batch.include, batch.module, connection)
     except NotificationNotAllowed as exc:
         item.status, item.note = SendItem.SKIPPED, str(exc)
     except (OperationalError, InterfaceError):
@@ -358,3 +386,66 @@ def preview(app_ids, module):
         "per_minute": per_minute,
         "max_attachment_mb": EmailSettings.load().max_attachment_mb,
     }
+
+
+# --- sends from an application's page -------------------------------------------------------
+
+def check_single(app_id, module):
+    """Raises NotificationNotAllowed if an application can't be emailed, so its page can say so straight away."""
+    plan = preview([app_id], module)
+    noun = "server" if plan["module"] == SERVERS else "container"
+    reasons = {
+        "unregistered": "This App ID is not registered.",
+        "bad_id": f"{app_id} contains '/'. Correct the App ID first.",
+        "no_email": f"{app_id} has no team email. Add one to the application first.",
+        "nothing_open": f"{app_id} has no open {noun} vulnerabilities.",
+    }
+    for reason, ids in plan["skipped"].items():
+        if ids:
+            raise NotificationNotAllowed(reasons[reason])
+
+
+def recent_single_sends(app_id, module):
+    """This application's sends from its page that are still waiting, or finished in the last few minutes."""
+    since = timezone.now() - timedelta(minutes=RECENT_SINGLE_MINUTES)
+    return list(
+        SendItem.objects.filter(
+            app_id=app_id, batch__module=module, batch__source__in=[SendBatch.SINGLE, SendBatch.ESCALATION]
+        )
+        .filter(Q(status__in=[SendItem.WAITING, SendItem.SENDING]) | Q(finished_at__gte=since))
+        .select_related("batch", "batch__created_by").order_by("-id")[:5]
+    )
+
+
+def bulk_send_running():
+    return SendBatch.objects.filter(source=SendBatch.BULK, status=SendBatch.RUNNING).exists()
+
+
+def active_bulk_batch():
+    """The bulk send to show in the top bar: one that is sending, waiting to start, or paused."""
+    batch = (
+        SendBatch.objects.filter(source=SendBatch.BULK)
+        .exclude(status=SendBatch.DONE).order_by("-id").first()
+    )
+    if batch is None:
+        return None
+    batch.done = batch.items.filter(status__in=SendItem.FINISHED).count()
+    return batch
+
+
+def email_summary(batch):
+    """Tells whoever started a bulk send that it finished with emails needing attention. Quiet otherwise."""
+    c = counts(batch)
+    user = batch.created_by
+    if batch.source != SendBatch.BULK or not (c["failed"] or c["check"]) or not (user and user.email):
+        return
+    context = {
+        "batch": batch, "counts": c, "url": f"{settings.SITE_URL}{reverse('notification_batch', args=[batch.pk])}",
+    }
+    parts = [f"{c['failed']} failed"] if c["failed"] else []
+    parts += [f"{c['check']} to check"] if c["check"] else []
+    subject = f"[Herald] Batch #{batch.pk} finished: {' and '.join(parts)}"
+    try:
+        EmailMessage(subject, render_to_string("emails/batch_summary.txt", context), to=[user.email]).send()
+    except Exception:  # the batch page shows the same information, so a failed summary only gets logged
+        log.warning("Couldn't email the summary of batch %s to %s", batch.pk, user.email, exc_info=True)

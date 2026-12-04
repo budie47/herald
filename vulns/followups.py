@@ -88,9 +88,8 @@ def _record_sent(app, user, remark, include, module, log):
     return log
 
 
-@transaction.atomic
-def escalate(follow_up, user, remark="", include=False):
-    follow_up = _lock(follow_up)
+def check_escalation(follow_up, remark=""):
+    """Raises NotificationNotAllowed if this follow-up can't be escalated, so the page can say so straight away."""
     app = follow_up.application
     if not follow_up.is_open or app is None:
         raise NotificationNotAllowed("Only an open follow-up can be escalated.")
@@ -98,29 +97,41 @@ def escalate(follow_up, user, remark="", include=False):
         raise NotificationNotAllowed("This follow-up is already escalated. Send a reminder to the owner instead.")
     if follow_up.status == FollowUp.RESPONDED and not remark:
         raise NotificationNotAllowed("Support has responded, so a reason is required to escalate.")
-    to, cc = _owner_recipients(app)
-    if not to:
+    if not _owner_recipients(app)[0]:
         raise NotificationNotAllowed(f"{app.app_id} has no application owner email. Add one to escalate.")
-    log = _sender(follow_up.module)(
-        app, user, Notification.ESCALATION, to, cc, follow_up=follow_up, remark=remark if include else "",
-        escalation={
+
+
+def escalate(follow_up, user, remark="", include=False, connection=None):
+    """Emails the owner, copying the team. Like notify_support, nothing is locked while the email is sent."""
+    with transaction.atomic():
+        follow_up = _lock(follow_up)
+        check_escalation(follow_up, remark)
+        app = follow_up.application
+        to, cc = _owner_recipients(app)
+        escalation = {
             "first_notified": follow_up.opened_at,
             "reminders": follow_up.reminder_count,
             "first_count": follow_up.first_vuln_count,
             "support_team": app.support_team or "The support team",
             "responded": follow_up.status == FollowUp.RESPONDED,
             "earlier_response": follow_up.events.filter(kind=FollowUpEvent.RESPONSE).exists(),
-        },
+        }
+    log = _sender(follow_up.module)(
+        app, user, Notification.ESCALATION, to, cc, follow_up=follow_up, remark=remark if include else "",
+        escalation=escalation, connection=connection,
     )
     if log.status != Notification.SENT:
         return log
-    now = timezone.now()
-    follow_up.status = FollowUp.ESCALATED
-    follow_up.escalated_at = now
-    follow_up.escalated_by = user
-    follow_up.waiting_since = now
-    follow_up.save(update_fields=["status", "escalated_at", "escalated_by", "waiting_since"])
-    _event(follow_up, FollowUpEvent.ESCALATED, user, remark, include, log)
+    with transaction.atomic():
+        follow_up = _lock(follow_up)
+        now = timezone.now()
+        if follow_up.is_open:  # someone may have closed it while the email went out; the email still counts
+            follow_up.status = FollowUp.ESCALATED
+            follow_up.escalated_at = now
+            follow_up.escalated_by = user
+            follow_up.waiting_since = now
+            follow_up.save(update_fields=["status", "escalated_at", "escalated_by", "waiting_since"])
+        _event(follow_up, FollowUpEvent.ESCALATED, user, remark, include, log)
     return log
 
 

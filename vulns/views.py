@@ -5,7 +5,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Min, Q, Sum
 from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -435,6 +435,7 @@ def app_detail(request, app_id):
         "severity_counts": [(s, summary[s.lower()]) for s in SEVERITY_ORDER],
         "notifications": Notification.objects.filter(app_id=app_id, module=CONTAINERS).select_related("sent_by")[:10],
         "notify_url": reverse("app_notify", args=[app_id]),
+        **send_status_context(app_id, CONTAINERS),
         "module": CONTAINERS,
         "tab_counts": module_open_counts(app_id),
         "statuses": VULN_STATUSES,
@@ -588,34 +589,46 @@ def _remark(request):
     return (request.POST.get("remark") or "").strip(), request.POST.get("include_in_email") == "on"
 
 
-NOTIFICATION_LABELS = {
-    Notification.SUPPORT: "Notification", Notification.REMINDER: "Reminder", Notification.ESCALATION: "Escalation",
-}
-
-
-def _report_send(request, app_id, log):
-    label = NOTIFICATION_LABELS.get(log.kind, "Notification")
-    if log.status == Notification.SENT:
-        copied = f", copied to {log.cc}" if log.cc else ""
-        messages.success(request, f"{label} for {app_id} sent to {log.recipients}{copied} ({log.vuln_count} vulnerabilities).")
-    else:
-        messages.error(request, f"{label} for {app_id} failed, so its status did not change: {log.error}")
+def queue_single_send(request, app_id, module):
+    """Checks the application now, then queues its email, so the page answers at once instead of waiting for the
+    mail server. The application's page shows the email's progress."""
+    remark, include = _remark(request)
+    try:
+        batches.check_single(app_id, module)
+    except NotificationNotAllowed as exc:
+        messages.error(request, str(exc))
+        return
+    batches.create([app_id], module, remark, include, request.user, source=SendBatch.SINGLE)
+    wait = " A bulk send is running, so it may take up to a minute." if batches.bulk_send_running() else ""
+    messages.success(request, f"Email for {app_id} queued. This page shows when it's sent.{wait}")
 
 
 @admin_required
 @require_POST
 def app_notify(request, app_id):
-    app = Application.objects.filter(app_id=app_id).first()
-    remark, include = _remark(request)
-    try:
-        log = followups.notify_support(app, request.user, remark, include)
-    except NotificationNotAllowed as exc:
-        messages.error(request, str(exc))
-    else:
-        _report_send(request, app_id, log)
-    if app:
+    queue_single_send(request, app_id, CONTAINERS)
+    if Application.objects.filter(app_id=app_id).exists():
         return _back(request, redirect("app_detail", app_id=app_id).url)
     return _back(request, "app_list")
+
+
+@login_required
+def app_sends(request, app_id):
+    """The "Sending…" card on an application's page, refreshed by the page until its emails are done."""
+    if not can_view_app(request.user, app_id):
+        raise Http404
+    module = SERVERS if request.GET.get("module") == SERVERS else CONTAINERS
+    return render(request, "vulns/_send_status.html", send_status_context(app_id, module))
+
+
+def send_status_context(app_id, module):
+    items = batches.recent_single_sends(app_id, module)
+    return {
+        "send_items": items,
+        "send_pending": any(i.status in (SendItem.WAITING, SendItem.SENDING) for i in items),
+        "send_status_url": reverse("app_sends", args=[app_id]) + ("?module=servers" if module == SERVERS else ""),
+        "bulk_running": batches.bulk_send_running(),
+    }
 
 
 @admin_required
@@ -661,11 +674,15 @@ def followup_escalate(request, pk):
     follow_up = get_object_or_404(FollowUp.objects.select_related("application"), pk=pk)
     remark, include = _remark(request)
     try:
-        log = followups.escalate(follow_up, request.user, remark, include)
+        followups.check_escalation(follow_up, remark)
     except NotificationNotAllowed as exc:
         messages.error(request, str(exc))
     else:
-        _report_send(request, follow_up.app_id, log)
+        batches.create(
+            [follow_up.app_id], follow_up.module, remark, include, request.user, source=SendBatch.ESCALATION,
+            follow_up=follow_up,
+        )
+        messages.success(request, f"Escalation for {follow_up.app_id} queued. This page shows when it's sent.")
     return _followup_back(follow_up)
 
 
@@ -732,8 +749,19 @@ BATCH_FILTERS = [
 @view_all_required
 def notification_batches(request):
     finished = {status: Count("items", filter=Q(items__status=status)) for status in SendItem.FINISHED}
-    batch_rows = SendBatch.objects.select_related("created_by").annotate(**finished).order_by("-id")
-    context = {**paginate(request, batch_rows), "running": SendBatch.objects.filter(status__in=[SendBatch.QUEUED, SendBatch.RUNNING]).count()}
+    batch_rows = SendBatch.objects.select_related("created_by")
+    source = request.GET.get("source", SendBatch.BULK)
+    if source in dict(SendBatch.SOURCE_CHOICES):
+        batch_rows = batch_rows.filter(source=source)
+    else:
+        source = ""
+    batch_rows = batch_rows.annotate(**finished, first_app=Min("items__app_id")).order_by("-id")
+    context = {
+        **paginate(request, batch_rows),
+        "running": SendBatch.objects.filter(status__in=[SendBatch.QUEUED, SendBatch.RUNNING]).count(),
+        "sources": [(SendBatch.BULK, "Bulk sends"), (SendBatch.SINGLE, "Single sends"), (SendBatch.ESCALATION, "Escalations"), ("all", "All")],
+        "source": source or "all",
+    }
     return render(request, "vulns/notification_batches.html", context)
 
 

@@ -5,6 +5,7 @@ def herald(request):
     from servers.assignment import needs_assignment as servers_needing_assignment
     from servers.models import ServerImport
     from vulns.assignment import needs_assignment
+    from vulns.batches import active_bulk_batch
     from vulns.models import ImportRun
 
     return {
@@ -12,4 +13,5 @@ def herald(request):
         "draft_server_import": ServerImport.objects.filter(status=ServerImport.DRAFT).first(),
         "unassigned_accounts": needs_assignment().count(),
         "unassigned_servers": servers_needing_assignment().count(),
+        "active_bulk_batch": active_bulk_batch(),
     }

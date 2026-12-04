@@ -7,6 +7,7 @@ from django.core import mail
 from django.core.mail import get_connection
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 from openpyxl import Workbook
 
@@ -634,7 +635,9 @@ class SendBatchTests(Base):
         self.assertEqual((rows["APP-1"].status, rows["APP-1"].notification), (SendItem.SENT, sent))
         self.assertEqual(rows["APP-2"].status, SendItem.CHECK)
         self.assertEqual(rows["APP-3"].status, SendItem.SKIPPED)
-        self.assertEqual(len(mail.outbox), 0)  # nothing was sent again
+        # Nothing was sent to the teams again; the only email is the summary to whoever started the batch.
+        self.assertEqual([(m.to, m.subject) for m in mail.outbox], [(["admin@example.com"], f"[Herald] Batch #{batch.pk} finished: 1 to check")])
+        self.assertIn(f"/notifications/batches/{batch.pk}/", mail.outbox[0].body)
         batch.refresh_from_db()
         self.assertEqual(batch.status, SendBatch.DONE)
         self.assertContains(self.client.get(f"/notifications/batches/{batch.pk}/"), "1 email to check")
@@ -667,6 +670,7 @@ class SendBatchTests(Base):
         for n, app_id in enumerate(["APP-1", "APP-X", "APP-2", "APP-3"], start=1):
             SendItem.objects.create(batch=batch, position=n, app_id=app_id)
         waits = []
+        batches.Throttle.reset()
         backend = get_connection()
         with mock.patch("vulns.batches.get_connection", return_value=backend) as opened, \
                 mock.patch.object(backend, "send_messages", wraps=backend.send_messages) as sent:
@@ -747,9 +751,85 @@ class SendBatchTests(Base):
         follow_up = FollowUp.objects.get(module=SERVERS)
         self.assertEqual((log.follow_up, follow_up.reminder_count), (follow_up, 1))
 
+    @override_settings(HERALD_JOBS_EAGER=False)
+    def test_single_send_is_queued_and_its_card_updates(self):
+        response = self.client.post("/applications/APP-1/servers/notify/", {"remark": "Today please"}, follow=True)
+        self.assertContains(response, "Email for APP-1 queued.")
+        self.assertEqual(len(mail.outbox), 0)  # the page didn't wait for the mail server
+        batch = SendBatch.objects.get()
+        self.assertEqual((batch.source, batch.total, batch.module), (SendBatch.SINGLE, 1, SERVERS))
+        self.assertContains(response, "Emails sent from this page")
+        self.assertContains(response, 'data-pending="1"')
+        batches.run(batch.pk)
+        card = self.client.get("/applications/APP-1/sends/?module=servers")
+        self.assertContains(card, 'data-pending="0"')
+        self.assertContains(card, "Sent")
+        self.assertContains(card, "team@example.com")
+        self.assertEqual(len(mail.outbox), 1)
+        # A single send isn't a bulk send: no top-bar pill, and listed under Single sends.
+        self.assertNotContains(self.client.get("/notifications/batches/"), f"#{batch.pk}<")
+        self.assertContains(self.client.get("/notifications/batches/?source=single"), "Single send · APP-1")
+
+    @override_settings(HERALD_JOBS_EAGER=False)
+    def test_single_send_refused_at_once(self):
+        response = self.client.post("/applications/APP-3/servers/notify/", follow=True)
+        self.assertContains(response, "APP-3 has no team email.")
+        self.assertFalse(SendBatch.objects.exists())
+
+    @override_settings(HERALD_JOBS_EAGER=False)
+    def test_escalation_is_queued(self):
+        Application.objects.filter(app_id="APP-1").update(owner_email="owner@example.com")
+        followups.notify_support(Application.objects.get(app_id="APP-1"), self.admin, module=SERVERS)
+        follow_up = FollowUp.objects.get()
+        followups.record_response(follow_up, self.admin, "Team", timezone.localdate(), "Working on it")
+        refused = self.client.post(f"/follow-ups/{follow_up.pk}/escalate/", follow=True)
+        self.assertContains(refused, "a reason is required")
+        self.assertFalse(SendBatch.objects.exists())
+        self.client.post(f"/follow-ups/{follow_up.pk}/escalate/", {"remark": "No fix after two weeks"})
+        batch = SendBatch.objects.get()
+        self.assertEqual((batch.source, batch.follow_up), (SendBatch.ESCALATION, follow_up))
+        mail.outbox.clear()
+        batches.run(batch.pk)
+        follow_up.refresh_from_db()
+        self.assertEqual(follow_up.status, FollowUp.ESCALATED)
+        self.assertEqual(batch.items.get().kind, Notification.ESCALATION)
+        self.assertEqual(mail.outbox[0].to, ["owner@example.com"])
+
+    @override_settings(HERALD_JOBS_EAGER=False)
+    def test_top_bar_shows_a_running_bulk_send(self):
+        batch = batches.create(["APP-1", "APP-2"], SERVERS, "", False, self.admin)
+        self.assertContains(self.client.get("/"), "Sending 0 / 2")
+        batches.pause(batch)
+        self.assertContains(self.client.get("/"), "Paused 0 / 2")
+        batches.cancel(batch, self.admin)
+        self.assertNotContains(self.client.get("/"), "0 / 2")
+
+    def test_summary_email_only_when_something_needs_attention(self):
+        batches.create(["APP-1", "APP-2"], SERVERS, "", False, self.admin)
+        self.assertNotIn(["admin@example.com"], [m.to for m in mail.outbox])  # all sent: no summary
+        mail.outbox.clear()
+        with mock.patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError("Connection refused")):
+            batch = batches.create(["APP-1", "APP-2"], SERVERS, "", False, self.admin)
+        self.assertEqual(mail.outbox[-1].subject, f"[Herald] Batch #{batch.pk} finished: 2 failed")
+        self.assertIn("Retry failed", mail.outbox[-1].body)
+
+    def test_the_limit_holds_across_batches(self):
+        self.set_rate(20)
+        batches.Throttle.reset()
+        first = SendBatch.objects.create(module=SERVERS, total=1, created_by=self.admin, source=SendBatch.SINGLE)
+        SendItem.objects.create(batch=first, position=1, app_id="APP-1")
+        second = SendBatch.objects.create(module=SERVERS, total=1, created_by=self.admin, source=SendBatch.SINGLE)
+        SendItem.objects.create(batch=second, position=1, app_id="APP-2")
+        waits = []
+        batches.run(first.pk, sleep=waits.append)
+        batches.run(second.pk, sleep=waits.append)
+        self.assertEqual(len(waits), 1)  # the second batch's email waited for the first one's
+
     def test_emails_per_minute_setting(self):
         page = self.client.get("/settings/email/")
         self.assertContains(page, "Emails per minute")
+        self.assertContains(page, 'e.g. &quot;Herald &lt;herald@example.com&gt;&quot;')  # shown as text, not eaten as HTML
+        self.assertContains(self.client.get(reverse("password_change")), "<li>")  # Django's password rules still a list
         self.assertEqual(EmailSettings.load().emails_per_minute, 600)
 
     def test_pages_and_access(self):

@@ -19,6 +19,7 @@ urlpatterns = [
     path("applications/<str:app_id>/delete/", views.app_delete, name="app_delete"),
     path("applications/<str:app_id>/export.csv", views.app_export, name="app_export"),
     path("applications/<str:app_id>/notify/", views.app_notify, name="app_notify"),
+    path("applications/<str:app_id>/sends/", views.app_sends, name="app_sends"),
     path("cloud-accounts/", views.account_list, name="account_list"),
     path("cloud-accounts/app-search/", views.app_search, name="account_app_search"),
     path("cloud-accounts/assign/", views.account_assign, name="account_assign"),

@@ -80,6 +80,9 @@
           </ul>
         </li>
         <li class="nav-item"><a class="nav-link {% active 'notification_' %}" href="{% url 'notification_log' %}"><i class="bi bi-envelope-paper"></i> Notification log</a></li>
+        {% if active_bulk_batch %}
+        <li class="nav-item"><a class="nav-link" href="{% url 'notification_batch' active_bulk_batch.pk %}" title="Bulk send #{{ active_bulk_batch.pk }}"><span class="badge {% if active_bulk_batch.status == 'paused' %}text-bg-warning{% else %}text-bg-primary{% endif %}"><i class="bi bi-send"></i> {% if active_bulk_batch.status == "paused" %}Paused{% else %}Sending{% endif %} {{ active_bulk_batch.done }} / {{ active_bulk_batch.total }}</span></a></li>
+        {% endif %}
         {% if user.is_admin %}
         <li class="nav-item"><a class="nav-link {% active 'settings' %}" href="{% url 'settings' %}"><i class="bi bi-gear"></i> Settings</a></li>
         {% endif %}
