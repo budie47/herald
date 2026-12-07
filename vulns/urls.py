@@ -1,8 +1,15 @@
 from django.urls import path
 
-from . import disposition_views, team_views, views
+from . import disposition_views, routing_views, team_views, views
 
 urlpatterns = [
+    path("settings/routing/", routing_views.routing_list, name="routing_list"),
+    path("settings/routing/new/", routing_views.routing_new, name="routing_new"),
+    path("settings/routing/preview/", routing_views.routing_preview, name="routing_preview"),
+    path("settings/routing/<int:pk>/", routing_views.routing_edit, name="routing_edit"),
+    path("settings/routing/<int:pk>/toggle/", routing_views.routing_toggle, name="routing_toggle"),
+    path("settings/routing/<int:pk>/move/", routing_views.routing_move, name="routing_move"),
+    path("settings/routing/<int:pk>/delete/", routing_views.routing_delete, name="routing_delete"),
     path("false-positives/", disposition_views.disposition_list, name="disposition_list"),
     path("false-positives/new/", disposition_views.disposition_new, name="disposition_new"),
     path("false-positives/export.csv", disposition_views.disposition_export, name="disposition_export"),

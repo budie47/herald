@@ -9,7 +9,9 @@ from django.utils import timezone
 def refresh():
     from vulns.dispositions import sync
     from vulns.models import SERVERS
+    from vulns.routing import apply
 
+    apply(SERVERS)  # routing rules decide which team handles new and changed findings
     sync(SERVERS)  # expiries and new matches change what counts, so they go first
     now = timezone.now()
     params = {"now": now, "recent": now - timedelta(days=30)}

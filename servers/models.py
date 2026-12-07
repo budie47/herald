@@ -4,7 +4,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from vulns.columns import OTHER_SEVERITY_RANK
-from vulns.models import FAR_FUTURE, Disposition, ResolverTeam
+from vulns.models import FAR_FUTURE, Disposition, ResolverTeam, RoutingRule
 
 from .columns import CMDB_COLUMNS, CMDB_LABELS, MFS12, QUALYS
 
@@ -250,6 +250,10 @@ class ServerFinding(models.Model):
     disposition = models.ForeignKey(  # an approved false positive / risk acceptance: not counted; imports keep it
         Disposition, null=True, blank=True, on_delete=models.SET_NULL, db_index=False, related_name="+"
     )
+    routing_rule = models.ForeignKey(  # the rule that handed it to resolver_team; NULL when a person did
+        RoutingRule, null=True, blank=True, on_delete=models.SET_NULL, db_index=False, related_name="+"
+    )
+    team_locked = models.BooleanField(default=False, db_default=False)  # a person chose who handles it: rules skip it
     qid = models.CharField("QID", max_length=30)
     title = models.TextField(blank=True)
     os = models.CharField("OS", max_length=255, blank=True)
@@ -288,6 +292,7 @@ class ServerFinding(models.Model):
             ),
             models.Index(fields=["qid", "status"], name="finding_qid_status"),
             models.Index(fields=["disposition"], condition=Q(disposition__isnull=False), name="finding_disposition"),
+            models.Index(fields=["routing_rule", "status"], condition=Q(routing_rule__isnull=False), name="finding_routing_rule"),
         ]
 
     def __str__(self):

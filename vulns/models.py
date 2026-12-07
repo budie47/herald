@@ -146,10 +146,64 @@ class TeamAssignment(models.Model):
     reason = models.TextField()
     changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
     changed_at = models.DateTimeField(auto_now_add=True)
+    rule_name = models.CharField(max_length=200, blank=True, db_default="")  # set when a routing rule made the change, not a person
 
     class Meta:
         ordering = ["-changed_at", "-id"]
         indexes = [models.Index(fields=["module", "finding_id", "-changed_at"], name="team_assignment_finding")]
+
+
+class RoutingRule(models.Model):
+    """Hands matching open vulnerabilities to a resolver team without anyone ticking them.
+
+    Rules are checked by position and the first enabled rule that matches wins. A vulnerability handed over (or
+    back) by a person is never moved by a rule. Every condition must match; within one, any value may match.
+    """
+
+    IS_ONE_OF, CONTAINS = "in", "contains"
+    OP_CHOICES = [(IS_ONE_OF, "is one of"), (CONTAINS, "contains any of")]
+    FIELDS = {  # (key, label) per module, in the order the editor lists them
+        "servers": [
+            ("qid", "QID"), ("title", "Title"), ("port", "Port"), ("solution", "Solution"), ("server", "Server"),
+            ("environment", "Environment"), ("os", "OS"), ("app_id", "App ID"),
+        ],
+        "containers": [
+            ("provider", "Provider"), ("account", "Cloud account"), ("environment", "Environment"),
+            ("asset_type", "Asset type"), ("namespace", "Namespace"), ("cluster", "Cluster"), ("registry", "Registry"),
+            ("image", "Image"), ("package", "Package"), ("cve", "CVE"), ("app_id", "App ID"),
+        ],
+    }
+    MODULE_CHOICES = [("servers", "Server vulnerabilities"), ("containers", "Container vulnerabilities")]
+
+    name = models.CharField(max_length=200)
+    module = models.CharField(max_length=10, choices=MODULE_CHOICES)
+    conditions = models.JSONField(default=list)  # [{"field": "qid", "op": "in", "values": ["380644"]}]
+    team = models.ForeignKey(ResolverTeam, on_delete=models.CASCADE, related_name="routing_rules")
+    position = models.PositiveIntegerField(default=0)
+    enabled = models.BooleanField(default=True)
+    note = models.CharField(max_length=500, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def is_servers(self):
+        return self.module == "servers"
+
+    def field_label(self, key):
+        return dict(self.FIELDS.get(self.module, [])).get(key, key)
+
+    def described(self):
+        """[(field label, operator label, values)] for the list and the history."""
+        ops = dict(self.OP_CHOICES)
+        return [(self.field_label(c["field"]), ops.get(c["op"], c["op"]), c["values"]) for c in self.conditions]
 
 
 class Disposition(models.Model):
@@ -537,7 +591,8 @@ class PlannedRemediation(models.Model):
 class VulnerabilityQuerySet(models.QuerySet):
     def browse(self):
         return self.select_related(
-            "cloud_account", "asset_ref", "cve_ref", "package_ref", "context", "resolver_team", "disposition"
+            "cloud_account", "asset_ref", "cve_ref", "package_ref", "context", "resolver_team", "disposition",
+            "routing_rule",
         )
 
 
@@ -573,6 +628,10 @@ class Vulnerability(models.Model):
     disposition = models.ForeignKey(  # an approved false positive / risk acceptance: not counted; imports keep it
         Disposition, null=True, blank=True, on_delete=models.SET_NULL, db_index=False, related_name="+"
     )
+    routing_rule = models.ForeignKey(  # the rule that handed it to resolver_team; NULL when a person did
+        RoutingRule, null=True, blank=True, on_delete=models.SET_NULL, db_index=False, related_name="+"
+    )
+    team_locked = models.BooleanField(default=False, db_default=False)  # a person chose who handles it: rules skip it
     environment = models.CharField(max_length=100, blank=True)
     severity = models.CharField(max_length=30, blank=True)
     severity_rank = models.SmallIntegerField(default=OTHER_SEVERITY_RANK)
@@ -611,6 +670,7 @@ class Vulnerability(models.Model):
             ),
             models.Index(fields=["owner_app_id", "status"], condition=Q(resolver_team__isnull=False), name="vuln_owner_routed"),
             models.Index(fields=["disposition"], condition=Q(disposition__isnull=False), name="vuln_disposition"),
+            models.Index(fields=["routing_rule", "status"], condition=Q(routing_rule__isnull=False), name="vuln_routing_rule"),
         ]
 
     def __str__(self):

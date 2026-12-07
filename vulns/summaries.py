@@ -20,7 +20,9 @@ def refresh(account_pks=None):
     }
     if account_pks is None:
         from .dispositions import sync
+        from .routing import apply
 
+        apply(CONTAINERS)  # routing rules decide which team handles new and changed alerts
         sync(CONTAINERS)  # expiries and new matches change what counts, so they go first
     scope = "" if account_pks is None else "WHERE v.cloud_account_id = ANY(%(accounts)s)"
     with connection.cursor() as cursor:

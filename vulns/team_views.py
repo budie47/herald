@@ -1,7 +1,7 @@
 """Pages for resolver teams, and handing vulnerabilities to them from an application's page."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import Http404, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -41,7 +41,10 @@ def team_list(request):
             | Q(owner_name__icontains=q) | Q(owner_email__icontains=q) | Q(extra_emails__icontains=q)
         )
     listing = paginate(request, found.order_by("name"))
-    team_rows = list(listing["page"].object_list.prefetch_related("follow_ups"))  # counts for this page only
+    team_rows = list(  # counts for this page only
+        listing["page"].object_list.prefetch_related("follow_ups")
+        .annotate(rule_count=Count("routing_rules", filter=Q(routing_rules__enabled=True)))
+    )
     counts = teams.team_open_counts(team_rows)
     cutoff = followup_cutoff()
     for team in team_rows:
@@ -83,10 +86,17 @@ def team_delete(request, pk):
         name = team.name
         followups.close_for_deleted_team(team, request.user)
         released = teams.release_all(team, request.user)
-        team.delete()
+        rule_modules = set(team.routing_rules.values_list("module", flat=True))
+        team.delete()  # its routing rules go with it
+        if rule_modules:
+            from . import routing
+
+            routing.renumber(list(routing.RoutingRule.objects.order_by("position", "id")))
+            for module in rule_modules:
+                routing.queue(module, request.user)
         messages.success(request, f"Team {name} deleted. {released} vulnerabilities went back to their application teams.")
         return redirect("team_list")
-    return render(request, "vulns/team_delete.html", {"team": team, "counts": counts})
+    return render(request, "vulns/team_delete.html", {"team": team, "counts": counts, "rules": list(team.routing_rules.all())})
 
 
 @login_required
@@ -214,6 +224,16 @@ def reassign(request):
     module = SERVERS if request.POST.get("module") == SERVERS else CONTAINERS
     choice = request.POST.get("team") or ""
     team = None
+    if choice == "rules":
+        try:
+            changed = teams.follow_rules(module, request.POST.getlist("ids"), request.POST.get("reason"), request.user)
+        except ValueError as exc:
+            messages.error(request, f"Nothing was reassigned. {exc}")
+            return _back(request, "team_list")
+        messages.success(
+            request, f"The routing rules decide who handles them from now on. {changed} changed team."
+        )
+        return _back(request, "team_list")
     if choice != "app":
         team = ResolverTeam.objects.filter(pk=choice).first() if choice.isdigit() else None
         if team is None:
@@ -229,7 +249,27 @@ def reassign(request):
         messages.success(request, f"{changed} vulnerabilit{'y' if changed == 1 else 'ies'} now handled by {where}.")
     else:
         messages.info(request, f"Those vulnerabilities were already handled by {where}.")
+    if team and request.POST.get("make_rule") and request.user.is_admin:
+        return redirect(_rule_from_selection(request, module, team))
     return _back(request, "team_list")
+
+
+def _rule_from_selection(request, module, team):
+    """The rule editor, filled in to send the ticked vulnerabilities' QIDs (or CVEs) to the team everywhere."""
+    from urllib.parse import urlencode
+
+    ids = [int(i) for i in request.POST.getlist("ids") if str(i).isdigit()][: teams.MAX_REASSIGN]
+    model = teams.finding_model(module)
+    if module == SERVERS:
+        field, values = "qid", sorted(set(model.objects.filter(pk__in=ids).values_list("qid", flat=True)))
+    else:
+        field = "cve"
+        values = sorted(set(model.objects.filter(pk__in=ids, cve_ref__isnull=False).values_list("cve_ref__cve", flat=True)))
+    label = "QID" if field == "qid" else "CVE"
+    name = f"{label} {', '.join(values[:3])}{'…' if len(values) > 3 else ''}" if values else team.name
+    query = {"module": module, "team": team.pk, "field": field, "values": "\n".join(values), "name": name[:200],
+             "next": _safe_next(request) or ""}
+    return reverse("routing_new") + "?" + urlencode(query)
 
 
 @login_required

@@ -115,7 +115,7 @@ def filter_findings(qs, params):
         qs = qs.filter(
             Q(qid=q) | Q(title__icontains=q) | Q(server__name__icontains=q) | Q(server__ip_address=q) | Q(cves__icontains=q)
         )
-    return qs.select_related("server", "resolver_team", "disposition").order_by(*SORT_COLUMNS)
+    return qs.select_related("server", "resolver_team", "disposition", "routing_rule").order_by(*SORT_COLUMNS)
 
 
 def iter_findings(qs, chunk=2000):

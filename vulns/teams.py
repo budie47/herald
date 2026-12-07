@@ -51,7 +51,7 @@ def can_view_team(user, team):
 def assign(module, ids, team, reason, user):
     """Hands the given vulnerabilities to a team, or back to the application team when team is None.
 
-    Every change is recorded with its reason. Returns how many changed. Imports never undo it.
+    Every change is recorded with its reason. Returns how many changed. Imports and routing rules never undo it.
     """
     reason = (reason or "").strip()
     if not reason:
@@ -79,9 +79,34 @@ def assign(module, ids, team, reason, user):
             for row in changing
         ])
         model.objects.filter(pk__in=[row.pk for row in changing]).update(resolver_team=team)
+        model.objects.filter(pk__in=[row.pk for row in rows]).update(team_locked=True, routing_rule=None)
     if changing:
         _refresh_summaries(module, {row.cloud_account_id for row in changing} if module == CONTAINERS else None)
     return len(changing)
+
+
+def follow_rules(module, ids, reason, user):
+    """Lets the routing rules decide again for vulnerabilities a person placed. Returns how many changed team."""
+    from .routing import apply
+
+    reason = (reason or "").strip()
+    if not reason:
+        raise ValueError("Give a reason for the change.")
+    ids = list(dict.fromkeys(int(i) for i in ids))
+    if not ids:
+        raise ValueError("Tick at least one vulnerability.")
+    if len(ids) > MAX_REASSIGN:
+        raise ValueError(f"Reassign at most {MAX_REASSIGN} vulnerabilities at a time.")
+    model = finding_model(module)
+    with transaction.atomic():
+        model.objects.filter(pk__in=ids).update(team_locked=False)
+        changed = apply(module, user, ids)
+    if changed:
+        accounts = None
+        if module == CONTAINERS:
+            accounts = set(model.objects.filter(pk__in=ids).values_list("cloud_account_id", flat=True))
+        _refresh_summaries(module, accounts)
+    return changed
 
 
 def _refresh_summaries(module, account_pks=None):
@@ -116,7 +141,9 @@ def release_all(team, user):
         )
         released = 0
         for module in (CONTAINERS, SERVERS):
-            released += finding_model(module).objects.filter(resolver_team=team).update(resolver_team=None)
+            released += finding_model(module).objects.filter(resolver_team=team).update(
+                resolver_team=None, routing_rule=None, team_locked=False  # other rules may take them now
+            )
     if released:
         for module in (CONTAINERS, SERVERS):
             _refresh_summaries(module)
@@ -199,17 +226,20 @@ def team_summary(team, module, now=None):
 
 
 def team_open_counts(teams):
-    """{team id: {"containers": n, "servers": n, "past_slo": n}} for the teams list."""
+    """{team id: {"containers": n, "servers": n, "past_slo": n, "manual": n}} for the teams list."""
     now = timezone.now()
-    result = {t.pk: {CONTAINERS: 0, SERVERS: 0, "past_slo": 0} for t in teams}
+    result = {t.pk: {CONTAINERS: 0, SERVERS: 0, "past_slo": 0, "manual": 0} for t in teams}
     for module in (CONTAINERS, SERVERS):
         rows = (
             finding_model(module).objects.filter(resolver_team__in=list(result), status="open", disposition__isnull=True)
-            .values("resolver_team").annotate(n=Count("id"), past=Count("id", filter=Q(slo_date__lt=now)))
+            .values("resolver_team").annotate(
+                n=Count("id"), past=Count("id", filter=Q(slo_date__lt=now)), manual=Count("id", filter=Q(team_locked=True))
+            )
         )
         for row in rows:
             result[row["resolver_team"]][module] = row["n"]
             result[row["resolver_team"]]["past_slo"] += row["past"]
+            result[row["resolver_team"]]["manual"] += row["manual"]
     return result
 
 

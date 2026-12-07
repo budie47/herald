@@ -56,7 +56,7 @@ on only if all of them serve HTTPS. `manage.py check --deploy` warns about these
 | Role | Can do |
 |---|---|
 | Superadmin | Everything, plus add users (email + temporary password), assign roles, reset passwords |
-| Administrator | Manage settings, register/edit applications, assign cloud accounts, upload data, send, escalate and close notification follow-ups, approve false positives and risk acceptances (not their own) |
+| Administrator | Manage settings, register/edit applications, assign cloud accounts, upload data, send, escalate and close notification follow-ups, approve false positives and risk acceptances (not their own), manage routing rules |
 | Operation | View the dashboard, applications and all vulnerabilities, assign cloud accounts to App IDs, record support responses and remarks, and ask for false positives |
 | User | View only App IDs where their email is a support, owner or extra notification email, and ask for false positives on them |
 
@@ -135,6 +135,24 @@ additional emails.
   application, with a CSV that includes the App ID. The team has its own follow-up, reminders and escalation.
 - People whose email is on a team see that team's page. Deleting a team sends its vulnerabilities back to their
   application teams and closes its open follow-ups.
+
+### Routing rules
+
+**Settings > Routing rules** (Administrators) hands matching vulnerabilities to a team automatically, for example
+QIDs about CrowdStrike to Security Agents, or containers in kube-system on Azure to Azure Platform.
+
+- A rule applies to server or container vulnerabilities, has one or more conditions (all must match; any value in a
+  condition may match) and a team. Server fields: QID, title, port, solution, server, environment, OS, App ID.
+  Container fields: provider, cloud account, environment, asset type, namespace, cluster, registry, image, package,
+  CVE, App ID.
+- Rules are checked top to bottom and the first match wins. What matches no rule stays with the application team.
+- They run after each import, each day, and when a rule is saved, turned on or off, moved or deleted. The editor's
+  preview shows how many open vulnerabilities would move before anything changes.
+- A vulnerability someone handed over (or back) by hand is never moved by a rule. To let the rules decide again,
+  tick it and choose **Let the routing rules decide**. Ticking **and make a routing rule** when handing over opens
+  the editor filled in with those QIDs or CVEs.
+- Turning a rule off or deleting it sends what it handed over back to the application teams, unless a later rule
+  takes it. Deleting a team deletes its rules. Every move is in the vulnerability's history, with the rule's name.
 
 ## False positives and risk acceptances
 

@@ -8,6 +8,8 @@
 <div class="card mb-3"><div class="card-body">
   <div class="small">Handled by now:
     {% if finding.resolver_team %}<a class="fw-semibold" href="{% url 'team_detail' finding.resolver_team_id %}">{{ finding.resolver_team.name }}</a>{% else %}<strong>App team</strong>{% endif %}
+    {% if finding.routing_rule %}<span class="text-muted">· by the routing rule {% if user.is_admin %}<a href="{% url 'routing_edit' finding.routing_rule_id %}">{{ finding.routing_rule.name }}</a>{% else %}{{ finding.routing_rule.name }}{% endif %}</span>
+    {% elif finding.team_locked %}<span class="text-muted">· chosen by hand, so routing rules leave it alone</span>{% endif %}
   </div>
 </div></div>
 <div class="card"><div class="card-body">
@@ -17,7 +19,7 @@
     {% for c in changes %}
     <div class="timeline-item">
       <div class="small fw-semibold">{{ c.old_team_name|default:"App team" }} &rarr; {{ c.new_team_name|default:"App team" }}
-        <span class="text-muted fw-normal">· {{ c.changed_at|date:"Y-m-d H:i" }} UTC · by {{ c.changed_by.email|default:"(deleted user)" }}</span></div>
+        <span class="text-muted fw-normal">· {{ c.changed_at|date:"Y-m-d H:i" }} UTC · {% if c.rule_name %}<i class="bi bi-signpost-split"></i> {{ c.rule_name }}{% if c.changed_by %}, after {{ c.changed_by.email }} changed the rules{% endif %}{% else %}by {{ c.changed_by.email|default:"(deleted user)" }}{% endif %}</span></div>
       <div class="small">{{ c.reason|linebreaksbr }}</div>
     </div>
     {% endfor %}

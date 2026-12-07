@@ -228,6 +228,7 @@ CAPABILITIES = [
         ("Upload scan, CMDB and contact files", [True, True, False, False]),
         ("Add, edit and delete applications", [True, True, False, False]),
         ("Manage resolver teams", [True, True, False, False]),
+        ("Manage routing rules", [True, True, False, False]),
         ("Change General and Email settings", [True, True, False, False]),
         ("See users and roles", [True, True, False, False]),
         ("Add users, change roles and reset passwords", [True, False, False, False]),

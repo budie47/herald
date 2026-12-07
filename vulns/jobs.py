@@ -16,6 +16,7 @@ SERVER_PARSE, SERVER_PLAN, SERVER_FINALIZE, INVENTORY_READ, INVENTORY_APPLY = (
     "server_parse", "server_plan", "server_final", "cmdb_read", "cmdb_apply"
 )
 SEND_BATCH = "send_batch"
+ROUTE = "route"
 MAX_ATTEMPTS = 2
 
 
@@ -111,7 +112,7 @@ def _handlers():
     from servers import inventory, lifecycle as server_lifecycle, summaries as server_summaries
     from servers.models import ServerImport
 
-    from . import archive, assignment, batches, dispositions, followups, lifecycle, summaries
+    from . import archive, assignment, batches, dispositions, followups, lifecycle, routing, summaries
     from .models import ImportRun
 
     def plan(job):
@@ -143,6 +144,10 @@ def _handlers():
         dispositions.send_reminders()
         return message
 
+    def route(job):
+        moved = routing.apply_and_refresh(job.payload["module"], job.created_by)
+        return f"Routing rules moved {moved} vulnerabilit{'y' if moved == 1 else 'ies'}."
+
     def server_plan(job):
         server_lifecycle.build_plan(ServerImport.objects.get(pk=job.payload["run"]))
 
@@ -166,6 +171,7 @@ def _handlers():
         SUMMARIES: refresh_all,
         NOTIFY: lambda job: followups.notify_many(job.payload, job.created_by),  # bulk sends queued before batches
         SEND_BATCH: lambda job: batches.run(job.payload["batch"]),
+        ROUTE: route,
         ARCHIVE: archive_and_refresh,
         SERVER_PARSE: lambda job: server_lifecycle.process_file(job.payload["file"]),
         SERVER_PLAN: server_plan,

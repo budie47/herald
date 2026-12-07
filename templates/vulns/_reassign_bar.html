@@ -9,9 +9,11 @@
     <option value="">Hand to…</option>
     {% for t in teams %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}
     <option value="app">Back to the application team</option>
+    <option value="rules">Let the routing rules decide</option>
   </select>
   <label class="visually-hidden" for="reassign-reason">Reason</label>
   <input name="reason" id="reassign-reason" class="form-control form-control-sm flex-grow-1" style="max-width: 420px" placeholder="Reason, for example: agent patched by the Security Agents team" maxlength="1000" required>
+  {% if user.is_admin %}<div class="form-check mb-0 nowrap" id="make-rule-wrap" hidden title="Opens the rule editor after reassigning, filled in with these {% if module == 'servers' %}QIDs{% else %}CVEs{% endif %}"><input class="form-check-input" type="checkbox" name="make_rule" id="make-rule"><label class="form-check-label" for="make-rule">and make a routing rule</label></div>{% endif %}
   <button class="btn btn-sm btn-primary" id="reassign-submit" disabled>Reassign</button>
   {% if not teams and user.is_admin %}<span class="text-muted">No resolver teams yet. <a href="{% url 'team_create' %}">Add one</a>.</span>{% endif %}
   {% endif %}
@@ -29,6 +31,10 @@
       ['reassign-submit', 'fp-submit'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = n === 0; });
     };
     document.addEventListener('change', event => {
+      if (event.target.id === 'reassign-team') {  // a rule only makes sense when handing to a team
+        const wrap = document.getElementById('make-rule-wrap');
+        if (wrap) wrap.hidden = !/^\d+$/.test(event.target.value);
+      }
       if (event.target.id === 'reassign-all') picks().forEach(box => { box.checked = event.target.checked; });
       if (event.target.id === 'reassign-all' || event.target.classList.contains('reassign-pick')) update();
     });
