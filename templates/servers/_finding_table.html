@@ -13,11 +13,11 @@
 {% include "vulns/_reassign_bar.html" %}
 <div class="table-responsive">
 <table class="table table-sm table-hover align-middle mb-0 small">
-  <thead><tr>{% if can_reassign %}<th><input type="checkbox" class="form-check-input" id="reassign-all" aria-label="Select all on this page"></th>{% endif %}<th>Severity</th><th>QID</th><th>Title</th>{% if show_app %}<th>App ID</th>{% endif %}{% if show_server %}<th>Server</th><th>Environment</th>{% endif %}<th class="text-end">CVSS</th><th>First detected</th><th>Last detected</th><th class="text-end">Days open</th><th>SLO date</th><th>Status</th>{% if show_team %}<th>Handled by</th>{% endif %}</tr></thead>
+  <thead><tr>{% if can_reassign or can_request_fp %}<th><input type="checkbox" class="form-check-input" id="reassign-all" aria-label="Select all on this page"></th>{% endif %}<th>Severity</th><th>QID</th><th>Title</th>{% if show_app %}<th>App ID</th>{% endif %}{% if show_server %}<th>Server</th><th>Environment</th>{% endif %}<th class="text-end">CVSS</th><th>First detected</th><th>Last detected</th><th class="text-end">Days open</th><th>SLO date</th><th>Status</th>{% if show_team %}<th>Handled by</th>{% endif %}</tr></thead>
   <tbody>
   {% for f in page %}
     <tr>
-      {% if can_reassign %}<td><input type="checkbox" class="form-check-input reassign-pick" name="ids" value="{{ f.pk }}" form="reassign-form" aria-label="Select QID {{ f.qid }} on {{ f.server.name }}"></td>{% endif %}
+      {% if can_reassign or can_request_fp %}<td><input type="checkbox" class="form-check-input reassign-pick" name="ids" value="{{ f.pk }}" form="reassign-form" aria-label="Select QID {{ f.qid }} on {{ f.server.name }}"></td>{% endif %}
       <td class="nowrap"><span class="sev {{ f.severity|sev_class }}">{{ f.severity|default:"—" }}</span>{% if f.cisa_kev %} <span class="badge text-bg-dark" title="On the CISA Known Exploited Vulnerabilities list">KEV</span>{% endif %}</td>
       <td class="font-monospace">{{ f.qid }}</td>
       <td>
@@ -38,8 +38,8 @@
       <td class="nowrap">{{ f.first_detected|date:"Y-m-d"|default:"—" }}</td>
       <td class="nowrap">{{ f.last_detected|date:"Y-m-d"|default:"—" }}</td>
       <td class="text-end">{{ f.days_open }}</td>
-      <td class="nowrap {% if f.slo_overdue %}text-overdue{% endif %}">{{ f.slo_date|date:"Y-m-d"|default:"—" }}</td>
-      <td class="nowrap"><span class="badge {{ f.display_status|status_class }}">{{ f.display_status }}</span>{% if f.remediated_at %}<div class="text-muted">{{ f.remediated_at|date:"Y-m-d" }}</div>{% endif %}</td>
+      <td class="nowrap {% if f.disposition_id and f.is_open %}not-counted{% elif f.slo_overdue %}text-overdue{% endif %}" {% if f.disposition_id and f.is_open %}title="Not counted"{% endif %}>{{ f.slo_date|date:"Y-m-d"|default:"—" }}</td>
+      <td class="nowrap"><span class="badge {{ f.display_status|status_class }}">{{ f.display_status }}</span>{% include "vulns/_disposition_tag.html" with item=f %}{% if f.remediated_at %}<div class="text-muted">{{ f.remediated_at|date:"Y-m-d" }}</div>{% endif %}</td>
       {% if show_team %}<td>{% include "vulns/_handled_by.html" with item=f %}</td>{% endif %}
     </tr>
   {% empty %}<tr><td colspan="14" class="text-muted">No vulnerabilities match.</td></tr>{% endfor %}

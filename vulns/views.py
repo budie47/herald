@@ -25,6 +25,7 @@ from servers.queries import scoped_summary as scoped_server_summary
 
 from . import assignment, batches, contacts, followups, jobs, lifecycle
 from .columns import COLUMNS, SEVERITY_ORDER
+from .dispositions import table_context
 from .forms import ApplicationForm, ContactUploadForm, ResponseForm, UploadForm
 from .models import (
     CONTAINERS, MODULE_CHOICES, SERVERS, AlertSummary, Application, CloudAccount, ContactImport, ContactImportRow,
@@ -430,8 +431,10 @@ def app_detail(request, app_id):
         follow_up, follow_up_events = followup_context(request, app, CONTAINERS)
     listing = keyset_paginate(request, vulns, match_count(app_summary, params))
     tab_counts = module_open_counts(app_id, hidden)
+    own = vulns_for_app(app_id).filter(resolver_team__isnull=True) if hidden else vulns_for_app(app_id)
     context = {
         **handled_by_context(request, CONTAINERS, app_id, summary["open"], listing["page"].rows, hidden),
+        **table_context(CONTAINERS, listing["page"].rows, own),
         "follow_up": follow_up,
         "follow_up_events": follow_up_events,
         "response_form": ResponseForm(initial={"responded_on": timezone.localdate()}),

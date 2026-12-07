@@ -1,0 +1,9 @@
+{% if summary.false_positive or summary.risk_accepted or pending_total %}
+<div class="small mt-2 pt-2 border-top"><i class="bi bi-shield-check"></i> Not counted:
+  {% if summary.false_positive %}<a href="?status=false_positive{% if is_team and module == 'containers' %}&amp;module=containers{% endif %}">{{ summary.false_positive }} false positive{{ summary.false_positive|pluralize }}</a>{% endif %}
+  {% if summary.false_positive and summary.risk_accepted %} · {% endif %}
+  {% if summary.risk_accepted %}<a href="?status=risk_accepted{% if is_team and module == 'containers' %}&amp;module=containers{% endif %}">{{ summary.risk_accepted }} risk accepted</a>{% endif %}
+  {% if not summary.false_positive and not summary.risk_accepted %}none yet{% endif %}
+  {% if pending_total %}<div class="text-muted"><a href="?status=pending{% if is_team and module == 'containers' %}&amp;module=containers{% endif %}">{{ pending_total }} wait{{ pending_total|pluralize:"s," }} for approval</a> and still count{{ pending_total|pluralize:"s," }}.</div>{% endif %}
+</div>
+{% endif %}

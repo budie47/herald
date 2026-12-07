@@ -12,7 +12,7 @@ from accounts.permissions import account_assigner_required, admin_required
 from core.models import AppSettings
 from servers.queries import FINDING_STATUSES, filter_findings
 
-from . import batches, followups, teams
+from . import batches, dispositions, followups, teams
 from .columns import SEVERITY_ORDER
 from .forms import ResolverTeamForm, ResponseForm
 from .models import CONTAINERS, SERVERS, Notification, ResolverTeam, SendBatch, SendItem
@@ -105,6 +105,7 @@ def team_detail(request, pk):
         rows = listing["page"].rows
         statuses = VULN_STATUSES
     teams.last_changes(module, rows)
+    fp_context = dispositions.table_context(module, rows, teams.team_findings(team, module))
     follow_up, events = followup_context(request, team, module)
     other = CONTAINERS if module == SERVERS else SERVERS
     context = {
@@ -115,7 +116,7 @@ def team_detail(request, pk):
         "module": module,
         "summary": summary,
         "send_count": summary["open"],
-        "tab_counts": {module: summary["open"], other: teams.team_findings(team, other).filter(status="open").count()},
+        "tab_counts": {module: summary["open"], other: teams.team_findings(team, other).filter(status="open", disposition__isnull=True).count()},
         "by_vulnerability": teams.by_vulnerability(team, module, 15),
         "by_application": teams.by_application(team, module, 15),
         "follow_up": follow_up,
@@ -133,6 +134,7 @@ def team_detail(request, pk):
         "reset_url": _team_page(team, module),
         "teams": ResolverTeam.objects.exclude(pk=team.pk),
         "can_reassign": request.user.can_assign_accounts,
+        **fp_context,
     }
     return render(request, "vulns/team_detail.html", context)
 

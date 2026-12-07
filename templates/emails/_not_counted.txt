@@ -1,0 +1,7 @@
+{% if not_counted_total %}
+Not included: {{ not_counted_total }} (approved false positive or risk accepted, so not counted)
+{% for r in not_counted %}  {{ r.kind }}: {{ r.key }} on {{ r.where }}, review by {{ r.review_by|date:"Y-m-d" }}
+{% endfor %}{% if not_counted_more %}  and {{ not_counted_more }} more
+{% endif %}{% endif %}{% if pending_total %}
+{{ pending_total }} of the vulnerabilities below wait{{ pending_total|pluralize:"s," }} for false positive approval. Until an Administrator approves, {{ pending_total|pluralize:"it counts,they count" }} and must still be handled.
+{% endif %}

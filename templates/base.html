@@ -24,6 +24,9 @@
     .timeline-item::before { content: ""; position: absolute; left: -1.69rem; top: .3rem; width: .8rem; height: .8rem; border-radius: 50%; background: #198754; border: 2px solid #fff; box-shadow: 0 0 0 2px #198754; }
     .timeline-item.failed::before { background: #dc3545; box-shadow: 0 0 0 2px #dc3545; }
     .text-overdue { color: #dc3545; font-weight: 600; }
+    .disp-fp { background: #e2e3e5; color: #41464b; border: 1px dashed #8a9095; }
+    .disp-ra { background: #d1e7dd; color: #0f5132; }
+    .not-counted { text-decoration: line-through; color: #6c757d; }
     .nowrap { white-space: nowrap; }
     .navbar .nav-link, .navbar .small { white-space: nowrap; }
     @media (max-width: 1599.98px) { .navbar .nav-link > i, .navbar .role-badge { display: none; } }
@@ -80,6 +83,7 @@
           </ul>
         </li>
         <li class="nav-item"><a class="nav-link {% active 'team_' 'finding_history' %}" href="{% url 'team_list' %}"><i class="bi bi-people"></i> Resolver teams</a></li>
+        <li class="nav-item"><a class="nav-link {% active 'disposition_' %}" href="{% url 'disposition_list' %}"><i class="bi bi-shield-check"></i> False positives{% if pending_dispositions %} <span class="badge text-bg-warning" title="Waiting for approval">{{ pending_dispositions }}</span>{% endif %}</a></li>
         <li class="nav-item"><a class="nav-link {% active 'notification_' %}" href="{% url 'notification_log' %}"><i class="bi bi-envelope-paper"></i> Notification log</a></li>
         {% if active_bulk_batch %}
         <li class="nav-item"><a class="nav-link" href="{% url 'notification_batch' active_bulk_batch.pk %}" title="Bulk send #{{ active_bulk_batch.pk }}"><span class="badge {% if active_bulk_batch.status == 'paused' %}text-bg-warning{% else %}text-bg-primary{% endif %}"><i class="bi bi-send"></i> {% if active_bulk_batch.status == "paused" %}Paused{% else %}Sending{% endif %} {{ active_bulk_batch.done }} / {{ active_bulk_batch.total }}</span></a></li>

@@ -4,7 +4,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from vulns.columns import OTHER_SEVERITY_RANK
-from vulns.models import FAR_FUTURE, ResolverTeam
+from vulns.models import FAR_FUTURE, Disposition, ResolverTeam
 
 from .columns import CMDB_COLUMNS, CMDB_LABELS, MFS12, QUALYS
 
@@ -247,6 +247,9 @@ class ServerFinding(models.Model):
     resolver_team = models.ForeignKey(  # set when another team fixes it; imports never change it
         ResolverTeam, null=True, blank=True, on_delete=models.SET_NULL, db_index=False, related_name="+"
     )
+    disposition = models.ForeignKey(  # an approved false positive / risk acceptance: not counted; imports keep it
+        Disposition, null=True, blank=True, on_delete=models.SET_NULL, db_index=False, related_name="+"
+    )
     qid = models.CharField("QID", max_length=30)
     title = models.TextField(blank=True)
     os = models.CharField("OS", max_length=255, blank=True)
@@ -283,6 +286,8 @@ class ServerFinding(models.Model):
                 fields=["resolver_team", "status", "severity_rank", "slo_sort", "id"],
                 condition=Q(resolver_team__isnull=False), name="finding_team_browse",
             ),
+            models.Index(fields=["qid", "status"], name="finding_qid_status"),
+            models.Index(fields=["disposition"], condition=Q(disposition__isnull=False), name="finding_disposition"),
         ]
 
     def __str__(self):
@@ -311,6 +316,8 @@ class ServerFinding(models.Model):
     def display_status(self):
         if self.status == self.REMEDIATED:
             return "Remediated"
+        if self.disposition_id:
+            return self.disposition.get_kind_display()
         return "Reopened" if self.reopened_at else "Open"
 
     @property
@@ -337,7 +344,7 @@ class ServerSummary(models.Model):
     severity = models.CharField(max_length=30, blank=True)
     cisa_kev = models.BooleanField(default=False)
     handed_over = models.BooleanField(default=False)  # a resolver team handles these, not the application team
-    status = models.CharField(max_length=12)
+    status = models.CharField(max_length=20)  # open, remediated, or an approved disposition kind (not counted)
     total = models.BigIntegerField(default=0)
     past_slo = models.BigIntegerField(default=0)
     reopened = models.BigIntegerField(default=0)

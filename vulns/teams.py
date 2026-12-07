@@ -144,8 +144,8 @@ def history(module, finding_id):
 def app_open(module, app_id):
     """Open vulnerabilities of an application, before any are handed to teams."""
     if module == SERVERS:
-        return finding_model(SERVERS).objects.filter(server__app_id=app_id, status="open")
-    return Vulnerability.objects.filter(owner_app_id=app_id, status="open")
+        return finding_model(SERVERS).objects.filter(server__app_id=app_id, status="open", disposition__isnull=True)
+    return Vulnerability.objects.filter(owner_app_id=app_id, status="open", disposition__isnull=True)
 
 
 def routed_counts(module, app_id):
@@ -178,7 +178,7 @@ def _app_field(module):
 
 def team_summary(team, module, now=None):
     now = now or timezone.now()
-    open_query = team_findings(team, module).filter(status="open")
+    open_query = team_findings(team, module).filter(status="open", disposition__isnull=True)
     extra = {"kev": Count("id", filter=Q(cisa_kev=True)), "assets": Count("server", distinct=True)} if module == SERVERS else {
         "assets": Count("asset_ref", distinct=True)
     }
@@ -190,6 +190,10 @@ def team_summary(team, module, now=None):
         **extra,
     )
     counts["remediated"] = team_findings(team, module).filter(status="remediated").count()
+    counts.update(team_findings(team, module).filter(status="open", disposition__isnull=False).aggregate(
+        false_positive=Count("id", filter=Q(disposition__kind="false_positive")),
+        risk_accepted=Count("id", filter=Q(disposition__kind="risk_accepted")),
+    ))
     counts["severity_counts"] = [(s, counts[s.lower()]) for s in SEVERITY_ORDER if counts[s.lower()]]
     return counts
 
@@ -200,7 +204,7 @@ def team_open_counts(teams):
     result = {t.pk: {CONTAINERS: 0, SERVERS: 0, "past_slo": 0} for t in teams}
     for module in (CONTAINERS, SERVERS):
         rows = (
-            finding_model(module).objects.filter(resolver_team__in=list(result), status="open")
+            finding_model(module).objects.filter(resolver_team__in=list(result), status="open", disposition__isnull=True)
             .values("resolver_team").annotate(n=Count("id"), past=Count("id", filter=Q(slo_date__lt=now)))
         )
         for row in rows:
@@ -212,7 +216,7 @@ def team_open_counts(teams):
 def by_vulnerability(team, module, limit=GROUP_LIMIT):
     """The team's open vulnerabilities summed up: per QID for servers, per CVE and package for containers."""
     now = timezone.now()
-    open_query = team_findings(team, module).filter(status="open")
+    open_query = team_findings(team, module).filter(status="open", disposition__isnull=True)
     if module == SERVERS:
         rows = open_query.values("qid", "title").annotate(
             n=Count("id"), assets=Count("server", distinct=True), apps=Count("server__app_id", distinct=True),
@@ -230,7 +234,7 @@ def by_application(team, module, limit=GROUP_LIMIT):
     now = timezone.now()
     field = _app_field(module)
     rows = (
-        team_findings(team, module).filter(status="open").values(field)
+        team_findings(team, module).filter(status="open", disposition__isnull=True).values(field)
         .annotate(n=Count("id"), past_slo=Count("id", filter=Q(slo_date__lt=now))).order_by("-n", field)[:limit]
     )
     return [{"app_id": r[field] or "", "n": r["n"], "past_slo": r["past_slo"]} for r in rows]
@@ -246,7 +250,7 @@ def _attach(message, team, module, base_name):
     if module == SERVERS:
         from servers.notify import CSV_COLUMNS, with_server_columns
 
-        query = team_findings(team, SERVERS).filter(status="open").select_related("server").order_by("severity_rank", "slo_sort", "id")
+        query = team_findings(team, SERVERS).filter(status="open", disposition__isnull=True).select_related("server").order_by("severity_rank", "slo_sort", "id")
         columns = [("App ID", "server_app_id"), *CSV_COLUMNS]
 
         def rows():
@@ -254,7 +258,7 @@ def _attach(message, team, module, base_name):
                 finding.server_app_id = finding.server.app_id
                 yield finding
     else:
-        query = team_findings(team, CONTAINERS).filter(status="open").browse().order_by(*CONTAINER_TEAM_ORDER)
+        query = team_findings(team, CONTAINERS).filter(status="open", disposition__isnull=True).browse().order_by(*CONTAINER_TEAM_ORDER)
         columns = [("App ID", "owner_app_id"), *CONTAINER_CSV_COLUMNS]
 
         def rows():
@@ -270,9 +274,11 @@ def send_team_notification(team, user, kind, to, cc=(), follow_up=None, remark="
         raise NotificationNotAllowed("This team was deleted.")
     if not to:
         raise NotificationNotAllowed(f"{team.name} has no email for this notification.")
+    from .dispositions import not_counted_context
+
     noun = "server" if module == SERVERS else "container"
     now = timezone.now()
-    open_query = team_findings(team, module).filter(status="open")
+    open_query = team_findings(team, module).filter(status="open", disposition__isnull=True)
     if module == SERVERS:
         top = list(open_query.select_related("server").order_by(*SERVER_TEAM_ORDER)[:EMAIL_TABLE_LIMIT])
     else:
@@ -299,6 +305,7 @@ def send_team_notification(team, user, kind, to, cc=(), follow_up=None, remark="
         "summary": summary,
         "by_vulnerability": by_vulnerability(team, module),
         "by_application": by_application(team, module),
+        **not_counted_context(module, team_findings(team, module)),
         "findings": top,
         "view_url": f"{settings.SITE_URL}{page}",
         "download_url": f"{settings.SITE_URL}{reverse('team_export', args=[team.pk])}?module={module}&status=open",

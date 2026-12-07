@@ -212,13 +212,16 @@ CAPABILITIES = [
         ("Export vulnerabilities to CSV", [True, True, True, "own"]),
         ("Notification log", [True, True, True, "own"]),
         ("Resolver team pages", [True, True, True, "team"]),
+        ("False positives and risk acceptances", [True, True, True, "own"]),
         ("Bulk send progress", [True, True, True, False]),
     ]),
     ("Day-to-day work", [
         ("Assign cloud accounts and servers to App IDs", [True, True, True, False]),
         ("Hand vulnerabilities to a resolver team", [True, True, True, False]),
         ("Record support responses and remarks", [True, True, True, False]),
+        ("Ask for a false positive or risk acceptance", [True, True, True, "own"]),
         ("Send emails, escalate and close follow-ups", [True, True, False, False]),
+        ("Approve, renew or revoke false positives (not their own)", [True, True, False, False]),
         ("Pause, resume or cancel bulk sends", [True, True, False, False]),
     ]),
     ("Administration", [

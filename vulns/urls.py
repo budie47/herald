@@ -1,8 +1,18 @@
 from django.urls import path
 
-from . import team_views, views
+from . import disposition_views, team_views, views
 
 urlpatterns = [
+    path("false-positives/", disposition_views.disposition_list, name="disposition_list"),
+    path("false-positives/new/", disposition_views.disposition_new, name="disposition_new"),
+    path("false-positives/export.csv", disposition_views.disposition_export, name="disposition_export"),
+    path("false-positives/evidence/<int:pk>/", disposition_views.disposition_evidence, name="disposition_evidence"),
+    path("false-positives/<int:pk>/", disposition_views.disposition_detail, name="disposition_detail"),
+    path("false-positives/<int:pk>/approve/", disposition_views.disposition_approve, name="disposition_approve"),
+    path("false-positives/<int:pk>/reject/", disposition_views.disposition_reject, name="disposition_reject"),
+    path("false-positives/<int:pk>/withdraw/", disposition_views.disposition_withdraw, name="disposition_withdraw"),
+    path("false-positives/<int:pk>/renew/", disposition_views.disposition_renew, name="disposition_renew"),
+    path("false-positives/<int:pk>/revoke/", disposition_views.disposition_revoke, name="disposition_revoke"),
     path("teams/", team_views.team_list, name="team_list"),
     path("teams/new/", team_views.team_create, name="team_create"),
     path("teams/<int:pk>/", team_views.team_detail, name="team_detail"),

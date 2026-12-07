@@ -20,6 +20,7 @@ from vulns.models import SERVERS, Application, FollowUp, Job, Notification
 from vulns.notify import stream_vulns_csv
 from vulns.queries import followup_cutoff, overdue_q, paginate, scoped_apps, scoped_followups, scoped_notifications
 from vulns.queries import own_team_summary
+from vulns.dispositions import table_context
 from vulns.teams import hides_handed_over
 from vulns.views import (
     RECENT_NOTIFICATIONS, _back, followup_context, handled_by_context, queue_single_send, send_status_context,
@@ -241,9 +242,11 @@ def app_servers(request, app_id):
     follow_up, events = followup_context(request, app, SERVERS) if app else (None, [])
     listing = paginate(request, findings)
     tab_counts = module_open_counts(app_id, hidden)
+    own = findings_for_app(app_id).filter(resolver_team__isnull=True) if hidden else findings_for_app(app_id)
     context = {
         **listing,
         **handled_by_context(request, SERVERS, app_id, summary["open"], list(listing["page"]), hidden),
+        **table_context(SERVERS, list(listing["page"]), own),
         "app": app,
         "app_id": app_id,
         "module": SERVERS,

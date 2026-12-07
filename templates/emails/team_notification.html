@@ -16,6 +16,7 @@
   {% endif %}
   {% if remark %}<p style="background:#f3f4f6;border-radius:6px;padding:10px 14px"><strong>Remark:</strong> {{ remark|linebreaksbr }}</p>{% endif %}
   <p>Herald has <strong>{{ total }}</strong> open {{ noun }} vulnerabilit{{ total|pluralize:"y,ies" }} handed to your team, across <strong>{{ summary.apps }}</strong> application{{ summary.apps|pluralize }}. The application teams have not been asked to fix these.</p>
+  {% include "emails/_not_counted.html" %}
   {% if summary.kev %}
   <div style="border:2px solid #7b1fa2;border-radius:6px;padding:10px 14px;margin:0 0 12px;color:#4a148c">
     <strong>{{ summary.kev }} actively exploited</strong> — {{ summary.kev|pluralize:"this vulnerability is,these vulnerabilities are" }} on the CISA Known Exploited Vulnerabilities list. Please fix {{ summary.kev|pluralize:"it,them" }} first.

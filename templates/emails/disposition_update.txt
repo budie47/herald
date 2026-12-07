@@ -1,0 +1,12 @@
+Hello,
+
+{% if is_reminder %}Your {{ d.get_kind_display|lower }} #{{ d.pk }} reaches its review date on {{ d.review_by|date:"Y-m-d" }}. After that date its vulnerabilities count again and go back into emails, unless an Administrator renews it. If it still applies, ask an Administrator to renew it; if not, there's nothing to do.{% elif action == "approved" %}{{ actor.email }} approved your {{ d.get_kind_display|lower }} #{{ d.pk }}. Its vulnerabilities no longer count until {{ d.review_by|date:"Y-m-d" }}.{% elif action == "rejected" %}{{ actor.email }} rejected your {{ d.get_kind_display|lower }} #{{ d.pk }}. Its vulnerabilities still count and need fixing.{% elif action == "revoked" %}{{ actor.email }} revoked your {{ d.get_kind_display|lower }} #{{ d.pk }}. Its vulnerabilities count again and need fixing.{% endif %}
+{% if comment %}
+Comment: {{ comment }}
+{% endif %}
+Applies to: {{ d.scope_label }}{% if d.key and d.title %}
+Vulnerability: {{ d.key_label }} {{ d.title|truncatechars:150 }}{% endif %}
+
+Open it in Herald: {{ url }}
+
+This message was sent by Herald.

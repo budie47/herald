@@ -56,9 +56,9 @@ on only if all of them serve HTTPS. `manage.py check --deploy` warns about these
 | Role | Can do |
 |---|---|
 | Superadmin | Everything, plus add users (email + temporary password), assign roles, reset passwords |
-| Administrator | Manage settings, register/edit applications, assign cloud accounts, upload data, send, escalate and close notification follow-ups |
-| Operation | View the dashboard, applications and all vulnerabilities, assign cloud accounts to App IDs, and record support responses and remarks |
-| User | View only App IDs where their email is a support, owner or extra notification email |
+| Administrator | Manage settings, register/edit applications, assign cloud accounts, upload data, send, escalate and close notification follow-ups, approve false positives and risk acceptances (not their own) |
+| Operation | View the dashboard, applications and all vulnerabilities, assign cloud accounts to App IDs, record support responses and remarks, and ask for false positives |
+| User | View only App IDs where their email is a support, owner or extra notification email, and ask for false positives on them |
 
 Users created with a temporary password must change it at first sign-in. "Forgot password?" on the sign-in
 page emails a reset link to existing accounts only, and the page never reveals whether an account exists.
@@ -135,6 +135,27 @@ additional emails.
   application, with a CSV that includes the App ID. The team has its own follow-up, reminders and escalation.
 - People whose email is on a team see that team's page. Deleting a team sends its vulnerabilities back to their
   application teams and closes its open follow-ups.
+
+## False positives and risk acceptances
+
+When the scanner is wrong, or the business accepts a risk for now, anyone who can see the vulnerabilities (their own
+application or resolver team for Users) ticks them and chooses **Mark as false positive…**.
+
+- **False positive** needs a reason and evidence: up to 5 files of 10 MB each, or a link. **Risk accepted** needs an
+  approved exception RITM.
+- **Applies to**: only the ticked findings, or the same QID / CVE across the whole application (and any found later).
+  Only Administrators can choose every server or image.
+- An Administrator approves or rejects it on **False positives**. Nobody decides their own request, and a rejection
+  needs a comment, which is emailed to the requester. Until approved, the vulnerabilities still count.
+- Approved ones leave emails, SLO counts and dashboards. Emails and pages say how many are not counted, and tables
+  tag them.
+- Everything has a review date: 90 days by default, at most 180. The requester and Administrators get a reminder
+  14 days before. On that date it expires and the vulnerabilities count again unless an Administrator renews it.
+  An Administrator can revoke it at any time with a comment.
+- A finding that is fixed and later found again counts again. When every finding of an "only these findings" request
+  has come back, the request is closed as cleared. Wider scopes keep covering matching findings.
+- Nothing is deleted: every request, decision and expiry stays in its history. **Export for scanner team** downloads
+  the approved ones as CSV.
 
 ## Development
 

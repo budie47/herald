@@ -64,6 +64,7 @@
     </div>
     <div class="mb-2">{% for sev, n in summary.severity_counts %}<span class="sev {{ sev|sev_class }}">{{ n }} {{ sev }}</span> {% endfor %}</div>
     <div class="small text-muted">Across {{ summary.apps }} application{{ summary.apps|pluralize }} · {{ summary.assets }} {% if module == 'servers' %}server{{ summary.assets|pluralize }}{% else %}asset{{ summary.assets|pluralize }}{% endif %}</div>
+    {% include "vulns/_not_counted_line.html" %}
   </div></div></div>
 {% include "vulns/_app_notifications_card.html" %}
 </div>

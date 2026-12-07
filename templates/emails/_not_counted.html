@@ -1,0 +1,7 @@
+{% if not_counted_total %}
+<div style="margin:12px 0;padding:8px 12px;background:#f8f9fa;border-left:4px solid #adb5bd">
+  <strong>Not included: {{ not_counted_total }}</strong> <span style="color:#6c757d">(approved false positive or risk accepted, so not counted)</span>
+  <ul style="margin:4px 0">{% for r in not_counted %}<li>{{ r.kind }}: {{ r.key }} on {{ r.where }} · review by {{ r.review_by|date:"Y-m-d" }}</li>{% endfor %}{% if not_counted_more %}<li>and {{ not_counted_more }} more</li>{% endif %}</ul>
+</div>
+{% endif %}
+{% if pending_total %}<p style="color:#6c757d">{{ pending_total }} of the vulnerabilities below wait{{ pending_total|pluralize:"s," }} for false positive approval. Until an Administrator approves, {{ pending_total|pluralize:"it counts,they count" }} and must still be handled.</p>{% endif %}

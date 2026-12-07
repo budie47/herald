@@ -4,7 +4,7 @@ from django.utils import timezone
 
 from core.forms import BootstrapMixin
 
-from .models import Application, ImportFile, ResolverTeam, split_emails, unique_emails
+from .models import Application, Disposition, ImportFile, ResolverTeam, split_emails, unique_emails
 
 
 class EmailListMixin:
@@ -107,3 +107,39 @@ class UploadForm(forms.Form):
 
 class ContactUploadForm(forms.Form):
     file = forms.FileField(widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": ".csv,.xlsx,.xlsm"}))
+
+
+class DispositionForm(BootstrapMixin, forms.Form):
+    """Asking for vulnerabilities not to be counted. Evidence files are checked by vulns.dispositions."""
+
+    kind = forms.ChoiceField(choices=Disposition.KIND_CHOICES, widget=forms.RadioSelect, initial=Disposition.FALSE_POSITIVE)
+    reason = forms.ChoiceField(
+        label="Why is it a false positive?", choices=[("", "Choose a reason…"), *Disposition.REASON_CHOICES], required=False
+    )
+    ritm = forms.CharField(label="Exception RITM", max_length=100, required=False)
+    explanation = forms.CharField(
+        widget=forms.Textarea(attrs={"rows": 4}), max_length=5000,
+        help_text="What you checked and found. The approver reads this first.",
+    )
+    evidence_link = forms.URLField(
+        label="Link to evidence", required=False, max_length=1000, assume_scheme="https",
+        help_text="Optional: a vendor advisory, change record or wiki page.",
+    )
+    scope = forms.ChoiceField(widget=forms.RadioSelect)
+    review_by = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
+
+    def __init__(self, *args, scope_options=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.scope_options = list(scope_options)
+        self.fields["scope"].choices = [(o["value"], o["label"]) for o in self.scope_options if o["allowed"]]
+        self.fields["scope"].initial = Disposition.FINDINGS
+        for name in ("kind", "scope"):  # the mixin styles inputs as text boxes; these are radio buttons
+            self.fields[name].widget.attrs["class"] = "form-check-input"
+
+    def clean(self):
+        data = super().clean()
+        if data.get("kind") == Disposition.FALSE_POSITIVE and not data.get("reason"):
+            self.add_error("reason", "Choose why it's a false positive.")
+        if data.get("kind") == Disposition.RISK_ACCEPTED and not (data.get("ritm") or "").strip():
+            self.add_error("ritm", "Required. Risk acceptance must go through the exception process first.")
+        return data

@@ -104,7 +104,7 @@ def attach_csv(message, base_name, write):
 
 def app_team_open(app_id):
     """The application's open alerts that its own team fixes: those not handed to a resolver team."""
-    return vulns_for_app(app_id).filter(status=Vulnerability.OPEN, resolver_team__isnull=True)
+    return vulns_for_app(app_id).filter(status=Vulnerability.OPEN, resolver_team__isnull=True, disposition__isnull=True)
 
 
 def routed_context(routed):
@@ -142,6 +142,7 @@ def send_app_notification(app, user, kind, to, cc=(), follow_up=None, remark="",
     if not to:
         raise NotificationNotAllowed(f"{app.app_id} has no email for this notification.")
 
+    from .dispositions import not_counted_context
     from .teams import routed_counts  # here, because teams builds on this module
 
     now = timezone.now()
@@ -182,6 +183,7 @@ def send_app_notification(app, user, kind, to, cc=(), follow_up=None, remark="",
         "truncated": total > EMAIL_TABLE_LIMIT,
         "download_url": f"{settings.SITE_URL}{reverse('app_export', args=[app.app_id])}?status=open&team=app",
         **routed_context(routed),
+        **not_counted_context(CONTAINERS, vulns_for_app(app.app_id).filter(resolver_team__isnull=True)),
         "site_url": settings.SITE_URL,
         "sent_at": now,
     }

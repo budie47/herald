@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load herald_tags %}
+{% block title %}Mark as false positive{% endblock %}
+{% block content %}
+<style>
+  .kind-card { display: flex; gap: .6rem; align-items: flex-start; border: 1px solid #dee2e6; border-radius: .5rem; padding: .7rem .9rem; cursor: pointer; height: 100%; background: #fff; }
+  .kind-card:has(input:checked) { border-color: #0d6efd; box-shadow: 0 0 0 .15rem rgba(13, 110, 253, .15); }
+  .kind-card input { margin-top: .25rem; }
+  .scope-option { display: flex; gap: .6rem; align-items: flex-start; padding: .45rem 0; }
+  .scope-option.disabled { opacity: .55; }
+  .form-section { max-width: 880px; }
+</style>
+<a class="small" href="{{ next }}">&larr; Back</a>
+<h1 class="h4 mt-2 mb-1">Mark {{ count }} vulnerabilit{{ count|pluralize:"y,ies" }} as not to fix</h1>
+<p class="text-muted small form-section">An Administrator reviews every request. Until one approves it, these vulnerabilities stay in emails and SLO counts. Nobody can approve their own request.</p>
+
+<div class="card mb-3 form-section"><div class="card-body p-0">
+  <div class="table-responsive">
+  <table class="table table-sm align-middle small mb-0">
+    <thead><tr>{% if is_servers %}<th>QID</th><th>Title</th><th>Server</th>{% else %}<th>CVE</th><th>Package</th><th>Image / asset</th>{% endif %}<th>App ID</th><th>Severity</th></tr></thead>
+    <tbody>
+    {% for f in findings %}
+      <tr>
+        {% if is_servers %}<td class="font-monospace">{{ f.qid }}</td><td>{{ f.title|truncatechars:90 }}</td><td class="nowrap">{{ f.server.name }}</td><td class="nowrap">{{ f.server.app_id|default:"—" }}</td>
+        {% else %}<td class="nowrap">{{ f.cve|default:"—" }}</td><td>{{ f.package }}</td><td class="text-truncate" style="max-width: 260px">{{ f.image|default:f.asset_id }}</td><td class="nowrap">{{ f.owner_app_id|default:"—" }}</td>{% endif %}
+        <td><span class="sev {{ f.severity|sev_class }}">{{ f.severity|default:"?" }}</span>{% if f.pending_request %} <a class="badge text-bg-warning text-decoration-none" href="{% url 'disposition_detail' f.pending_request %}">already in #{{ f.pending_request }}</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    {% if more %}<tr><td colspan="5" class="text-muted">and {{ more }} more</td></tr>{% endif %}
+    </tbody>
+  </table>
+  </div>
+</div></div>
+{% if skipped %}<div class="alert alert-info small py-2 form-section"><i class="bi bi-info-circle"></i> {{ skipped }} of the ticked vulnerabilit{{ skipped|pluralize:"y is,ies are" }} left out: already remediated, or already not counted.</div>{% endif %}
+{% if already_pending %}<div class="alert alert-warning small py-2 form-section"><i class="bi bi-info-circle"></i> {{ already_pending }} of these already wait{{ already_pending|pluralize:"s," }} in another request. You can still send this one.</div>{% endif %}
+
+<form method="post" enctype="multipart/form-data" class="form-section" id="disposition-form">{% csrf_token %}
+  <input type="hidden" name="module" value="{{ module }}">
+  <input type="hidden" name="next" value="{{ next }}">
+  {% for pk in all_ids %}<input type="hidden" name="ids" value="{{ pk }}">{% endfor %}
+  {% for error in form.non_field_errors %}<div class="alert alert-danger py-2">{{ error }}</div>{% endfor %}
+
+  <div class="card mb-3"><div class="card-body">
+    <div class="fw-semibold mb-2">Type</div>
+    <div class="row g-2 mb-1">
+      {% for radio in form.kind %}
+      <div class="col-md-6"><label class="kind-card">{{ radio.tag }}<span>
+        <span class="fw-semibold d-block">{% if radio.data.value == "false_positive" %}<i class="bi bi-bug"></i>{% else %}<i class="bi bi-shield-exclamation"></i>{% endif %} {{ radio.choice_label }}</span>
+        <span class="small text-muted d-block">{% if radio.data.value == "false_positive" %}The scanner is wrong: the vulnerability isn't really there. Needs evidence.{% else %}It's real, but the business accepts the risk for now. Needs an approved exception RITM.{% endif %}</span>
+      </span></label></div>
+      {% endfor %}
+    </div>
+  </div></div>
+
+  <div class="card mb-3"><div class="card-body">
+    <div class="mb-3" data-for="false_positive">
+      <label class="form-label fw-semibold" for="{{ form.reason.id_for_label }}">{{ form.reason.label }} <span class="text-danger">*</span></label>
+      {{ form.reason }}
+      {% for e in form.reason.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="mb-3" data-for="risk_accepted">
+      <label class="form-label fw-semibold" for="{{ form.ritm.id_for_label }}">{{ form.ritm.label }} <span class="text-danger">*</span></label>
+      {{ form.ritm }}
+      <div class="form-text">Risk acceptance must go through the exception process first.</div>
+      {% for e in form.ritm.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="mb-3">
+      <label class="form-label fw-semibold" for="{{ form.explanation.id_for_label }}">Explanation <span class="text-danger">*</span></label>
+      {{ form.explanation }}
+      <div class="form-text">{{ form.explanation.help_text }}</div>
+      {% for e in form.explanation.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label fw-semibold" for="evidence">Evidence files <span class="text-danger" data-for="false_positive">*</span></label>
+        <input type="file" class="form-control" id="evidence" name="evidence" multiple accept=".png,.jpg,.jpeg,.gif,.pdf,.txt,.log,.csv,.json,.xml,.docx,.xlsx,.msg,.eml,.zip">
+        <div class="form-text">Screenshot, command output or vendor advisory. Up to {{ max_files }} files, {{ max_mb }} MB each. <span data-for="false_positive">A false positive needs a file or a link.</span></div>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold" for="{{ form.evidence_link.id_for_label }}">{{ form.evidence_link.label }}</label>
+        {{ form.evidence_link }}
+        <div class="form-text">{{ form.evidence_link.help_text }}</div>
+        {% for e in form.evidence_link.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+    </div>
+  </div></div>
+
+  <div class="card mb-3"><div class="card-body">
+    <div class="fw-semibold mb-1">Applies to</div>
+    {% for o in options %}
+    <label class="scope-option {% if not o.allowed %}disabled{% endif %}">
+      <input class="form-check-input" type="radio" name="scope" value="{{ o.value }}" {% if not o.allowed %}disabled{% endif %} {% if form.scope.value == o.value or not form.scope.value and forloop.first %}checked{% endif %}>
+      <span><span class="fw-semibold">{{ o.label }}</span>{% if o.note %}<span class="small text-muted d-block">{{ o.note }}</span>{% endif %}</span>
+    </label>
+    {% endfor %}
+    {% if options|length == 1 %}<div class="small text-muted">To cover a whole application or every {% if is_servers %}server{% else %}container{% endif %}, tick findings that share one {% if is_servers %}QID{% else %}CVE{% endif %}.</div>{% endif %}
+    {% for e in form.scope.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+
+    <div class="mt-3">
+      <label class="form-label fw-semibold" for="{{ form.review_by.id_for_label }}"><span data-for="false_positive">Review by</span><span data-for="risk_accepted">Expires on</span> <span class="text-danger">*</span></label>
+      <input type="date" class="form-control" style="max-width: 200px" name="review_by" id="{{ form.review_by.id_for_label }}" value="{{ form.review_by.value|date:'Y-m-d'|default:form.review_by.value }}" min="{{ min_date|date:'Y-m-d' }}" max="{{ max_date|date:'Y-m-d' }}" required>
+      <div class="form-text">Default {{ default_days }} days, at most {{ max_days }}. After this date the vulnerabilities count again unless an Administrator renews it.</div>
+      {% for e in form.review_by.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+  </div></div>
+
+  <div class="d-flex gap-2 align-items-center mb-4">
+    <button class="btn btn-primary"><i class="bi bi-send"></i> Submit for approval</button>
+    <a class="btn btn-outline-secondary" href="{{ next }}">Cancel</a>
+    <span class="small text-muted">If one of these is fixed and later found again, the approval no longer applies to it.</span>
+  </div>
+</form>
+<script>
+  (() => {  // show the fields of the chosen type only
+    const form = document.getElementById('disposition-form');
+    const update = () => {
+      const kind = form.querySelector('input[name="kind"]:checked')?.value || 'false_positive';
+      form.querySelectorAll('[data-for]').forEach(el => { el.hidden = el.dataset.for !== kind; });
+    };
+    form.addEventListener('change', update);
+    update();
+  })();
+</script>
+{% endblock %}

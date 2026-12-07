@@ -23,6 +23,7 @@
     <span style="color:#6c757d;font-size:12px">These teams are notified separately.</span>
   </div>
   {% endif %}
+{% include "emails/_not_counted.html" %}
   {% if kev %}
   <div style="border:2px solid #7b1fa2;border-radius:6px;padding:10px 14px;margin:0 0 12px;color:#4a148c">
     <strong>{{ kev }} actively exploited</strong> — {{ kev|pluralize:"this vulnerability is,these vulnerabilities are" }} on the CISA Known Exploited Vulnerabilities list. Please fix {{ kev|pluralize:"it,them" }} first.

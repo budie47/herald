@@ -420,7 +420,7 @@ def check_team(team, module):
     noun = "server" if module == SERVERS else "container"
     if not team.has_email:
         raise NotificationNotAllowed(f"{team.name} has no team email. Add one to the team first.")
-    if not team_findings(team, module).filter(status="open").exists():
+    if not team_findings(team, module).filter(status="open", disposition__isnull=True).exists():
         raise NotificationNotAllowed(f"{team.name} has no open {noun} vulnerabilities.")
 
 

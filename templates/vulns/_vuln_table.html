@@ -16,7 +16,7 @@
   <div class="table-responsive">
   <table class="table table-sm table-hover align-middle mb-0 small">
     <thead><tr>
-      {% if can_reassign %}<th><input type="checkbox" class="form-check-input" id="reassign-all" aria-label="Select all on this page"></th>{% endif %}
+      {% if can_reassign or can_request_fp %}<th><input type="checkbox" class="form-check-input" id="reassign-all" aria-label="Select all on this page"></th>{% endif %}
       <th>Status</th>{% if show_team %}<th>Handled by</th>{% endif %}<th>Severity</th><th>CVE</th><th>Package</th><th>Account</th><th>App ID</th><th>Image / Asset</th><th>Environment</th>
       <th class="text-end">Days open</th><th>SLO date</th><th>Exception</th><th>RITM</th><th>Alert ID</th>
     </tr></thead>
@@ -24,8 +24,8 @@
     {% for v in page %}
       {% vuln_status v cutoff as st %}
       <tr>
-        {% if can_reassign %}<td><input type="checkbox" class="form-check-input reassign-pick" name="ids" value="{{ v.pk }}" form="reassign-form" aria-label="Select {{ v.alert_id }}"></td>{% endif %}
-        <td><span class="badge {{ st|status_class }}">{{ st }}</span></td>
+        {% if can_reassign or can_request_fp %}<td><input type="checkbox" class="form-check-input reassign-pick" name="ids" value="{{ v.pk }}" form="reassign-form" aria-label="Select {{ v.alert_id }}"></td>{% endif %}
+        <td class="nowrap"><span class="badge {{ st|status_class }}">{{ st }}</span>{% include "vulns/_disposition_tag.html" with item=v %}</td>
         {% if show_team %}<td>{% include "vulns/_handled_by.html" with item=v %}</td>{% endif %}
         <td><span class="sev {{ v.severity|sev_class }}">{{ v.severity|default:"?" }}</span></td>
         <td class="nowrap">{% if v.cve_url %}<a href="{{ v.cve_url }}" target="_blank" rel="noopener"{% if v.cve_description %} data-bs-toggle="tooltip" title="{{ v.cve_description|truncatechars:400 }}"{% endif %}>{{ v.cve }}</a>{% else %}<span {% if v.cve_description %}data-bs-toggle="tooltip" title="{{ v.cve_description|truncatechars:400 }}"{% endif %}>{{ v.cve|default:"—" }}</span>{% endif %}</td>
@@ -35,7 +35,7 @@
         <td style="max-width: 260px"><div class="text-truncate" title="{{ v.image }}">{{ v.image|default:"—" }}</div><div class="text-muted text-truncate" title="{{ v.asset_id }}">{{ v.instance|default:v.asset_id }}</div></td>
         <td>{{ v.environment|default:"—" }}</td>
         <td class="text-end">{{ v.days_open }}</td>
-        <td class="nowrap {% if v.slo_overdue %}text-overdue{% endif %}">{{ v.slo_date|date:"Y-m-d"|default:"—" }}</td>
+        <td class="nowrap {% if v.disposition_id and v.is_open %}not-counted{% elif v.slo_overdue %}text-overdue{% endif %}" {% if v.disposition_id and v.is_open %}title="Not counted"{% endif %}>{{ v.slo_date|date:"Y-m-d"|default:"—" }}</td>
         <td>{% if v.exception %}<span class="badge text-bg-info">Yes</span>{% else %}—{% endif %}</td>
         <td class="nowrap">{{ v.ritm|default:"—" }}</td>
         <td class="nowrap text-muted">{{ v.alert_id }}</td>

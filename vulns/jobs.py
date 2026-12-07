@@ -111,7 +111,7 @@ def _handlers():
     from servers import inventory, lifecycle as server_lifecycle, summaries as server_summaries
     from servers.models import ServerImport
 
-    from . import archive, assignment, batches, followups, lifecycle, summaries
+    from . import archive, assignment, batches, dispositions, followups, lifecycle, summaries
     from .models import ImportRun
 
     def plan(job):
@@ -135,10 +135,12 @@ def _handlers():
     def refresh_all(job):
         summaries.refresh()
         server_summaries.refresh()
+        dispositions.send_reminders()
 
     def archive_and_refresh(job):
         message = archive.run_archive()
         server_summaries.refresh()
+        dispositions.send_reminders()
         return message
 
     def server_plan(job):

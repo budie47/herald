@@ -8,7 +8,7 @@ This is a reminder. Please review the vulnerabilities below and respond.
 Remark: {{ remark }}
 {% endif %}
 Herald has {{ total }} open {{ noun }} vulnerabilit{{ total|pluralize:"y,ies" }} handed to {{ team.name }}, across {{ summary.apps }} application{{ summary.apps|pluralize }}. The application teams have not been asked to fix these.
-{% if summary.kev %}
+{% include "emails/_not_counted.txt" %}{% if summary.kev %}
 {{ summary.kev }} of them {{ summary.kev|pluralize:"is,are" }} on the CISA Known Exploited Vulnerabilities list: attackers are actively exploiting {{ summary.kev|pluralize:"it,them" }}. Please fix {{ summary.kev|pluralize:"it,these" }} first.
 {% endif %}
 Severity summary

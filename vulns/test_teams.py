@@ -163,7 +163,8 @@ class HideHandedOverTests(TeamTestBase):
         page = self.client.get("/applications/APP-1/")
         self.assertContains(page, ">A1<")
         self.assertContains(page, "Handled by")
-        self.assertNotContains(page, "reassign-form")
+        self.assertNotContains(page, 'id="reassign-team"')  # can't reassign
+        self.assertContains(page, "Mark as false positive")  # but can ask for a false positive
         self.assertEqual(page.context["summary"]["open"], 3)
         self.assertEqual(self.client.get(f"/history/containers/{self.vuln('A1').pk}/").status_code, 200)
 

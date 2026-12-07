@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html><body style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#212529;max-width:640px">
+  <p>Hello,</p>
+  {% if is_reminder %}
+  <p>Your {{ d.get_kind_display|lower }} <strong>#{{ d.pk }}</strong> reaches its review date on <strong>{{ d.review_by|date:"Y-m-d" }}</strong>. After that date its vulnerabilities count again and go back into emails, unless an Administrator renews it. If it still applies, ask an Administrator to renew it; if not, there's nothing to do.</p>
+  {% elif action == "approved" %}
+  <p>{{ actor.email }} <strong style="color:#198754">approved</strong> your {{ d.get_kind_display|lower }} <strong>#{{ d.pk }}</strong>. Its vulnerabilities no longer count until <strong>{{ d.review_by|date:"Y-m-d" }}</strong>.</p>
+  {% elif action == "rejected" %}
+  <p>{{ actor.email }} <strong style="color:#dc3545">rejected</strong> your {{ d.get_kind_display|lower }} <strong>#{{ d.pk }}</strong>. Its vulnerabilities still count and need fixing.</p>
+  {% elif action == "revoked" %}
+  <p>{{ actor.email }} <strong style="color:#dc3545">revoked</strong> your {{ d.get_kind_display|lower }} <strong>#{{ d.pk }}</strong>. Its vulnerabilities count again and need fixing.</p>
+  {% endif %}
+  {% if comment %}<p style="background:#f3f4f6;border-radius:6px;padding:10px 14px"><strong>Comment:</strong> {{ comment|linebreaksbr }}</p>{% endif %}
+  <p style="color:#495057">Applies to: {{ d.scope_label }}{% if d.key and d.title %}<br>Vulnerability: {{ d.key_label }} {{ d.title|truncatechars:150 }}{% endif %}</p>
+  <p><a href="{{ url }}" style="background:#0d6efd;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none">Open in Herald</a></p>
+  <p style="color:#6c757d;font-size:12px">This message was sent by Herald.</p>
+</body></html>
