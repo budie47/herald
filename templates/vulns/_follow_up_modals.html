@@ -1,12 +1,13 @@
 {% if user.is_admin and app.has_email and summary.open %}
 <div class="modal fade" id="send-modal" tabindex="-1" aria-labelledby="send-title" aria-hidden="true"><div class="modal-dialog"><form class="modal-content" method="post" action="{{ notify_url }}">{% csrf_token %}
-  <div class="modal-header"><h2 class="modal-title h5" id="send-title">{% if follow_up %}Send reminder{% else %}Send to support{% endif %}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-header"><h2 class="modal-title h5" id="send-title">{% if follow_up %}Send reminder{% elif is_team %}Send to team{% else %}Send to support{% endif %}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
   <div class="modal-body">
-    <p class="small">{{ summary.open }} open vulnerabilit{{ summary.open|pluralize:"y,ies" }} will be emailed to
+    <p class="small">{{ send_count }} open vulnerabilit{{ send_count|pluralize:"y,ies" }} will be emailed to
       {% if follow_up.status == "escalated" %}<strong>{{ app.owner_email }}</strong>, copying the team and additional emails{% else %}<strong>{{ app.support_email_list|join:", " }}</strong>{% if app.extra_email_list %}, copying {{ app.extra_email_list|join:", " }}{% endif %}{% endif %}.</p>
+    {% if routed_total %}<p class="small text-muted">{{ routed_total }} handled by other teams {% if routed_total == 1 %}is{% else %}are{% endif %} left out and only counted in the email.</p>{% endif %}
     {% include "vulns/_remark_fields.html" with prefix="send" required=False %}
   </div>
-  <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">{% if follow_up %}Send reminder{% else %}Send to support{% endif %}</button></div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">{% if follow_up %}Send reminder{% elif is_team %}Send to team{% else %}Send to support{% endif %}</button></div>
 </form></div></div>
 {% endif %}
 {% if follow_up %}
@@ -30,7 +31,7 @@
 {% if user.is_admin %}
 {% if follow_up.status != "escalated" and app.owner_email and summary.open %}
 <div class="modal fade" id="escalate-modal" tabindex="-1" aria-labelledby="escalate-title" aria-hidden="true"><div class="modal-dialog"><form class="modal-content" method="post" action="{% url 'followup_escalate' follow_up.pk %}">{% csrf_token %}
-  <div class="modal-header"><h2 class="modal-title h5" id="escalate-title">Escalate to application owner</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-header"><h2 class="modal-title h5" id="escalate-title">Escalate to {% if is_team %}the escalation contact{% else %}application owner{% endif %}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
   <div class="modal-body">
     <p class="small">This emails <strong>{{ app.owner_email }}</strong> and copies the team and additional emails.</p>
     {% if follow_up.status == "responded" %}<div class="alert alert-info py-2 small">Support has already responded, so a reason is required.</div>{% endif %}

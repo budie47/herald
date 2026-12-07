@@ -11,7 +11,7 @@ from core.models import AppSettings
 
 from .columns import SEVERITY_ORDER
 from .models import (
-    CONTAINERS, AlertSummary, Application, CloudAccount, CveRecord, FollowUp, Notification, Vulnerability,
+    CONTAINERS, AlertSummary, Application, CloudAccount, CveRecord, Disposition, FollowUp, Notification, Vulnerability,
 )
 
 PAGE_SIZES = ["10", "25", "50", "100"]
@@ -19,6 +19,7 @@ ALL_ROWS_LIMIT = 500
 SEARCH_TIMEOUT_MS = 10_000
 OPEN = Vulnerability.OPEN
 REMEDIATED = Vulnerability.REMEDIATED
+DISPOSITION_KINDS = (Disposition.FALSE_POSITIVE, Disposition.RISK_ACCEPTED)
 
 
 def not_seen_cutoff():
@@ -26,9 +27,16 @@ def not_seen_cutoff():
 
 
 def scoped_summary(user):
-    qs = AlertSummary.objects.all()
+    from .teams import hides_handed_over
+
+    qs = own_team_summary(AlertSummary.objects.all(), hides_handed_over(user))
     ids = visible_app_ids(user)
     return qs if ids is None else qs.filter(owner_app_id__in=ids)
+
+
+def own_team_summary(qs, hidden):
+    """Summary rows without the vulnerabilities resolver teams handle, when this user doesn't see those."""
+    return qs.filter(handed_over=False) if hidden else qs
 
 
 def vulns_for_app(app_id):
@@ -46,6 +54,8 @@ def summary_totals(qs):
         reopened=Sum("reopened"),
         exceptions=Sum("total", filter=open_q & Q(exception=True)),
         remediated=Sum("total", filter=Q(status=REMEDIATED)),
+        false_positive=Sum("total", filter=Q(status=Disposition.FALSE_POSITIVE)),
+        risk_accepted=Sum("total", filter=Q(status=Disposition.RISK_ACCEPTED)),
         untagged=Sum(F("total") - F("tagged"), filter=open_q),
         recent_remediated=Sum("recent_remediated"),
         fix_seconds=Sum("fix_seconds"),
@@ -111,8 +121,11 @@ def paginate(request, items, default="25", prefix=""):
 # --- vulnerability tables ---------------------------------------------------------------
 
 VULN_STATUSES = [
-    ("open", "Open (all)"), ("reopened", "Reopened"), ("not_seen", "Not seen"), ("remediated", "Remediated"), ("all", "All"),
+    ("open", "Open (all)"), ("reopened", "Reopened"), ("not_seen", "Not seen"), ("pending", "Waiting for FP approval"),
+    ("false_positive", "False positive"), ("risk_accepted", "Risk accepted"), ("remediated", "Remediated"), ("all", "All"),
 ]
+# Open, Reopened, Not seen and Past SLO leave out approved false positives and risk acceptances: they aren't counted.
+COUNTED = Q(status=OPEN, disposition__isnull=True)
 SORT_COLUMNS = ("status", "severity_rank", "slo_sort", "id")
 SORT_TUPLE = ", ".join(f"vulns_vulnerability.{column}" for column in SORT_COLUMNS)
 
@@ -142,14 +155,20 @@ def filter_vulns(qs, params):
     now = timezone.now()
     status = params.get("status", "open")
     if status == "open":
-        qs = qs.filter(status=OPEN)
+        qs = qs.filter(COUNTED)
     elif status == "reopened":
-        qs = qs.filter(status=OPEN, reopened_at__isnull=False)
+        qs = qs.filter(COUNTED, reopened_at__isnull=False)
     elif status == "not_seen":
         cutoff = not_seen_cutoff()
-        qs = qs.filter(Q(last_scan__lt=cutoff) | Q(last_scan__isnull=True), status=OPEN).filter(
+        qs = qs.filter(Q(last_scan__lt=cutoff) | Q(last_scan__isnull=True), COUNTED).filter(
             Q(asset_ref__last_scan__lt=cutoff) | (Q(asset_ref__last_scan__isnull=True) & Q(last_scan__isnull=False))
         )
+    elif status == "pending":
+        from .dispositions import pending_qs
+
+        qs = pending_qs(CONTAINERS, qs.filter(COUNTED))
+    elif status in DISPOSITION_KINDS:
+        qs = qs.filter(status=OPEN, disposition__kind=status)
     elif status == "remediated":
         qs = qs.filter(status=REMEDIATED)
     if params.get("severity"):
@@ -157,24 +176,39 @@ def filter_vulns(qs, params):
     if params.get("env"):
         qs = qs.filter(environment=params["env"])
     if params.get("slo") == "past":
-        qs = qs.filter(status=OPEN, slo_date__lt=now)
+        qs = qs.filter(COUNTED, slo_date__lt=now)
     elif params.get("slo") == "within":
         qs = qs.filter(Q(slo_date__gte=now) | Q(slo_date__isnull=True))
     if params.get("exception") == "yes":
         qs = qs.filter(exception=True)
     elif params.get("exception") == "no":
         qs = qs.filter(exception=False)
+    qs = filter_team(qs, params.get("team"))
     q = (params.get("q") or "").strip()
     if q:
         qs = _apply_search(qs, q)
     return qs.browse().order_by(*SORT_COLUMNS)
 
 
+TEAM_FILTERS = [("", "Handled by: anyone"), ("app", "App team"), ("other", "Other teams")]
+
+
+def filter_team(qs, team):
+    """The "Handled by" filter: the application team, any resolver team, or one team by id."""
+    if team == "app":
+        return qs.filter(resolver_team__isnull=True)
+    if team == "other":
+        return qs.filter(resolver_team__isnull=False)
+    if team and str(team).isdigit():
+        return qs.filter(resolver_team_id=int(team))
+    return qs
+
+
 def match_count(summary, params):
     """How many alerts a filter matches, from the summaries. None when only a full search could tell."""
-    if (params.get("q") or "").strip():
-        return None
     status = params.get("status", "open")
+    if (params.get("q") or "").strip() or params.get("team") or status == "pending":
+        return None
     slo = params.get("slo")
     if slo in ("past", "within") and status in ("reopened", "not_seen"):
         return None
@@ -185,7 +219,9 @@ def match_count(summary, params):
     if params.get("exception") in ("yes", "no"):
         summary = summary.filter(exception=params["exception"] == "yes")
     totals = summary_totals(summary)
-    every = totals["open"] + totals["remediated"]
+    every = totals["open"] + totals["remediated"] + totals["false_positive"] + totals["risk_accepted"]
+    if status in DISPOSITION_KINDS:
+        return 0 if slo == "past" else totals[status]
     if slo == "past":
         return 0 if status == "remediated" else totals["past_slo"]
     if slo == "within":

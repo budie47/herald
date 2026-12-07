@@ -8,7 +8,7 @@ class AppSettingsForm(BootstrapMixin, forms.ModelForm):
     class Meta:
         model = AppSettings
         fields = [
-            "not_seen_days", "followup_overdue_days", "retention_days", "retention_enabled", "slo_critical_days", "slo_high_days", "slo_medium_days", "slo_low_days",
+            "not_seen_days", "followup_overdue_days", "retention_days", "retention_enabled", "show_handed_over", "slo_critical_days", "slo_high_days", "slo_medium_days", "slo_low_days",
         ]
 
 

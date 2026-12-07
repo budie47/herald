@@ -56,9 +56,9 @@ on only if all of them serve HTTPS. `manage.py check --deploy` warns about these
 | Role | Can do |
 |---|---|
 | Superadmin | Everything, plus add users (email + temporary password), assign roles, reset passwords |
-| Administrator | Manage settings, register/edit applications, assign cloud accounts, upload data, send, escalate and close notification follow-ups |
-| Operation | View the dashboard, applications and all vulnerabilities, assign cloud accounts to App IDs, and record support responses and remarks |
-| User | View only App IDs where their email is a support, owner or extra notification email |
+| Administrator | Manage settings, register/edit applications, assign cloud accounts, upload data, send, escalate and close notification follow-ups, approve false positives and risk acceptances (not their own), manage routing rules |
+| Operation | View the dashboard, applications and all vulnerabilities, assign cloud accounts to App IDs, record support responses and remarks, and ask for false positives |
+| User | View only App IDs where their email is a support, owner or extra notification email, and ask for false positives on them |
 
 Users created with a temporary password must change it at first sign-in. "Forgot password?" on the sign-in
 page emails a reset link to existing accounts only, and the page never reveals whether an account exists.
@@ -115,6 +115,65 @@ Several accounts can belong to one App ID. Superadmin, Administrator and Operati
 6. An Administrator **closes** the follow-up.
 
 Remarks are internal unless **Include in email** is ticked. A failed email is logged and never changes the status.
+
+## Resolver teams
+
+Some vulnerabilities on an application are fixed by another team, such as security agents, network or a cloud
+platform team. An Administrator adds these teams on **Resolver teams**, with a team email, an escalation contact and
+additional emails.
+
+- On an application's page, Administrator and Operation tick vulnerabilities, choose a team and give a reason. Every
+  change is kept in the vulnerability's history ("Handled by" column). Imports never undo it.
+- The application's email leaves them out and only counts them under "Handled by other teams". Filter the table
+  with **Handled by**.
+- **Settings > General > App teams see vulnerabilities handed to resolver teams** decides what application users
+  see. On (default): those vulnerabilities stay on their pages, read-only, with who handles them. Off: their
+  dashboards, Applications list, application and server pages, counts, exports and emails show only what their own
+  team must fix. Administrators and Operation always see
+  everything.
+- A team's email covers its open vulnerabilities from every application, grouped by vulnerability and by
+  application, with a CSV that includes the App ID. The team has its own follow-up, reminders and escalation.
+- People whose email is on a team see that team's page. Deleting a team sends its vulnerabilities back to their
+  application teams and closes its open follow-ups.
+
+### Routing rules
+
+**Settings > Routing rules** (Administrators) hands matching vulnerabilities to a team automatically, for example
+QIDs about CrowdStrike to Security Agents, or containers in kube-system on Azure to Azure Platform.
+
+- A rule applies to server or container vulnerabilities, has one or more conditions (all must match; any value in a
+  condition may match) and a team. Server fields: QID, title, port, solution, server, environment, OS, App ID.
+  Container fields: provider, cloud account, environment, asset type, namespace, cluster, registry, image, package,
+  CVE, App ID.
+- Rules are checked top to bottom and the first match wins. What matches no rule stays with the application team.
+- They run after each import, each day, and when a rule is saved, turned on or off, moved or deleted. The editor's
+  preview shows how many open vulnerabilities would move before anything changes.
+- A vulnerability someone handed over (or back) by hand is never moved by a rule. To let the rules decide again,
+  tick it and choose **Let the routing rules decide**. Ticking **and make a routing rule** when handing over opens
+  the editor filled in with those QIDs or CVEs.
+- Turning a rule off or deleting it sends what it handed over back to the application teams, unless a later rule
+  takes it. Deleting a team deletes its rules. Every move is in the vulnerability's history, with the rule's name.
+
+## False positives and risk acceptances
+
+When the scanner is wrong, or the business accepts a risk for now, anyone who can see the vulnerabilities (their own
+application or resolver team for Users) ticks them and chooses **Mark as false positive…**.
+
+- **False positive** needs a reason and evidence: up to 5 files of 10 MB each, or a link. **Risk accepted** needs an
+  approved exception RITM.
+- **Applies to**: only the ticked findings, or the same QID / CVE across the whole application (and any found later).
+  Only Administrators can choose every server or image.
+- An Administrator approves or rejects it on **False positives**. Nobody decides their own request, and a rejection
+  needs a comment, which is emailed to the requester. Until approved, the vulnerabilities still count.
+- Approved ones leave emails, SLO counts and dashboards. Emails and pages say how many are not counted, and tables
+  tag them.
+- Everything has a review date: 90 days by default, at most 180. The requester and Administrators get a reminder
+  14 days before. On that date it expires and the vulnerabilities count again unless an Administrator renews it.
+  An Administrator can revoke it at any time with a comment.
+- A finding that is fixed and later found again counts again. When every finding of an "only these findings" request
+  has come back, the request is closed as cleared. Wider scopes keep covering matching findings.
+- Nothing is deleted: every request, decision and expiry stays in its history. **Export for scanner team** downloads
+  the approved ones as CSV.
 
 ## Development
 

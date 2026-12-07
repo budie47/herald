@@ -6,21 +6,27 @@
     <div class="col-6 col-md-2"><select name="env" class="form-select form-select-sm"><option value="">All environments</option>{% for e in environments %}<option {% if params.env == e %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
     <div class="col-6 col-md-1"><select name="slo" class="form-select form-select-sm"><option value="">SLO</option><option value="past" {% if params.slo == "past" %}selected{% endif %}>Past SLO</option><option value="within" {% if params.slo == "within" %}selected{% endif %}>Within SLO</option></select></div>
     <div class="col-6 col-md-1"><select name="exception" class="form-select form-select-sm"><option value="">Exception</option><option value="yes" {% if params.exception == "yes" %}selected{% endif %}>Yes</option><option value="no" {% if params.exception == "no" %}selected{% endif %}>No</option></select></div>
+    {% if show_team %}{% include "vulns/_team_filter.html" %}{% endif %}
+    {% if module == "containers" and team %}<input type="hidden" name="module" value="containers">{% endif %}
     <input type="hidden" name="per_page" value="{{ per_page }}">
     <div class="col-md-2 d-flex gap-1"><button class="btn btn-sm btn-dark">Apply</button><a class="btn btn-sm btn-outline-secondary" href="{{ reset_url }}">Reset</a></div>
   </form>
   {% if search_timed_out %}<div class="alert alert-warning py-2 small">This search is too broad for this application. Try a full CVE, an exact Alert ID, or add a severity or environment filter.</div>{% endif %}
+  {% include "vulns/_reassign_bar.html" %}
   <div class="table-responsive">
   <table class="table table-sm table-hover align-middle mb-0 small">
     <thead><tr>
-      <th>Status</th><th>Severity</th><th>CVE</th><th>Package</th><th>Account</th><th>App ID</th><th>Image / Asset</th><th>Environment</th>
+      {% if can_reassign or can_request_fp %}<th><input type="checkbox" class="form-check-input" id="reassign-all" aria-label="Select all on this page"></th>{% endif %}
+      <th>Status</th>{% if show_team %}<th>Handled by</th>{% endif %}<th>Severity</th><th>CVE</th><th>Package</th><th>Account</th><th>App ID</th><th>Image / Asset</th><th>Environment</th>
       <th class="text-end">Days open</th><th>SLO date</th><th>Exception</th><th>RITM</th><th>Alert ID</th>
     </tr></thead>
     <tbody>
     {% for v in page %}
       {% vuln_status v cutoff as st %}
       <tr>
-        <td><span class="badge {{ st|status_class }}">{{ st }}</span></td>
+        {% if can_reassign or can_request_fp %}<td><input type="checkbox" class="form-check-input reassign-pick" name="ids" value="{{ v.pk }}" form="reassign-form" aria-label="Select {{ v.alert_id }}"></td>{% endif %}
+        <td class="nowrap"><span class="badge {{ st|status_class }}">{{ st }}</span>{% include "vulns/_disposition_tag.html" with item=v %}</td>
+        {% if show_team %}<td>{% include "vulns/_handled_by.html" with item=v %}</td>{% endif %}
         <td><span class="sev {{ v.severity|sev_class }}">{{ v.severity|default:"?" }}</span></td>
         <td class="nowrap">{% if v.cve_url %}<a href="{{ v.cve_url }}" target="_blank" rel="noopener"{% if v.cve_description %} data-bs-toggle="tooltip" title="{{ v.cve_description|truncatechars:400 }}"{% endif %}>{{ v.cve }}</a>{% else %}<span {% if v.cve_description %}data-bs-toggle="tooltip" title="{{ v.cve_description|truncatechars:400 }}"{% endif %}>{{ v.cve|default:"—" }}</span>{% endif %}</td>
         <td>{{ v.package }}<div class="text-muted nowrap">{{ v.current_version|default:"?" }} &rarr; <span class="text-success">{{ v.recommended_version|default:"no fix" }}</span></div></td>
@@ -29,13 +35,13 @@
         <td style="max-width: 260px"><div class="text-truncate" title="{{ v.image }}">{{ v.image|default:"—" }}</div><div class="text-muted text-truncate" title="{{ v.asset_id }}">{{ v.instance|default:v.asset_id }}</div></td>
         <td>{{ v.environment|default:"—" }}</td>
         <td class="text-end">{{ v.days_open }}</td>
-        <td class="nowrap {% if v.slo_overdue %}text-overdue{% endif %}">{{ v.slo_date|date:"Y-m-d"|default:"—" }}</td>
+        <td class="nowrap {% if v.disposition_id and v.is_open %}not-counted{% elif v.slo_overdue %}text-overdue{% endif %}" {% if v.disposition_id and v.is_open %}title="Not counted"{% endif %}>{{ v.slo_date|date:"Y-m-d"|default:"—" }}</td>
         <td>{% if v.exception %}<span class="badge text-bg-info">Yes</span>{% else %}—{% endif %}</td>
         <td class="nowrap">{{ v.ritm|default:"—" }}</td>
         <td class="nowrap text-muted">{{ v.alert_id }}</td>
       </tr>
     {% empty %}
-      <tr><td colspan="13" class="text-muted">No vulnerabilities match these filters.</td></tr>
+      <tr><td colspan="15" class="text-muted">No vulnerabilities match these filters.</td></tr>
     {% endfor %}
     </tbody>
   </table>

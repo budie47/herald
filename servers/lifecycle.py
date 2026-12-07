@@ -497,6 +497,7 @@ def finalize(run, user, override_reason="", confirm_text="", skip_remediation=Fa
               last_detected = GREATEST(f.last_detected, e.last_detected),
               slo_date = {changed_slo}, slo_sort = COALESCE({changed_slo}, %(far)s), status = 'open',
               reopened_at = CASE WHEN e.kind = 'reopened' THEN %(now)s ELSE f.reopened_at END,
+              disposition_id = CASE WHEN e.kind = 'reopened' THEN NULL ELSE f.disposition_id END,
               remediated_at = NULL, remediated_import_id = NULL,
               solution = COALESCE(NULLIF(q.solution, ''), f.solution), results = COALESCE(NULLIF(q.results, ''), f.results),
               ports = COALESCE(NULLIF(q.ports, ''), f.ports), cves = COALESCE(NULLIF(q.cves, ''), f.cves),

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load herald_tags %}
+{% block title %}False positives{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+  <div>
+    <h1 class="h3 mb-1">False positives</h1>
+    <p class="text-muted small mb-0" style="max-width: 860px">Vulnerabilities that aren't counted because the scanner is wrong (false positive) or the risk is accepted. Each needs an Administrator's approval and a review date; after it, they count again unless renewed. Nothing is deleted: rejected, expired and revoked ones stay here. To ask, tick vulnerabilities on an application's or team's page and choose <strong>Mark as false positive</strong>.</p>
+  </div>
+  <a class="btn btn-outline-secondary btn-sm" href="{% url 'disposition_export' %}{% qs tab=None page=None per_page=None %}" title="Every vulnerability an approved one covers, to send to the scanner owners so they fix the detection"><i class="bi bi-download"></i> Export for scanner team</a>
+</div>
+
+<ul class="nav nav-tabs mt-3">
+  {% for key, label, n in tabs %}
+  <li class="nav-item"><a class="nav-link {% if tab == key %}active{% endif %}" href="{% qs tab=key page=None %}">{{ label }} <span class="badge rounded-pill {% if key == 'pending' and n %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ n }}</span></a></li>
+  {% endfor %}
+</ul>
+<div class="card border-top-0 rounded-top-0"><div class="card-body">
+  <form method="get" class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <input type="hidden" name="per_page" value="{{ per_page }}">
+    <select name="kind" class="form-select form-select-sm w-auto" onchange="this.form.submit()" aria-label="Type">
+      <option value="">All types</option>
+      <option value="false_positive" {% if kind == "false_positive" %}selected{% endif %}>False positive</option>
+      <option value="risk_accepted" {% if kind == "risk_accepted" %}selected{% endif %}>Risk accepted</option>
+    </select>
+    <select name="module" class="form-select form-select-sm w-auto" onchange="this.form.submit()" aria-label="Module">
+      <option value="">Servers and containers</option>
+      <option value="servers" {% if module_filter == "servers" %}selected{% endif %}>Servers</option>
+      <option value="containers" {% if module_filter == "containers" %}selected{% endif %}>Containers</option>
+    </select>
+    <select name="scope" class="form-select form-select-sm w-auto" onchange="this.form.submit()" aria-label="Scope">
+      <option value="">Any scope</option>
+      <option value="findings" {% if scope_filter == "findings" %}selected{% endif %}>Chosen findings</option>
+      <option value="app" {% if scope_filter == "app" %}selected{% endif %}>One application</option>
+      <option value="everywhere" {% if scope_filter == "everywhere" %}selected{% endif %}>Everywhere</option>
+    </select>
+    <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" style="width: 280px; max-width: 60vw" placeholder="QID, CVE, App ID, RITM, requester or #" aria-label="Search">
+    <button class="btn btn-sm btn-dark"><i class="bi bi-search"></i> Search</button>
+    {% if filtered %}<a class="btn btn-sm btn-outline-secondary" href="?tab={{ tab }}">Clear</a>{% endif %}
+  </form>
+
+  {% if tab == "expiring" %}<p class="small text-muted">These stop applying on their review date. The vulnerabilities then count again and go back into emails, unless an Administrator renews them. Requesters get a reminder email 14 days before.</p>{% endif %}
+
+  <div class="table-responsive">
+  <table class="table table-sm table-hover align-middle small mb-0">
+    <thead><tr>
+      <th>#</th><th>Type</th><th>Vulnerability</th><th>Applies to</th><th class="text-end">Findings</th><th>Reason</th>
+      {% if tab == "pending" %}<th>Requested</th>{% elif tab == "closed" %}<th>Outcome</th><th>Comment</th>{% else %}<th>Approved</th><th>Review by</th>{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for d in page %}
+      <tr>
+        <td><a class="fw-semibold" href="{% url 'disposition_detail' d.pk %}">#{{ d.pk }}</a></td>
+        <td class="nowrap">{% include "vulns/_disposition_badge.html" %}</td>
+        <td style="max-width: 340px">
+          {% if d.key %}<span class="font-monospace">{{ d.key_label }}</span><div class="text-muted text-truncate" title="{{ d.title }}">{{ d.title|default:"" }}</div>
+          {% else %}<span class="text-muted">Several vulnerabilities</span>{% endif %}
+        </td>
+        <td>{% if d.scope == "everywhere" %}<strong>Every {% if d.module == "servers" %}server{% else %}container{% endif %}</strong>{% elif d.scope == "app" %}<strong>All {{ d.app_id }} {% if d.module == "servers" %}servers{% else %}containers{% endif %}</strong>{% else %}{{ d.app_id|default:"Several applications" }}{% endif %}
+          {% if d.team %}<div class="text-muted">handled by {{ d.team.name }}</div>{% endif %}</td>
+        <td class="text-end">{% if d.is_approved %}{{ d.active_count }}{% else %}{{ d.finding_count }}{% endif %}</td>
+        <td>{% if d.is_false_positive %}{{ d.get_reason_display }}{% else %}<span class="font-monospace">{{ d.ritm }}</span>{% endif %}</td>
+        {% if tab == "pending" %}
+          <td class="nowrap">{{ d.requested_at|date:"Y-m-d" }}<div class="text-muted">{{ d.requested_by.email|default:"(deleted user)" }}</div></td>
+        {% elif tab == "closed" %}
+          <td class="nowrap">{{ d.get_status_display }} {{ d.closed_at|date:"Y-m-d" }}{% if d.decided_by and d.status == "rejected" %}<div class="text-muted">{{ d.decided_by.email }}</div>{% endif %}</td>
+          {% with c=d.events.last.comment %}<td class="text-muted" style="max-width: 280px"><div class="text-truncate" title="{{ c }}">{{ c|default:"—" }}</div></td>{% endwith %}
+        {% else %}
+          <td class="nowrap">{{ d.decided_at|date:"Y-m-d" }}<div class="text-muted">{{ d.decided_by.email|default:"" }}</div></td>
+          <td class="nowrap {% if d.review_by <= soon %}text-danger fw-semibold{% endif %}">{{ d.review_by|date:"Y-m-d" }}</td>
+        {% endif %}
+      </tr>
+    {% empty %}
+      <tr><td colspan="8" class="text-center text-muted py-4">
+        {% if filtered %}Nothing matches these filters.{% elif tab == "pending" %}<i class="bi bi-check2-circle d-block fs-4 mb-1"></i>Nothing waits for approval.{% elif tab == "expiring" %}Nothing reaches its review date in the next 30 days.{% elif tab == "closed" %}Nothing rejected, withdrawn, revoked or expired yet.{% else %}No approved false positives or risk acceptances yet.{% endif %}
+      </td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% include "_pagination.html" %}
+</div></div>
+{% endblock %}

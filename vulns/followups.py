@@ -1,15 +1,36 @@
 """Notification follow-ups: support team first, then a manual escalation to the application owner.
 
+A resolver team has follow-ups too: its team email first, then its escalation contact. The functions here take either
+an Application or a ResolverTeam (a "party"); both have the same contact attributes.
+
 A failed email is logged but never changes a follow-up's status.
 """
+from functools import partial
+
 from django.db import transaction
 from django.utils import timezone
 
-from .models import CONTAINERS, SERVERS, Application, FollowUp, FollowUpEvent, Notification, unique_emails
+from .models import CONTAINERS, SERVERS, Application, FollowUp, FollowUpEvent, Notification, ResolverTeam, unique_emails
 from .notify import NotificationNotAllowed, send_app_notification
 
 
-def _sender(module):
+def is_team(party):
+    return isinstance(party, ResolverTeam)
+
+
+def party_name(party):
+    return party.name if is_team(party) else party.app_id
+
+
+def _party_filter(party):
+    return {"team": party} if is_team(party) else {"application": party}
+
+
+def _sender(module, party=None):
+    if is_team(party):
+        from .teams import send_team_notification
+
+        return partial(send_team_notification, module=module)
     if module == SERVERS:
         from servers.notify import send_server_notification
 
@@ -34,7 +55,7 @@ def _event(follow_up, kind, user, remark="", include=False, notification=None, *
 
 
 def notify_support(app, user, remark="", include=False, module=CONTAINERS, connection=None):
-    """Opens a follow-up, or sends a reminder on the one already open for this module.
+    """Opens a follow-up, or sends a reminder on the one already open for this module. app may be a ResolverTeam.
 
     The application is locked only to decide who gets the email and, afterwards, to record the result. It is not
     locked while the email is built and sent, so a slow mail server doesn't hold up other work on the application.
@@ -42,17 +63,18 @@ def notify_support(app, user, remark="", include=False, module=CONTAINERS, conne
     if app is None:
         raise NotificationNotAllowed("This App ID is not registered.")
     with transaction.atomic():
-        app = Application.objects.select_for_update().get(pk=app.pk)
+        app = type(app).objects.select_for_update().get(pk=app.pk)
         support = app.support_email_list()
         if not support:
-            raise NotificationNotAllowed(f"{app.app_id} has no team email. Add one to the application first.")
-        follow_up = FollowUp.objects.filter(application=app, module=module).exclude(status=FollowUp.CLOSED).first()
+            where = "team" if is_team(app) else "application"
+            raise NotificationNotAllowed(f"{party_name(app)} has no team email. Add one to the {where} first.")
+        follow_up = FollowUp.objects.filter(**_party_filter(app), module=module).exclude(status=FollowUp.CLOSED).first()
         if follow_up and follow_up.status == FollowUp.ESCALATED:
             to, cc = _owner_recipients(app)
         else:
             to, cc = support, unique_emails(app.extra_email_list(), exclude=support)
         kind = Notification.REMINDER if follow_up else Notification.SUPPORT
-    log = _sender(module)(
+    log = _sender(module, app)(
         app, user, kind, to, cc, follow_up=follow_up, remark=remark if include else "", connection=connection
     )
     if log.status != Notification.SENT:
@@ -64,15 +86,16 @@ def notify_support(app, user, remark="", include=False, module=CONTAINERS, conne
 def _record_sent(app, user, remark, include, module, log):
     """Opens the follow-up, or counts a reminder on the open one. Re-read under the lock, because another send for
     this application may have opened a follow-up while this email was going out."""
-    Application.objects.select_for_update().get(pk=app.pk)
+    type(app).objects.select_for_update().get(pk=app.pk)
     follow_up = (
-        FollowUp.objects.select_for_update().filter(application=app, module=module).exclude(status=FollowUp.CLOSED).first()
+        FollowUp.objects.select_for_update().filter(**_party_filter(app), module=module)
+        .exclude(status=FollowUp.CLOSED).first()
     )
     now = timezone.now()
     if follow_up is None:
         follow_up = FollowUp.objects.create(
-            application=app, app_id=app.app_id, module=module, opened_at=now, opened_by=user, waiting_since=now,
-            first_vuln_count=log.vuln_count,
+            **_party_filter(app), app_id="" if is_team(app) else app.app_id, module=module, opened_at=now,
+            opened_by=user, waiting_since=now, first_vuln_count=log.vuln_count,
         )
         _event(follow_up, FollowUpEvent.SENT, user, remark, include, log)
     else:
@@ -90,7 +113,7 @@ def _record_sent(app, user, remark, include, module, log):
 
 def check_escalation(follow_up, remark=""):
     """Raises NotificationNotAllowed if this follow-up can't be escalated, so the page can say so straight away."""
-    app = follow_up.application
+    app = follow_up.party
     if not follow_up.is_open or app is None:
         raise NotificationNotAllowed("Only an open follow-up can be escalated.")
     if follow_up.status == FollowUp.ESCALATED:
@@ -98,7 +121,8 @@ def check_escalation(follow_up, remark=""):
     if follow_up.status == FollowUp.RESPONDED and not remark:
         raise NotificationNotAllowed("Support has responded, so a reason is required to escalate.")
     if not _owner_recipients(app)[0]:
-        raise NotificationNotAllowed(f"{app.app_id} has no application owner email. Add one to escalate.")
+        contact = "escalation contact" if is_team(app) else "application owner"
+        raise NotificationNotAllowed(f"{party_name(app)} has no {contact} email. Add one to escalate.")
 
 
 def escalate(follow_up, user, remark="", include=False, connection=None):
@@ -106,7 +130,7 @@ def escalate(follow_up, user, remark="", include=False, connection=None):
     with transaction.atomic():
         follow_up = _lock(follow_up)
         check_escalation(follow_up, remark)
-        app = follow_up.application
+        app = follow_up.party
         to, cc = _owner_recipients(app)
         escalation = {
             "first_notified": follow_up.opened_at,
@@ -116,7 +140,7 @@ def escalate(follow_up, user, remark="", include=False, connection=None):
             "responded": follow_up.status == FollowUp.RESPONDED,
             "earlier_response": follow_up.events.filter(kind=FollowUpEvent.RESPONSE).exists(),
         }
-    log = _sender(follow_up.module)(
+    log = _sender(follow_up.module, app)(
         app, user, Notification.ESCALATION, to, cc, follow_up=follow_up, remark=remark if include else "",
         escalation=escalation, connection=connection,
     )
@@ -173,6 +197,11 @@ def close(follow_up, user, remark=""):
 def close_for_deleted_app(app, user):
     for follow_up in FollowUp.objects.select_for_update().filter(application=app).exclude(status=FollowUp.CLOSED):
         _close(follow_up, user, "Application deleted.")
+
+
+def close_for_deleted_team(team, user):
+    for follow_up in FollowUp.objects.select_for_update().filter(team=team).exclude(status=FollowUp.CLOSED):
+        _close(follow_up, user, "Team deleted.")
 
 
 def notify_many(payload, user):

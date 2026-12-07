@@ -1,0 +1,219 @@
+{% extends "settings/_base.html" %}
+{% block title %}{% if rule %}Edit {{ rule.name }}{% else %}New routing rule{% endif %}{% endblock %}
+{% block settings %}
+<style>
+  .cond-row { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(8rem, .9fr) minmax(0, 2.2fr) auto; gap: .4rem; align-items: start; }
+  @media (max-width: 767.98px) { .cond-row { grid-template-columns: 1fr 1fr; } .cond-row > .chip-box { grid-column: 1 / -1; } }
+  .cond-and { font-size: .7rem; font-weight: 700; color: #6c757d; letter-spacing: .05em; margin: .1rem 0 .1rem .2rem; }
+  .chip-box { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; border: 1px solid #dee2e6; border-radius: var(--bs-border-radius-sm); padding: .2rem .35rem; background: #fff; min-height: calc(1.5em + .5rem + 2px); cursor: text; }
+  .chip-box:focus-within { border-color: #86b7fe; box-shadow: 0 0 0 .2rem rgba(13, 110, 253, .2); }
+  .chip-box .chip { display: inline-flex; align-items: center; gap: .2rem; background: #e7f1ff; color: #084298; border-radius: .25rem; padding: 0 .2rem 0 .45rem; font-size: .8rem; max-width: 100%; }
+  .chip-box .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip-box .chip button { border: 0; background: transparent; color: inherit; padding: 0 .15rem; line-height: 1; opacity: .7; }
+  .chip-box .chip button:hover { opacity: 1; }
+  .chip-box input { border: 0; outline: 0; flex: 1 1 6rem; min-width: 6rem; font-size: .875rem; padding: 0; background: transparent; }
+  .preview-card { position: sticky; top: 1rem; }
+  .preview-stat { font-size: 1.7rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .preview-card.loading .card-body { opacity: .5; }
+</style>
+
+<a class="small" href="{{ next|default:'/settings/routing/' }}">&larr; Routing rules</a>
+<h2 class="h5 mt-2 mb-3">{% if rule %}Edit rule{% else %}New routing rule{% endif %}</h2>
+
+<div class="row g-3">
+  <div class="col-xl-7">
+    <form method="post" id="rule-form" class="card" novalidate>{% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="card-body d-grid gap-3">
+        {% if error %}<div class="alert alert-danger py-2 small mb-0">{{ error }}</div>{% endif %}
+        <div>
+          <label class="form-label fw-semibold small" for="rule-name">Name</label>
+          <input class="form-control form-control-sm" id="rule-name" name="name" value="{{ data.name }}" maxlength="200" required placeholder="For example: Security agents">
+        </div>
+        <div>
+          <span class="form-label fw-semibold small d-block">Applies to</span>
+          <div class="row g-2">
+            {% for value, label in modules %}
+            <div class="col-sm-6">
+              <label class="choice-card small">
+                <input class="form-check-input" type="radio" name="module" value="{{ value }}" {% if data.module == value %}checked{% endif %}>
+                <span><span class="fw-semibold">{% if value == "servers" %}<i class="bi bi-hdd-rack"></i>{% else %}<i class="bi bi-box-seam"></i>{% endif %} {{ label }}</span></span>
+              </label>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        <div>
+          <span class="form-label fw-semibold small d-block">When all of these match</span>
+          <div id="conditions" class="d-grid gap-1">
+            {% for c in conditions %}
+            <div class="cond-item">
+              {% if not forloop.first %}<div class="cond-and">AND</div>{% endif %}
+              <div class="cond-row">
+                <select class="form-select form-select-sm" name="field" aria-label="Field" data-selected="{{ c.field }}"></select>
+                <select class="form-select form-select-sm" name="op" aria-label="How it matches">
+                  {% for value, label in ops %}<option value="{{ value }}" {% if c.op == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+                <div class="chip-box"><textarea name="values" hidden>{{ c.values }}</textarea><input type="text" aria-label="Values" placeholder="Type a value, then Enter"></div>
+                <button type="button" class="btn btn-sm btn-outline-secondary cond-remove" aria-label="Remove condition" title="Remove condition"><i class="bi bi-x-lg"></i></button>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="cond-add"><i class="bi bi-plus-lg"></i> Add condition</button>
+          <div class="form-text">Any value in a condition may match. Press Enter or comma after each, or paste a list. "is one of" ignores capitals; "contains any of" matches part of the text.</div>
+        </div>
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <label class="form-label fw-semibold small" for="rule-team">Send to</label>
+            <select class="form-select form-select-sm" id="rule-team" name="team" required>
+              <option value="">Choose a team…</option>
+              {% for t in teams %}<option value="{{ t.pk }}" {% if data.team == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label fw-semibold small" for="rule-after">Position</label>
+            <select class="form-select form-select-sm" id="rule-after" name="after">
+              <option value="first" {% if data.after == "first" %}selected{% endif %}>First</option>
+              {% for r in rules %}<option value="{{ r.pk }}" {% if data.after == r.pk|stringformat:"s" %}selected{% endif %}>After {{ forloop.counter }} · {{ r.name }}</option>{% endfor %}
+              <option value="" {% if not data.after %}selected{% endif %}>Last</option>
+            </select>
+            <div class="form-text">The first rule that matches wins.</div>
+          </div>
+        </div>
+        <div>
+          <label class="form-label fw-semibold small" for="rule-note">Note</label>
+          <input class="form-control form-control-sm" id="rule-note" name="note" value="{{ data.note }}" maxlength="500" placeholder="For example: agreed with the Agents Lead on 2026-12-03">
+        </div>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" role="switch" id="rule-enabled" name="enabled" {% if data.enabled %}checked{% endif %}>
+          <label class="form-check-label small" for="rule-enabled">On: hand over what it matches</label>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          <button class="btn btn-primary btn-sm">Save and apply</button>
+          <a class="btn btn-outline-secondary btn-sm" href="{{ next|default:'/settings/routing/' }}">Cancel</a>
+        </div>
+      </div>
+    </form>
+    {% if rule %}
+    <form method="post" action="{% url 'routing_delete' rule.pk %}" class="mt-2" onsubmit="return confirm('Delete the rule “{{ rule.name|escapejs }}”? What it hands over goes back to the application teams, unless another rule takes it.')">{% csrf_token %}
+      <button class="btn btn-link btn-sm text-danger px-0"><i class="bi bi-trash"></i> Delete this rule</button>
+    </form>
+    {% endif %}
+  </div>
+  <div class="col-xl-5">
+    <div class="card preview-card" id="preview-card" aria-live="polite">
+      <div class="card-body">
+        <h3 class="h6">Preview</h3>
+        <div id="preview" class="small text-muted">Add a condition to see what it matches.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<template id="cond-template">
+  <div class="cond-item">
+    <div class="cond-and">AND</div>
+    <div class="cond-row">
+      <select class="form-select form-select-sm" name="field" aria-label="Field" data-selected=""></select>
+      <select class="form-select form-select-sm" name="op" aria-label="How it matches">
+        {% for value, label in ops %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+      <div class="chip-box"><textarea name="values" hidden></textarea><input type="text" aria-label="Values" placeholder="Type a value, then Enter"></div>
+      <button type="button" class="btn btn-sm btn-outline-secondary cond-remove" aria-label="Remove condition" title="Remove condition"><i class="bi bi-x-lg"></i></button>
+    </div>
+  </div>
+</template>
+{{ fields|json_script:"rule-fields" }}
+<script>
+  (() => {
+    const form = document.getElementById('rule-form');
+    const box = document.getElementById('conditions');
+    const FIELDS = JSON.parse(document.getElementById('rule-fields').textContent);
+    const module = () => form.querySelector('input[name="module"]:checked')?.value || 'servers';
+
+    const fillFields = (select) => {  // the fields depend on servers or containers
+      const keep = select.value || select.dataset.selected;
+      select.innerHTML = '<option value="">Field…</option>' + FIELDS[module()].map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+      if (FIELDS[module()].some(([k]) => k === keep)) select.value = keep;
+    };
+
+    const chipsOf = (chipBox) => chipBox.querySelector('textarea').value.split('\n').filter(Boolean);
+    const renderChips = (chipBox, values) => {
+      chipBox.querySelectorAll('.chip').forEach(c => c.remove());
+      const input = chipBox.querySelector('input');
+      values.forEach((v, i) => {
+        const chip = document.createElement('span');
+        chip.className = 'chip';
+        chip.innerHTML = '<span></span><button type="button" aria-label="Remove">&times;</button>';
+        chip.querySelector('span').textContent = v;
+        chip.title = v;
+        chip.querySelector('button').addEventListener('click', () => setChips(chipBox, chipsOf(chipBox).filter((_, j) => j !== i)));
+        chipBox.insertBefore(chip, input);
+      });
+    };
+    const setChips = (chipBox, values) => {
+      chipBox.querySelector('textarea').value = [...new Set(values.map(v => v.trim()).filter(Boolean))].join('\n');
+      renderChips(chipBox, chipsOf(chipBox));
+      form.dispatchEvent(new Event('change'));
+    };
+    const commit = (chipBox) => {  // what's typed becomes chips: commas and new lines separate values
+      const input = chipBox.querySelector('input');
+      if (!input.value.trim()) return;
+      setChips(chipBox, [...chipsOf(chipBox), ...input.value.split(/[,\n\r]+/)]);
+      input.value = '';
+    };
+    const wire = (item) => {
+      fillFields(item.querySelector('select[name="field"]'));
+      const chipBox = item.querySelector('.chip-box');
+      const input = chipBox.querySelector('input');
+      renderChips(chipBox, chipsOf(chipBox));
+      chipBox.addEventListener('click', (e) => { if (e.target === chipBox) input.focus(); });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); commit(chipBox); }
+        else if (e.key === 'Backspace' && !input.value) { setChips(chipBox, chipsOf(chipBox).slice(0, -1)); }
+      });
+      input.addEventListener('paste', () => setTimeout(() => commit(chipBox)));
+      input.addEventListener('blur', () => commit(chipBox));
+      item.querySelector('.cond-remove').addEventListener('click', () => {
+        if (box.querySelectorAll('.cond-item').length === 1) { setChips(chipBox, []); return; }
+        item.remove();
+        const first = box.querySelector('.cond-item .cond-and');
+        if (first && first.closest('.cond-item') === box.firstElementChild) first.remove();
+        form.dispatchEvent(new Event('change'));
+      });
+    };
+    box.querySelectorAll('.cond-item').forEach(wire);
+    document.getElementById('cond-add').addEventListener('click', () => {
+      const item = document.getElementById('cond-template').content.firstElementChild.cloneNode(true);
+      box.appendChild(item);
+      wire(item);
+      item.querySelector('select[name="field"]').focus();
+    });
+    form.querySelectorAll('input[name="module"]').forEach(r => r.addEventListener('change', () => box.querySelectorAll('select[name="field"]').forEach(fillFields)));
+    form.addEventListener('submit', () => form.querySelectorAll('.chip-box').forEach(commit));
+
+    // Live preview: what saving would do now, from the database. Nothing changes until Save.
+    const card = document.getElementById('preview-card');
+    const target = document.getElementById('preview');
+    let timer, latest = 0;
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        const params = new URLSearchParams(new FormData(form));
+        params.delete('csrfmiddlewaretoken'); params.delete('name'); params.delete('note'); params.delete('next');
+        {% if rule %}params.set('rule', '{{ rule.pk }}');{% endif %}
+        const ticket = ++latest;
+        card.classList.add('loading');
+        try {
+          const response = await fetch(`{% url 'routing_preview' %}?${params}`, { headers: { 'X-Requested-With': 'fetch' } });
+          if (ticket === latest) target.innerHTML = response.ok ? await response.text() : '<span class="text-danger">Preview unavailable.</span>';
+        } finally { if (ticket === latest) card.classList.remove('loading'); }
+      }, 350);
+    };
+    form.addEventListener('change', refresh);
+    form.addEventListener('input', (e) => { if (e.target.name !== 'name' && e.target.name !== 'note') refresh(); });
+    refresh();
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,28 @@
+{# Sticky save bar for a settings form. Put it inside the form; pass form_id and discard_url. Save wakes up only once something changed. #}
+<div class="save-bar d-flex align-items-center gap-2">
+  <button class="btn btn-primary" id="{{ form_id }}-save" disabled>{{ save_label|default:"Save changes" }}</button>
+  <a class="btn btn-outline-secondary d-none" id="{{ form_id }}-discard" href="{{ discard_url }}">Discard</a>
+  <span class="small text-muted" id="{{ form_id }}-state">{% if form.errors %}Not saved yet.{% else %}All changes saved.{% endif %}</span>
+</div>
+<script>
+  (() => {
+    const form = document.getElementById('{{ form_id }}');
+    const save = document.getElementById('{{ form_id }}-save');
+    const discard = document.getElementById('{{ form_id }}-discard');
+    const state = document.getElementById('{{ form_id }}-state');
+    const snapshot = () => JSON.stringify([...form.elements].filter(el => el.name && el.name !== 'csrfmiddlewaretoken').map(el => (el.type === 'checkbox' || el.type === 'radio') ? el.checked : el.value));
+    const initial = snapshot();
+    const update = () => {
+      const dirty = snapshot() !== initial || {{ form.errors|yesno:"true,false" }};
+      save.disabled = !dirty;
+      discard.classList.toggle('d-none', !dirty);
+      state.textContent = dirty ? 'You have unsaved changes.' : 'All changes saved.';
+      form.dispatchEvent(new CustomEvent('dirtychange', { detail: dirty }));
+    };
+    form.addEventListener('input', update);
+    form.addEventListener('change', update);
+    window.addEventListener('beforeunload', (event) => { if (!save.disabled && !form.dataset.submitting) event.preventDefault(); });
+    form.addEventListener('submit', () => { form.dataset.submitting = '1'; });
+    update();
+  })();
+</script>

@@ -1,0 +1,21 @@
+{# Role as cards that say what each role can do, instead of a bare dropdown. #}
+{% with current=form.role.value|stringformat:"s" %}
+<div class="setting-block" role="radiogroup" aria-labelledby="role-label">
+  <div class="fw-semibold" id="role-label">Role{% if form.role.field.required %} <span class="text-danger" title="Required">*</span>{% endif %}</div>
+  <div class="small text-muted mb-2">Decides what they can see and do. <a href="{% url 'settings_roles' %}" target="_blank">Compare roles <i class="bi bi-box-arrow-up-right"></i></a></div>
+  <div class="row g-2">
+    {% for r in roles %}
+    <div class="col-md-4">
+      <label class="choice-card">
+        <input class="form-check-input" type="radio" name="{{ form.role.html_name }}" value="{{ r.pk }}" {% if current == r.pk|stringformat:"s" %}checked{% endif %} {% if form.role.field.required %}required{% endif %}>
+        <span>
+          <span class="fw-semibold d-block">{% if r.key == "administrator" %}<i class="bi bi-gear"></i>{% elif r.key == "operation" %}<i class="bi bi-tools"></i>{% else %}<i class="bi bi-person"></i>{% endif %} {{ r.name }}</span>
+          <span class="small text-muted d-block">{{ r.description }}</span>
+        </span>
+      </label>
+    </div>
+    {% endfor %}
+  </div>
+  {% for error in form.role.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+</div>
+{% endwith %}

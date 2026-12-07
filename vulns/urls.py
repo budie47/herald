@@ -1,8 +1,35 @@
 from django.urls import path
 
-from . import views
+from . import disposition_views, routing_views, team_views, views
 
 urlpatterns = [
+    path("settings/routing/", routing_views.routing_list, name="routing_list"),
+    path("settings/routing/new/", routing_views.routing_new, name="routing_new"),
+    path("settings/routing/preview/", routing_views.routing_preview, name="routing_preview"),
+    path("settings/routing/<int:pk>/", routing_views.routing_edit, name="routing_edit"),
+    path("settings/routing/<int:pk>/toggle/", routing_views.routing_toggle, name="routing_toggle"),
+    path("settings/routing/<int:pk>/move/", routing_views.routing_move, name="routing_move"),
+    path("settings/routing/<int:pk>/delete/", routing_views.routing_delete, name="routing_delete"),
+    path("false-positives/", disposition_views.disposition_list, name="disposition_list"),
+    path("false-positives/new/", disposition_views.disposition_new, name="disposition_new"),
+    path("false-positives/export.csv", disposition_views.disposition_export, name="disposition_export"),
+    path("false-positives/evidence/<int:pk>/", disposition_views.disposition_evidence, name="disposition_evidence"),
+    path("false-positives/<int:pk>/", disposition_views.disposition_detail, name="disposition_detail"),
+    path("false-positives/<int:pk>/approve/", disposition_views.disposition_approve, name="disposition_approve"),
+    path("false-positives/<int:pk>/reject/", disposition_views.disposition_reject, name="disposition_reject"),
+    path("false-positives/<int:pk>/withdraw/", disposition_views.disposition_withdraw, name="disposition_withdraw"),
+    path("false-positives/<int:pk>/renew/", disposition_views.disposition_renew, name="disposition_renew"),
+    path("false-positives/<int:pk>/revoke/", disposition_views.disposition_revoke, name="disposition_revoke"),
+    path("teams/", team_views.team_list, name="team_list"),
+    path("teams/new/", team_views.team_create, name="team_create"),
+    path("teams/<int:pk>/", team_views.team_detail, name="team_detail"),
+    path("teams/<int:pk>/edit/", team_views.team_edit, name="team_edit"),
+    path("teams/<int:pk>/delete/", team_views.team_delete, name="team_delete"),
+    path("teams/<int:pk>/export.csv", team_views.team_export, name="team_export"),
+    path("teams/<int:pk>/notify/", team_views.team_notify, name="team_notify"),
+    path("teams/<int:pk>/sends/", team_views.team_sends, name="team_sends"),
+    path("reassign/", team_views.reassign, name="reassign"),
+    path("history/<str:module>/<int:pk>/", team_views.finding_history, name="finding_history"),
     path("", views.dashboard, name="dashboard"),
     path("applications/", views.app_list, name="app_list"),
     path("applications/new/", views.app_create, name="app_create"),

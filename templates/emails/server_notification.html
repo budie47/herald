@@ -15,7 +15,15 @@
   <p><strong>Reminder:</strong> please review the vulnerabilities below and respond.</p>
   {% endif %}
   {% if remark %}<p style="background:#f3f4f6;border-radius:6px;padding:10px 14px"><strong>Remark:</strong> {{ remark|linebreaksbr }}</p>{% endif %}
-  <p>Herald has <strong>{{ total }}</strong> open server vulnerabilit{{ total|pluralize:"y,ies" }} on <strong>{{ server_count }}</strong> server{{ server_count|pluralize }} for your application.</p>
+  <p>Herald has <strong>{{ total }}</strong> open server vulnerabilit{{ total|pluralize:"y,ies" }} on <strong>{{ server_count }}</strong> server{{ server_count|pluralize }} for your application{% if routed %} that your team needs to fix{% endif %}.</p>
+  {% if routed %}
+  <div style="border:1px solid #dee2e6;background:#f8f9fa;border-radius:6px;padding:10px 14px;margin:0 0 12px">
+    <strong>Handled by other teams: {{ routed_total }}</strong> <span style="color:#6c757d">(no action needed from you)</span>
+    <ul style="margin:4px 0">{% for team, n in routed %}<li>{{ team.name }}: {{ n }}</li>{% endfor %}</ul>
+    <span style="color:#6c757d;font-size:12px">These teams are notified separately.</span>
+  </div>
+  {% endif %}
+{% include "emails/_not_counted.html" %}
   {% if kev %}
   <div style="border:2px solid #7b1fa2;border-radius:6px;padding:10px 14px;margin:0 0 12px;color:#4a148c">
     <strong>{{ kev }} actively exploited</strong> — {{ kev|pluralize:"this vulnerability is,these vulnerabilities are" }} on the CISA Known Exploited Vulnerabilities list. Please fix {{ kev|pluralize:"it,them" }} first.

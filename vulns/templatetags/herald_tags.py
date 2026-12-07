@@ -3,7 +3,10 @@ from django import template
 register = template.Library()
 
 SEVERITY_CLASSES = {"Critical": "sev-critical", "High": "sev-high", "Medium": "sev-medium", "Low": "sev-low"}
-STATUS_CLASSES = {"Open": "text-bg-danger", "Reopened": "text-bg-warning", "Not seen": "text-bg-warning", "Remediated": "text-bg-success"}
+STATUS_CLASSES = {
+    "Open": "text-bg-danger", "Reopened": "text-bg-warning", "Not seen": "text-bg-warning", "Remediated": "text-bg-success",
+    "False positive": "disp-fp", "Risk accepted": "disp-ra",
+}
 
 
 @register.simple_tag(takes_context=True)

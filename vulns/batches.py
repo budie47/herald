@@ -34,20 +34,23 @@ INTERRUPTED = (
 )
 
 
-def create(app_ids, module, remark, include, user, source=SendBatch.BULK, follow_up=None):
+def create(app_ids, module, remark, include, user, source=SendBatch.BULK, follow_up=None, team=None):
     """Saves the batch and its rows, then queues it. Duplicate App IDs are sent once.
 
     A send from an application's page is a batch of one (source SINGLE, or ESCALATION with its follow-up), so it
-    goes through the same queue and limit, and the page doesn't wait for the mail server.
+    goes through the same queue and limit, and the page doesn't wait for the mail server. A send from a resolver
+    team's page is a batch of one row for that team.
     """
     from . import jobs
 
-    app_ids = list(dict.fromkeys(a for a in app_ids if a))
+    app_ids = [] if team else list(dict.fromkeys(a for a in app_ids if a))
     with transaction.atomic():
         batch = SendBatch.objects.create(
-            module=SERVERS if module == SERVERS else CONTAINERS, remark=remark, include=include, total=len(app_ids),
-            created_by=user, source=source, follow_up=follow_up,
+            module=SERVERS if module == SERVERS else CONTAINERS, remark=remark, include=include,
+            total=1 if team else len(app_ids), created_by=user, source=source, follow_up=follow_up,
         )
+        if team:
+            SendItem.objects.create(batch=batch, position=1, app_id="", team=team)
         SendItem.objects.bulk_create(
             SendItem(batch=batch, position=n, app_id=app_id) for n, app_id in enumerate(app_ids, start=1)
         )
@@ -187,6 +190,10 @@ def _send(batch, item, connection=None):
             if batch.follow_up is None:
                 raise NotificationNotAllowed("The follow-up was deleted before the escalation was sent.")
             log = followups.escalate(batch.follow_up, batch.created_by, batch.remark, batch.include, connection)
+        elif item.team_id:
+            log = followups.notify_support(item.team, batch.created_by, batch.remark, batch.include, batch.module, connection)
+        elif item.team_id is None and not item.app_id:
+            raise NotificationNotAllowed("The team was deleted before the email was sent.")
         else:
             app = Application.objects.filter(app_id=item.app_id).first()
             log = followups.notify_support(app, batch.created_by, batch.remark, batch.include, batch.module, connection)
@@ -216,9 +223,10 @@ def resolve_interrupted(batch, note=INTERRUPTED):
     An email cut off mid-send is never sent again automatically, because Herald can't know whether it went out.
     """
     for item in batch.items.filter(status=SendItem.SENDING):
+        target = {"team_id": item.team_id} if item.team_id else {"app_id": item.app_id, "team__isnull": True}
         log = (
             Notification.objects.filter(
-                app_id=item.app_id, module=batch.module, sent_by=batch.created_by, sent_at__gte=item.started_at,
+                **target, module=batch.module, sent_by=batch.created_by, sent_at__gte=item.started_at,
             ).order_by("sent_at").first()
             if item.started_at else None
         )
@@ -351,7 +359,7 @@ def preview(app_ids, module):
     summary_model, key = (ServerSummary, "app_id") if module == SERVERS else (AlertSummary, "owner_app_id")
     open_counts = {
         row[key]: int(row["n"] or 0)
-        for row in summary_model.objects.filter(**{f"{key}__in": app_ids}, status="open")
+        for row in summary_model.objects.filter(**{f"{key}__in": app_ids}, status="open", handed_over=False)
         .values(key).annotate(n=Sum("total"))
     }
     result = {"first": [], "reminder": [], "escalated": [], "skipped": {reason: [] for reason in SKIP_REASONS}}
@@ -405,12 +413,25 @@ def check_single(app_id, module):
             raise NotificationNotAllowed(reasons[reason])
 
 
-def recent_single_sends(app_id, module):
-    """This application's sends from its page that are still waiting, or finished in the last few minutes."""
+def check_team(team, module):
+    """Raises NotificationNotAllowed if a resolver team can't be emailed, so its page can say so straight away."""
+    from .teams import team_findings
+
+    noun = "server" if module == SERVERS else "container"
+    if not team.has_email:
+        raise NotificationNotAllowed(f"{team.name} has no team email. Add one to the team first.")
+    if not team_findings(team, module).filter(status="open", disposition__isnull=True).exists():
+        raise NotificationNotAllowed(f"{team.name} has no open {noun} vulnerabilities.")
+
+
+def recent_single_sends(app_id, module, team=None):
+    """This application's (or team's) sends from its page that are still waiting, or finished in the last few
+    minutes."""
     since = timezone.now() - timedelta(minutes=RECENT_SINGLE_MINUTES)
+    target = {"team": team} if team else {"app_id": app_id, "team__isnull": True}
     return list(
         SendItem.objects.filter(
-            app_id=app_id, batch__module=module, batch__source__in=[SendBatch.SINGLE, SendBatch.ESCALATION]
+            **target, batch__module=module, batch__source__in=[SendBatch.SINGLE, SendBatch.ESCALATION]
         )
         .filter(Q(status__in=[SendItem.WAITING, SendItem.SENDING]) | Q(finished_at__gte=since))
         .select_related("batch", "batch__created_by").order_by("-id")[:5]

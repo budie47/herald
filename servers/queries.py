@@ -8,7 +8,13 @@ from .models import Server, ServerFinding, ServerSummary
 
 OPEN, REMEDIATED = ServerFinding.OPEN, ServerFinding.REMEDIATED
 SORT_COLUMNS = ("status", "severity_rank", "slo_sort", "id")
-FINDING_STATUSES = [("open", "Open (all)"), ("reopened", "Reopened"), ("remediated", "Remediated"), ("all", "All")]
+FINDING_STATUSES = [
+    ("open", "Open (all)"), ("reopened", "Reopened"), ("pending", "Waiting for FP approval"),
+    ("false_positive", "False positive"), ("risk_accepted", "Risk accepted"), ("remediated", "Remediated"), ("all", "All"),
+]
+# Open, Reopened and Past SLO leave out approved false positives and risk acceptances: they aren't counted.
+COUNTED = Q(status=OPEN, disposition__isnull=True)
+DISPOSITION_KINDS = ("false_positive", "risk_accepted")
 
 
 def scoped_servers(user):
@@ -18,7 +24,10 @@ def scoped_servers(user):
 
 
 def scoped_summary(user):
-    qs = ServerSummary.objects.all()
+    from vulns.queries import own_team_summary
+    from vulns.teams import hides_handed_over
+
+    qs = own_team_summary(ServerSummary.objects.all(), hides_handed_over(user))
     ids = visible_app_ids(user)
     return qs if ids is None else qs.filter(app_id__in=ids)
 
@@ -26,6 +35,31 @@ def scoped_summary(user):
 def can_view_server(user, server):
     ids = visible_app_ids(user)
     return ids is None or (server.app_id and server.app_id in ids)
+
+
+SERVER_COUNT_FIELDS = ("open_count", "critical_open", "high_open", "kev_open", "past_slo_open")
+
+
+def with_own_team_counts(servers):
+    """Replaces the servers' stored open counts with only what their application team must fix.
+
+    For users who don't see what resolver teams handle. Counted live, so use it on one page of servers only.
+    """
+    servers = list(servers)
+    open_q = Q(status=OPEN)
+    rows = (
+        ServerFinding.objects.filter(server__in=[s.pk for s in servers], resolver_team__isnull=True).filter(COUNTED)
+        .values("server_id").annotate(
+            open_count=Count("id"), critical_open=Count("id", filter=open_q & Q(severity="Critical")),
+            high_open=Count("id", filter=open_q & Q(severity="High")), kev_open=Count("id", filter=Q(cisa_kev=True)),
+            past_slo_open=Count("id", filter=Q(slo_date__lt=timezone.now())),
+        )
+    )
+    counts = {row["server_id"]: row for row in rows}
+    for server in servers:
+        for field in SERVER_COUNT_FIELDS:
+            setattr(server, field, counts.get(server.pk, {}).get(field, 0))
+    return servers
 
 
 def findings_for_app(app_id):
@@ -40,6 +74,8 @@ def summary_totals(qs):
         reopened=Sum("reopened"),
         kev=Sum("total", filter=open_q & Q(cisa_kev=True)),
         remediated=Sum("total", filter=Q(status=REMEDIATED)),
+        false_positive=Sum("total", filter=Q(status="false_positive")),
+        risk_accepted=Sum("total", filter=Q(status="risk_accepted")),
         recent_remediated=Sum("recent_remediated"),
         fix_seconds=Sum("fix_seconds"),
         fix_count=Sum("fix_count"),
@@ -51,9 +87,16 @@ def summary_totals(qs):
 def filter_findings(qs, params):
     status = params.get("status", "open")
     if status == "open":
-        qs = qs.filter(status=OPEN)
+        qs = qs.filter(COUNTED)
     elif status == "reopened":
-        qs = qs.filter(status=OPEN, reopened_at__isnull=False)
+        qs = qs.filter(COUNTED, reopened_at__isnull=False)
+    elif status == "pending":
+        from vulns.dispositions import pending_qs
+        from vulns.models import SERVERS
+
+        qs = pending_qs(SERVERS, qs.filter(COUNTED))
+    elif status in DISPOSITION_KINDS:
+        qs = qs.filter(status=OPEN, disposition__kind=status)
     elif status == "remediated":
         qs = qs.filter(status=REMEDIATED)
     if params.get("severity"):
@@ -61,15 +104,18 @@ def filter_findings(qs, params):
     if params.get("kev") == "yes":
         qs = qs.filter(cisa_kev=True)
     if params.get("slo") == "past":
-        qs = qs.filter(status=OPEN, slo_date__lt=timezone.now())
+        qs = qs.filter(COUNTED, slo_date__lt=timezone.now())
     if params.get("env"):
         qs = qs.filter(server__environment=params["env"])
+    from vulns.queries import filter_team
+
+    qs = filter_team(qs, params.get("team"))
     q = (params.get("q") or "").strip()
     if q:
         qs = qs.filter(
             Q(qid=q) | Q(title__icontains=q) | Q(server__name__icontains=q) | Q(server__ip_address=q) | Q(cves__icontains=q)
         )
-    return qs.select_related("server").order_by(*SORT_COLUMNS)
+    return qs.select_related("server", "resolver_team", "disposition", "routing_rule").order_by(*SORT_COLUMNS)
 
 
 def iter_findings(qs, chunk=2000):
@@ -77,12 +123,17 @@ def iter_findings(qs, chunk=2000):
     return qs.iterator(chunk_size=chunk)
 
 
-def module_open_counts(app_id):
-    """Open vulnerabilities per module, for the application page tabs."""
+def module_open_counts(app_id, hidden=False):
+    """Open vulnerabilities per module, for the application page tabs. hidden: leave out what resolver teams handle."""
     from vulns.models import AlertSummary
+    from vulns.queries import own_team_summary
 
-    containers = AlertSummary.objects.filter(owner_app_id=app_id, status=OPEN).aggregate(n=Sum("total"))["n"]
-    servers = ServerSummary.objects.filter(app_id=app_id, status=OPEN).aggregate(n=Sum("total"))["n"]
+    containers = own_team_summary(AlertSummary.objects.filter(owner_app_id=app_id, status=OPEN), hidden).aggregate(
+        n=Sum("total")
+    )["n"]
+    servers = own_team_summary(ServerSummary.objects.filter(app_id=app_id, status=OPEN), hidden).aggregate(
+        n=Sum("total")
+    )["n"]
     return {"containers": int(containers or 0), "servers": int(servers or 0)}
 
 

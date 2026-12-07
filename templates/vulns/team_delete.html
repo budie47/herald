@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ team.name }}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Delete {{ team.name }}?</h1>
+<div class="card" style="max-width: 640px"><div class="card-body">
+  <p>This removes the resolver team <strong>{{ team.name }}</strong>.</p>
+  <p class="text-muted">Its {{ counts.servers }} open server and {{ counts.containers }} open container vulnerabilit{{ counts.containers|pluralize:"y,ies" }}, and any closed ones, go back to their application teams and appear in the next application emails. Each change is kept in the vulnerability's history. Open team follow-ups are closed, and the team's notification history is kept.</p>
+  {% if rules %}<div class="alert alert-warning small py-2"><i class="bi bi-signpost-split"></i> Its routing rule{{ rules|length|pluralize }} {% for r in rules %}<strong>{{ r.name }}</strong>{% if not forloop.last %}, {% endif %}{% endfor %} {{ rules|length|pluralize:"is,are" }} deleted too. What {{ rules|length|pluralize:"it,they" }} matched may go to a later rule instead.</div>{% endif %}
+  <form method="post" class="d-flex gap-2">{% csrf_token %}
+    <button class="btn btn-danger">Delete team</button>
+    <a class="btn btn-outline-secondary" href="{% url 'team_detail' team.pk %}">Cancel</a>
+  </form>
+</div></div>
+{% endblock %}

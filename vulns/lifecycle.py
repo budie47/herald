@@ -353,7 +353,7 @@ def _plan_counts(cursor, protect_all):
     assets, protected = cursor.fetchone()
     cursor.execute("SELECT count(*) FROM _rem")
     remediated = cursor.fetchone()[0]
-    cursor.execute("SELECT COALESCE(sum(total), 0) FROM vulns_alertsummary WHERE status = 'open'")
+    cursor.execute("SELECT COALESCE(sum(total), 0) FROM vulns_alertsummary WHERE status <> 'remediated'")
     open_total = int(cursor.fetchone()[0])
     cursor.execute("""SELECT c.account_name, count(*) FROM _rem r JOIN vulns_cloudaccount c ON c.id = r.account_pk
                       GROUP BY c.account_name ORDER BY count(*) DESC, c.account_name LIMIT 20""")
@@ -514,6 +514,7 @@ def finalize(run, user, override_reason="", confirm_text="", skip_remediation=Fa
               slo_date = {changed_slo}, slo_sort = COALESCE({changed_slo}, %(far)s), last_scan = s.last_scan,
               status = 'open', archived_at = NULL,
               reopened_at = CASE WHEN p.kind = 'reopened' THEN COALESCE(s.last_scan, %(now)s) ELSE v.reopened_at END,
+              disposition_id = CASE WHEN p.kind = 'reopened' THEN NULL ELSE v.disposition_id END,
               remediated_at = NULL, remediated_import_id = NULL, fingerprint = s.fingerprint, updated_at = %(now)s
             FROM vulns_stagedalert s
             JOIN _plan p ON p.staged_id = s.id

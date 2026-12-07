@@ -1,25 +1,136 @@
 {% extends "settings/_base.html" %}
+{% load humanize %}
 {% block title %}Email settings{% endblock %}
 {% block settings %}
-<div class="row g-3">
-  <div class="col-lg-7"><div class="card"><div class="card-body">
-    <h2 class="h5">SMTP server</h2>
-    <p class="small">
-      {% if cfg.is_configured %}<span class="badge text-bg-success">configured</span>{% else %}<span class="badge text-bg-warning">not configured</span>{% endif %}
-      {% if cfg.has_password %}<span class="badge text-bg-secondary"><i class="bi bi-lock"></i> password stored</span>{% endif %}
-    </p>
-    <form method="post" autocomplete="off">{% csrf_token %}
-      {% include "_form_fields.html" %}
-      <button class="btn btn-primary">Save</button>
+<style>
+  .status-card { border-left: 4px solid var(--status-color); }
+  .status-icon { width: 2.6rem; height: 2.6rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 1.2rem; flex: 0 0 auto; }
+  .security-options .btn { font-size: .8rem; }
+</style>
+
+{# 1. Where things stand, and a quick way to prove it works. #}
+<section class="card status-card mb-3 settings-form" style="--status-color: var(--bs-{% if cfg.is_configured %}success{% else %}warning{% endif %})" aria-labelledby="sec-status">
+  <div class="card-body">
+    <div class="d-flex gap-3 align-items-start flex-wrap">
+      {% if cfg.is_configured %}
+      <span class="status-icon bg-success-subtle text-success-emphasis"><i class="bi bi-envelope-check"></i></span>
+      <div class="flex-grow-1" style="min-width: 240px">
+        <h2 class="h6 mb-1" id="sec-status">Ready to send</h2>
+        <div class="small text-muted">
+          Sends as <strong>{{ cfg.sender }}</strong> through <code>{{ cfg.host }}:{{ cfg.port }}</code> ({{ cfg.get_security_display }}){% if cfg.username %}, signing in as {{ cfg.username }}{% if cfg.has_password %} <i class="bi bi-lock" title="Password stored, encrypted"></i>{% endif %}{% endif %}.
+          Last changed {{ cfg.updated_at|naturaltime }}.
+        </div>
+      </div>
+      {% else %}
+      <span class="status-icon bg-warning-subtle text-warning-emphasis"><i class="bi bi-envelope-exclamation"></i></span>
+      <div class="flex-grow-1" style="min-width: 240px">
+        <h2 class="h6 mb-1" id="sec-status">Not set up yet</h2>
+        <div class="small text-muted">Herald can't send notifications until it has an SMTP server and a sender address. Fill them in below and save.</div>
+      </div>
+      {% endif %}
+    </div>
+    <form method="post" action="{% url 'settings_email_test' %}" class="mt-3 pt-3 border-top" id="test-email">{% csrf_token %}
+      <label class="small fw-semibold d-block mb-1" for="{{ test_form.recipient.id_for_label }}">Send a test email</label>
+      <div class="d-flex gap-2 flex-wrap align-items-center">
+        <div class="input-group input-group-sm" style="max-width: 420px">
+          {{ test_form.recipient }}
+          <button class="btn btn-outline-primary" id="test-send" {% if not cfg.is_configured %}disabled{% endif %}><i class="bi bi-send"></i> Send test</button>
+        </div>
+        <span class="small text-muted" id="test-note">{% if cfg.is_configured %}Uses the saved settings.{% else %}Save the settings first.{% endif %}</span>
+      </div>
     </form>
-  </div></div></div>
-  <div class="col-lg-5"><div class="card"><div class="card-body">
-    <h2 class="h5">Send test email</h2>
-    <p class="small text-muted">Uses the saved settings above.</p>
-    <form method="post" action="{% url 'settings_email_test' %}">{% csrf_token %}
-      {% with form=test_form %}{% include "_form_fields.html" %}{% endwith %}
-      <button class="btn btn-outline-primary"><i class="bi bi-send"></i> Send test email</button>
-    </form>
-  </div></div></div>
-</div>
+  </div>
+</section>
+
+{# 2. The settings, grouped the way people think about them. #}
+<form method="post" class="settings-form" id="email-settings" autocomplete="off">{% csrf_token %}
+  {% for error in form.non_field_errors %}<div class="alert alert-danger py-2">{{ error }}</div>{% endfor %}
+  {% if form.errors %}<div class="alert alert-danger py-2 small">Some settings weren't saved. Check the highlighted fields.</div>{% endif %}
+
+  <section class="card settings-section mb-3" aria-labelledby="sec-server">
+    <div class="card-header">
+      <h2 id="sec-server"><i class="bi bi-hdd-network"></i> Mail server</h2>
+      <p class="section-note">Ask your mail or Microsoft 365 administrator for these.</p>
+    </div>
+    <div class="card-body">
+      {% include "settings/_row.html" with field=form.host wide=True hint="The SMTP host name, such as smtp.office365.com." %}
+      <div class="setting-row">
+        <div class="setting-text">
+          <div class="fw-semibold" id="security-label">Security</div>
+          <div class="small text-muted">STARTTLS on port 587 is the usual choice. SSL/TLS normally uses 465. Use None only for an internal relay.</div>
+          {% for error in form.security.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="setting-control">
+          <div class="btn-group btn-group-sm security-options" role="radiogroup" aria-labelledby="security-label">
+            {% for value, label in form.security.field.choices %}
+            <input type="radio" class="btn-check" name="{{ form.security.html_name }}" id="security-{{ value }}" value="{{ value }}" autocomplete="off" {% if form.security.value == value %}checked{% endif %}>
+            <label class="btn btn-outline-primary" for="security-{{ value }}">{% if value == "none" %}<i class="bi bi-unlock"></i>{% else %}<i class="bi bi-lock"></i>{% endif %} {{ label }}</label>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      {% include "settings/_row.html" with field=form.port plain=True label="Port" hint="Changes to match the security option when you switch it, if you haven't set a custom port." %}
+    </div>
+  </section>
+
+  <section class="card settings-section mb-3" aria-labelledby="sec-signin">
+    <div class="card-header">
+      <h2 id="sec-signin"><i class="bi bi-person-lock"></i> Sign-in</h2>
+      <p class="section-note">Leave both blank if the server accepts email without signing in.</p>
+    </div>
+    <div class="card-body">
+      {% include "settings/_row.html" with field=form.username wide=True hint="Usually the mailbox address Herald sends from." %}
+      <div class="setting-row">
+        <div class="setting-text">
+          <label class="fw-semibold d-block" for="{{ form.password.id_for_label }}">Password {% if cfg.has_password %}<span class="badge bg-success-subtle text-success-emphasis fw-normal"><i class="bi bi-lock"></i> stored</span>{% endif %}</label>
+          <div class="small text-muted">{{ form.password.help_text }}</div>
+          {% for error in form.password.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="setting-control setting-wide">{{ form.password }}</div>
+      </div>
+      {% if cfg.has_password %}
+      {% include "settings/_row.html" with field=form.clear_password switch=True label="Remove the stored password" hint="Turn on and save to delete it, for a server that doesn't need one." %}
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card settings-section mb-3" aria-labelledby="sec-sender">
+    <div class="card-header"><h2 id="sec-sender"><i class="bi bi-at"></i> Sender</h2></div>
+    <div class="card-body">
+      {% include "settings/_row.html" with field=form.sender wide=True label="From address" %}
+    </div>
+  </section>
+
+  <section class="card settings-section mb-3" aria-labelledby="sec-limits">
+    <div class="card-header"><h2 id="sec-limits"><i class="bi bi-speedometer2"></i> Sending limits</h2></div>
+    <div class="card-body">
+      {% include "settings/_row.html" with field=form.emails_per_minute unit="per min" %}
+      {% include "settings/_row.html" with field=form.max_attachment_mb unit="MB" label="Largest attachment" %}
+    </div>
+  </section>
+
+  {% url 'settings_email' as discard_url %}{% include "settings/_save_bar.html" with form_id="email-settings" %}
+</form>
+
+<script>
+  (() => {
+    // Picking a security option moves the port to its usual number, unless someone typed a custom port.
+    const port = document.getElementById('{{ form.port.id_for_label }}');
+    const usual = { starttls: '587', ssl: '465', none: '25' };
+    document.querySelectorAll('input[name="{{ form.security.html_name }}"]').forEach(radio => radio.addEventListener('change', () => {
+      if (Object.values(usual).includes(port.value) || !port.value) {
+        port.value = usual[radio.value];
+        port.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }));
+    // The test uses saved settings, so it waits while there are unsaved changes.
+    const test = document.getElementById('test-send');
+    const note = document.getElementById('test-note');
+    const ready = {{ cfg.is_configured|yesno:"true,false" }};
+    document.getElementById('email-settings').addEventListener('dirtychange', (event) => {
+      test.disabled = event.detail || !ready;
+      note.textContent = event.detail ? 'Save your changes first. The test uses the saved settings.' : (ready ? 'Uses the saved settings.' : 'Save the settings first.');
+    });
+  })();
+</script>
 {% endblock %}

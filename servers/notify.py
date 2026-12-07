@@ -8,7 +8,8 @@ from django.utils import timezone
 
 from vulns.columns import SEVERITY_ORDER
 from vulns.models import SERVERS, Notification
-from vulns.notify import SUBJECT_PREFIX, NotificationNotAllowed, attach_csv, write_vulns_csv
+from vulns.notify import SUBJECT_PREFIX, NotificationNotAllowed, attach_csv, nothing_for_app_team, routed_context, write_vulns_csv
+from vulns.teams import routed_counts
 
 from .models import ServerFinding
 from .queries import SORT_COLUMNS, findings_for_app, iter_findings
@@ -37,8 +38,13 @@ def with_server_columns(findings):
         yield finding
 
 
+def app_team_open(app_id):
+    """The application's open findings that its own team fixes: those not handed to a resolver team."""
+    return findings_for_app(app_id).filter(status=ServerFinding.OPEN, resolver_team__isnull=True, disposition__isnull=True)
+
+
 def _attach(message, app, base_name):
-    query = findings_for_app(app.app_id).filter(status=ServerFinding.OPEN).select_related("server").order_by(*SORT_COLUMNS)
+    query = app_team_open(app.app_id).select_related("server").order_by(*SORT_COLUMNS)
     return attach_csv(
         message, base_name, lambda handle: write_vulns_csv(handle, with_server_columns(iter_findings(query)), CSV_COLUMNS)
     )
@@ -53,11 +59,14 @@ def send_server_notification(app, user, kind, to, cc=(), follow_up=None, remark=
     if not to:
         raise NotificationNotAllowed(f"{app.app_id} has no email for this notification.")
 
+    from vulns.dispositions import not_counted_context
+
     now = timezone.now()
-    open_query = findings_for_app(app.app_id).filter(status=ServerFinding.OPEN)
+    open_query = app_team_open(app.app_id)
     top = list(open_query.select_related("server").order_by(*EMAIL_ORDER)[:EMAIL_TABLE_LIMIT])
+    routed = routed_counts(SERVERS, app.app_id)
     if not top:
-        raise NotificationNotAllowed(f"{app.app_id} has no open server vulnerabilities.")
+        raise NotificationNotAllowed(nothing_for_app_team(app.app_id, "server", routed))
     counts = open_query.aggregate(
         total=Count("id"),
         kev=Count("id", filter=Q(cisa_kev=True)),
@@ -90,7 +99,9 @@ def send_server_notification(app, user, kind, to, cc=(), follow_up=None, remark=
         "more_servers": max(server_count - SERVER_LIST_LIMIT, 0),
         "findings": top,
         "truncated": total > EMAIL_TABLE_LIMIT,
-        "download_url": f"{settings.SITE_URL}{reverse('app_servers_export', args=[app.app_id])}?status=open",
+        "download_url": f"{settings.SITE_URL}{reverse('app_servers_export', args=[app.app_id])}?status=open&team=app",
+        **routed_context(routed),
+        **not_counted_context(SERVERS, findings_for_app(app.app_id).filter(resolver_team__isnull=True)),
         "view_url": f"{settings.SITE_URL}{reverse('app_servers', args=[app.app_id])}",
         "sent_at": now,
     }

@@ -14,7 +14,7 @@
     {% for b in page %}
       <tr>
         <td><a href="{% url 'notification_batch' b.pk %}">#{{ b.pk }}</a></td>
-        <td class="nowrap">{{ b.get_source_display }}{% if b.source != "bulk" %} · {{ b.first_app }}{% endif %}</td>
+        <td class="nowrap">{{ b.get_source_display }}{% if b.source != "bulk" %} · {% if b.first_team %}<i class="bi bi-people"></i> {{ b.first_team }}{% else %}{{ b.first_app|default:"(deleted team)" }}{% endif %}{% endif %}</td>
         <td>{{ b.get_module_display }}</td>
         <td class="nowrap">{{ b.created_at|date:"Y-m-d H:i" }}</td>
         <td>{{ b.created_by.email|default:"—" }}</td>

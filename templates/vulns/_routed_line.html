@@ -1,0 +1,7 @@
+{% if routed %}
+<div class="small mt-2 pt-2 border-top"><i class="bi bi-people"></i> <strong>{{ routed_total }}</strong> open handled by other teams:
+  {% for t, n in routed %}<a href="{% url 'team_detail' t.pk %}">{{ t.name }}</a> {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}
+  · <a href="?team=other">show them</a>
+  <div class="text-muted">Send to support emails the other {{ send_count }} and only counts these.</div>
+</div>
+{% endif %}

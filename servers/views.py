@@ -19,7 +19,12 @@ from vulns.forms import ContactUploadForm, ResponseForm, UploadForm
 from vulns.models import SERVERS, Application, FollowUp, Job, Notification
 from vulns.notify import stream_vulns_csv
 from vulns.queries import followup_cutoff, overdue_q, paginate, scoped_apps, scoped_followups, scoped_notifications
-from vulns.views import _back, followup_context, queue_single_send, send_status_context
+from vulns.queries import own_team_summary
+from vulns.dispositions import table_context
+from vulns.teams import hides_handed_over
+from vulns.views import (
+    RECENT_NOTIFICATIONS, _back, followup_context, handled_by_context, queue_single_send, send_status_context,
+)
 
 from . import assignment, inventory, lifecycle
 from .columns import CMDB_CHANGE_LABELS, CMDB_COLUMNS, MFS12_COLUMNS, QUALYS_COLUMNS
@@ -29,6 +34,7 @@ from .models import (
 from .notify import CSV_COLUMNS, with_server_columns
 from .queries import (
     FINDING_STATUSES, can_view_server, filter_findings, findings_for_app, iter_findings, module_open_counts,
+    with_own_team_counts,
     scoped_servers, scoped_summary, summary_totals,
 )
 
@@ -129,7 +135,7 @@ def server_list(request):
     base = scoped_servers(request.user)
     servers = assignment.server_queryset(base, params).order_by("-kev_open", "-critical_open", "-open_count", "name_key")
     context = {
-        **paginate(request, servers),
+        **own_team_page(paginate(request, servers), hides_handed_over(request.user)),
         "states": states,
         "state": state,
         "params": request.GET,
@@ -178,7 +184,11 @@ def server_detail(request, pk):
         raise Http404
     params = request.GET.copy()
     params.setdefault("status", "open")
-    findings = filter_findings(server.findings.all(), params)
+    visible = server.findings.all()
+    if hides_handed_over(request.user):
+        visible = visible.filter(resolver_team__isnull=True)
+        with_own_team_counts([server])  # the stored counts include what other teams handle
+    findings = filter_findings(visible, params)
     context = {
         **paginate(request, findings),
         "server": server,
@@ -186,7 +196,7 @@ def server_detail(request, pk):
         "statuses": FINDING_STATUSES,
         "severities": SEVERITY_ORDER,
         "history": server.assignments.select_related("changed_by")[:20],
-        "remediated": server.findings.filter(status=ServerFinding.REMEDIATED).count(),
+        "remediated": visible.filter(status=ServerFinding.REMEDIATED).count(),
         "app": Application.objects.filter(app_id=server.app_id).first() if server.app_id else None,
     }
     return render(request, "servers/server_detail.html", context)
@@ -195,9 +205,18 @@ def server_detail(request, pk):
 # --- application tab --------------------------------------------------------------------
 
 
+def own_team_page(listing, hidden):
+    """A page of servers showing only the open counts the application team must fix, when they don't see the rest."""
+    if hidden:
+        listing["page"].object_list = with_own_team_counts(listing["page"].object_list)
+    return listing
+
+
 def _app_findings(request, app_id):
     params = request.GET.copy()
     params.setdefault("status", "open")
+    if hides_handed_over(request.user):
+        params["team"] = "app"
     return filter_findings(findings_for_app(app_id), params), params
 
 
@@ -208,7 +227,8 @@ def app_servers(request, app_id):
     app = Application.objects.filter(app_id=app_id).first()
     if app is None and not Server.objects.filter(app_id=app_id).exists():
         raise Http404
-    app_summary = ServerSummary.objects.filter(app_id=app_id)
+    hidden = hides_handed_over(request.user)
+    app_summary = own_team_summary(ServerSummary.objects.filter(app_id=app_id), hidden)
     summary = summary_totals(app_summary)
     findings, params = _app_findings(request, app_id)
     servers = Server.objects.filter(app_id=app_id).order_by("-kev_open", "-critical_open", "-open_count", "name_key")
@@ -220,24 +240,29 @@ def app_servers(request, app_id):
             | Q(environment__icontains=server_q) | Q(server_class__icontains=server_q) | Q(os__icontains=server_q)
         )
     follow_up, events = followup_context(request, app, SERVERS) if app else (None, [])
+    listing = paginate(request, findings)
+    tab_counts = module_open_counts(app_id, hidden)
+    own = findings_for_app(app_id).filter(resolver_team__isnull=True) if hidden else findings_for_app(app_id)
     context = {
-        **paginate(request, findings),
+        **listing,
+        **handled_by_context(request, SERVERS, app_id, summary["open"], list(listing["page"]), hidden),
+        **table_context(SERVERS, list(listing["page"]), own),
         "app": app,
         "app_id": app_id,
         "module": SERVERS,
         "summary": summary,
         "severity_counts": [(s, summary[s.lower()]) for s in SEVERITY_ORDER],
-        "server_page": paginate(request, shown, "10", SERVER_PREFIX),
+        "server_page": own_team_page(paginate(request, shown, "10", SERVER_PREFIX), hidden),
         "server_total": servers.count(),
         "server_q": server_q,
         "follow_up": follow_up,
         "follow_up_events": events,
         "response_form": ResponseForm(initial={"responded_on": timezone.localdate()}),
         "followup_days": AppSettings.load().followup_overdue_days,
-        "notifications": Notification.objects.filter(app_id=app_id, module=SERVERS).select_related("sent_by")[:10],
+        "notifications": Notification.objects.filter(app_id=app_id, module=SERVERS).select_related("sent_by")[:RECENT_NOTIFICATIONS],
         "notify_url": reverse("app_servers_notify", args=[app_id]),
         **send_status_context(app_id, SERVERS),
-        "tab_counts": module_open_counts(app_id),
+        "tab_counts": tab_counts,
         "statuses": FINDING_STATUSES,
         "severities": SEVERITY_ORDER,
         "environments": _choices(servers, "environment"),

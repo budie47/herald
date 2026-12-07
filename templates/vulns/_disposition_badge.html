@@ -1,0 +1,1 @@
+{% if d.kind == "false_positive" %}<span class="badge disp-fp">False positive</span>{% else %}<span class="badge disp-ra">Risk accepted</span>{% endif %}{% if show_status and not d.is_approved %} <span class="badge {% if d.is_pending %}text-bg-warning{% else %}text-bg-light border{% endif %}">{{ d.get_status_display }}</span>{% endif %}

@@ -1,0 +1,69 @@
+{% extends "settings/_base.html" %}
+{% load humanize %}
+{% block title %}Routing rules{% endblock %}
+{% block settings %}
+<style>
+  .rule-chip { display: inline-block; background: #e7f1ff; color: #084298; border-radius: .25rem; padding: 0 .4rem; font-size: .8rem; margin: 1px 0; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+  .rule-and { font-size: .7rem; font-weight: 700; color: #6c757d; letter-spacing: .05em; margin: 0 .25rem; }
+  .rule-order { width: 5.5rem; white-space: nowrap; }
+  .rule-order .btn { padding: 0 .3rem; line-height: 1.2; }
+  .rules-table tr.rule-off td:not(.rule-actions) { opacity: .55; }
+  .rules-table .form-switch .form-check-input { width: 2.4em; height: 1.3em; cursor: pointer; }
+</style>
+
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+  <div style="max-width: 640px">
+    <h2 class="h5 mb-1">Routing rules</h2>
+    <div class="small text-muted">Send matching vulnerabilities to a <a href="{% url 'team_list' %}">resolver team</a> automatically. Rules are checked top to bottom and the first match wins; what matches no rule stays with the application team. They run after each import, each day, and when a rule changes. A vulnerability someone handed over by hand is never moved by a rule.</div>
+  </div>
+  {% if teams_exist %}<a class="btn btn-primary" href="{% url 'routing_new' %}"><i class="bi bi-plus-lg"></i> Add rule</a>{% endif %}
+</div>
+
+{% if running %}<div class="alert alert-info small py-2"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Herald is applying the rules. The counts below update when it finishes; <a href="{% url 'routing_list' %}">refresh</a> in a moment.</div>{% endif %}
+
+{% if rules %}
+<div class="card">
+  <div class="table-responsive">
+  <table class="table table-sm align-middle mb-0 small rules-table">
+    <thead><tr><th class="rule-order">Order</th><th>Rule</th><th>Applies to</th><th>When</th><th>Send to</th><th class="text-end">Open now</th><th>On</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rules %}
+      <tr class="{% if not r.enabled %}rule-off{% endif %}">
+        <td class="rule-order">
+          <form method="post" action="{% url 'routing_move' r.pk %}" class="d-inline">{% csrf_token %}
+            <button class="btn btn-sm btn-link text-secondary" name="direction" value="up" {% if forloop.first %}disabled{% endif %} aria-label="Move {{ r.name }} up" title="Move up"><i class="bi bi-chevron-up"></i></button><button class="btn btn-sm btn-link text-secondary" name="direction" value="down" {% if forloop.last %}disabled{% endif %} aria-label="Move {{ r.name }} down" title="Move down"><i class="bi bi-chevron-down"></i></button>
+          </form>
+          <span class="text-muted">{{ forloop.counter }}</span>
+        </td>
+        <td><a class="fw-semibold" href="{% url 'routing_edit' r.pk %}">{{ r.name }}</a>{% if r.note %}<div class="text-muted text-truncate" style="max-width: 16rem" title="{{ r.note }}">{{ r.note }}</div>{% endif %}</td>
+        <td class="nowrap">{% if r.is_servers %}<i class="bi bi-hdd-rack"></i> Servers{% else %}<i class="bi bi-box-seam"></i> Containers{% endif %}</td>
+        <td>
+          {% for label, op, values in r.described %}{% if not forloop.first %}<span class="rule-and">AND</span>{% endif %}{{ label }} {{ op }}
+            {% for v in values|slice:":4" %}<span class="rule-chip" title="{{ v }}">{{ v }}</span> {% endfor %}{% if values|length > 4 %}<span class="text-muted">+{{ values|length|add:"-4" }} more</span>{% endif %}
+          {% endfor %}
+        </td>
+        <td class="nowrap"><a href="{% url 'team_detail' r.team_id %}{% if not r.is_servers %}?module=containers{% endif %}">{{ r.team.name }}</a></td>
+        <td class="text-end">{{ r.open_now|intcomma }}</td>
+        <td>
+          <form method="post" action="{% url 'routing_toggle' r.pk %}">{% csrf_token %}
+            <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" role="switch" {% if r.enabled %}checked{% endif %} onchange="this.form.submit()" aria-label="{{ r.name }} is {{ r.enabled|yesno:'on,off' }}"></div>
+          </form>
+        </td>
+        <td class="rule-actions"><a href="{% url 'routing_edit' r.pk %}">Edit</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+<p class="small text-muted mt-2">"Open now" counts the open vulnerabilities each rule hands over today. A rule that's off hands over nothing: its vulnerabilities go back to the application teams.</p>
+{% else %}
+<div class="card"><div class="card-body text-center py-5">
+  <i class="bi bi-signpost-split fs-1 text-muted"></i>
+  <h3 class="h6 mt-2">No routing rules yet</h3>
+  <p class="small text-muted mx-auto" style="max-width: 520px">For example: QIDs about CrowdStrike, Qualys Cloud Agent or Trellix go to Security Agents; containers in the kube-system namespace on Azure go to Azure Platform; a shared subscription goes to its platform team.</p>
+  {% if teams_exist %}<a class="btn btn-primary" href="{% url 'routing_new' %}"><i class="bi bi-plus-lg"></i> Add the first rule</a>
+  {% else %}<a class="btn btn-primary" href="{% url 'team_create' %}">Add a resolver team first</a>{% endif %}
+</div></div>
+{% endif %}
+{% endblock %}

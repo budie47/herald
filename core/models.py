@@ -34,6 +34,12 @@ class AppSettings(SingletonModel):
         "Archive automatically every night", default=False,
         help_text="Leave off to run the archive manually from this page.",
     )
+    show_handed_over = models.BooleanField(
+        "App teams see vulnerabilities handed to resolver teams", default=True,
+        help_text="On: application users also see, read-only, the vulnerabilities another team handles, and their email "
+                  "counts them. Off: they see only the ones their own team must fix. Administrators and Operation "
+                  "always see everything.",
+    )
     summaries_refreshed_at = models.DateTimeField(null=True, blank=True, editable=False)
     slo_critical_days = models.PositiveIntegerField(default=15, verbose_name="SLO days: Critical")
     slo_high_days = models.PositiveIntegerField(default=30, verbose_name="SLO days: High")

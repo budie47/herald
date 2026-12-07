@@ -84,6 +84,263 @@ class Application(models.Model):
         return bool(self.support_email_list())
 
 
+class ResolverTeam(models.Model):
+    """A team that fixes some vulnerabilities across many applications, such as security agents, network or a cloud
+    platform. A vulnerability handed to a team is emailed to that team instead of the application's support team.
+
+    The attribute names match Application's where follow-ups need them, so the same follow-up code serves both.
+    """
+
+    name = models.CharField("Team name", max_length=200, unique=True)
+    support_emails = models.TextField(
+        "Team email", blank=True, help_text="Receives the team's notifications. Separate with commas, semicolons or new lines."
+    )
+    owner_name = models.CharField("Escalation contact name", max_length=200, blank=True)
+    owner_email = models.EmailField("Escalation contact email", blank=True, help_text="Receives escalations.")
+    extra_emails = models.TextField(
+        "Additional emails", blank=True, help_text="Copied on every email. Separate with commas, semicolons or new lines.",
+    )
+    description = models.TextField(blank=True, help_text="What this team handles, for example the agents it looks after.")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def support_team(self):
+        return self.name
+
+    def extra_email_list(self):
+        return split_emails(self.extra_emails)
+
+    def support_email_list(self):
+        return unique_emails(split_emails(self.support_emails))
+
+    def contact_emails(self):
+        return unique_emails([*self.support_email_list(), self.owner_email, *self.extra_email_list()])
+
+    @property
+    def has_contacts(self):
+        return bool(self.support_email_list() or self.owner_email)
+
+    @property
+    def has_email(self):
+        return bool(self.support_email_list())
+
+
+class TeamAssignment(models.Model):
+    """Audit trail: who handed which vulnerability to a resolver team, or back to the application team, and why."""
+
+    module = models.CharField(max_length=10)  # containers or servers
+    finding_id = models.BigIntegerField()  # a Vulnerability or ServerFinding id
+    app_id = models.CharField(max_length=100, blank=True)
+    label = models.CharField(max_length=300, blank=True)  # e.g. "QID 380644 on srv-a", kept if the finding goes
+    old_team = models.ForeignKey(ResolverTeam, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    new_team = models.ForeignKey(ResolverTeam, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    old_team_name = models.CharField(max_length=200, blank=True)
+    new_team_name = models.CharField(max_length=200, blank=True)
+    reason = models.TextField()
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    changed_at = models.DateTimeField(auto_now_add=True)
+    rule_name = models.CharField(max_length=200, blank=True, db_default="")  # set when a routing rule made the change, not a person
+
+    class Meta:
+        ordering = ["-changed_at", "-id"]
+        indexes = [models.Index(fields=["module", "finding_id", "-changed_at"], name="team_assignment_finding")]
+
+
+class RoutingRule(models.Model):
+    """Hands matching open vulnerabilities to a resolver team without anyone ticking them.
+
+    Rules are checked by position and the first enabled rule that matches wins. A vulnerability handed over (or
+    back) by a person is never moved by a rule. Every condition must match; within one, any value may match.
+    """
+
+    IS_ONE_OF, CONTAINS = "in", "contains"
+    OP_CHOICES = [(IS_ONE_OF, "is one of"), (CONTAINS, "contains any of")]
+    FIELDS = {  # (key, label) per module, in the order the editor lists them
+        "servers": [
+            ("qid", "QID"), ("title", "Title"), ("port", "Port"), ("solution", "Solution"), ("server", "Server"),
+            ("environment", "Environment"), ("os", "OS"), ("app_id", "App ID"),
+        ],
+        "containers": [
+            ("provider", "Provider"), ("account", "Cloud account"), ("environment", "Environment"),
+            ("asset_type", "Asset type"), ("namespace", "Namespace"), ("cluster", "Cluster"), ("registry", "Registry"),
+            ("image", "Image"), ("package", "Package"), ("cve", "CVE"), ("app_id", "App ID"),
+        ],
+    }
+    MODULE_CHOICES = [("servers", "Server vulnerabilities"), ("containers", "Container vulnerabilities")]
+
+    name = models.CharField(max_length=200)
+    module = models.CharField(max_length=10, choices=MODULE_CHOICES)
+    conditions = models.JSONField(default=list)  # [{"field": "qid", "op": "in", "values": ["380644"]}]
+    team = models.ForeignKey(ResolverTeam, on_delete=models.CASCADE, related_name="routing_rules")
+    position = models.PositiveIntegerField(default=0)
+    enabled = models.BooleanField(default=True)
+    note = models.CharField(max_length=500, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def is_servers(self):
+        return self.module == "servers"
+
+    def field_label(self, key):
+        return dict(self.FIELDS.get(self.module, [])).get(key, key)
+
+    def described(self):
+        """[(field label, operator label, values)] for the list and the history."""
+        ops = dict(self.OP_CHOICES)
+        return [(self.field_label(c["field"]), ops.get(c["op"], c["op"]), c["values"]) for c in self.conditions]
+
+
+class Disposition(models.Model):
+    """A request to stop counting some vulnerabilities: the scanner is wrong (false positive), or the risk is
+    accepted. Only an approved one before its review date takes effect: its findings point to it through their
+    `disposition`, and they leave counts, SLO figures and emails. Nothing is deleted; each change is an event.
+
+    The scope is the findings ticked when it was requested, or one QID / CVE on all of one application, or
+    everywhere. A scoped one also covers matching findings that appear later.
+    """
+
+    FALSE_POSITIVE, RISK_ACCEPTED = "false_positive", "risk_accepted"
+    KIND_CHOICES = [(FALSE_POSITIVE, "False positive"), (RISK_ACCEPTED, "Risk accepted")]
+    PENDING, APPROVED, REJECTED, WITHDRAWN, REVOKED, EXPIRED, CLEARED = (
+        "pending", "approved", "rejected", "withdrawn", "revoked", "expired", "cleared"
+    )
+    STATUS_CHOICES = [
+        (PENDING, "Waiting for approval"), (APPROVED, "Approved"), (REJECTED, "Rejected"), (WITHDRAWN, "Withdrawn"),
+        (REVOKED, "Revoked"), (EXPIRED, "Expired"), (CLEARED, "Cleared"),
+    ]
+    CLOSED = (REJECTED, WITHDRAWN, REVOKED, EXPIRED, CLEARED)
+    FINDINGS, APP, EVERYWHERE = "findings", "app", "everywhere"
+    SCOPE_CHOICES = [(FINDINGS, "Only these findings"), (APP, "One application"), (EVERYWHERE, "Everywhere")]
+    REASON_CHOICES = [
+        ("not_installed", "Software isn't installed (stale detection)"),
+        ("backported", "Fix is backported by the vendor"),
+        ("wrong_version", "Version detected wrongly"),
+        ("unreachable", "Service or port isn't reachable"),
+        ("other", "Other"),
+    ]
+
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=PENDING, db_index=True)
+    module = models.CharField(max_length=10)  # containers or servers
+    scope = models.CharField(max_length=10, choices=SCOPE_CHOICES, default=FINDINGS)
+    app_id = models.CharField(max_length=100, blank=True)  # the application of an app scope, else of the findings
+    app_ids = models.JSONField(default=list, blank=True)  # every application the findings belonged to when asked
+    team = models.ForeignKey(  # the resolver team that handled all the findings, so its members see the request
+        ResolverTeam, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    key = models.CharField(max_length=200, blank=True)  # the QID or CVE a scope matches, or the findings share
+    title = models.TextField(blank=True)
+    reason = models.CharField(max_length=20, choices=REASON_CHOICES, blank=True)
+    explanation = models.TextField()
+    ritm = models.CharField("Exception RITM", max_length=100, blank=True)
+    evidence_link = models.URLField(max_length=1000, blank=True)
+    review_by = models.DateField()
+    finding_count = models.PositiveIntegerField(default=0)  # findings it covered when requested
+    active_count = models.PositiveIntegerField(default=0)  # findings it stops counting now
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    requested_at = models.DateTimeField(default=timezone.now)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    reminded_at = models.DateTimeField(null=True, blank=True)
+    vulns = models.ManyToManyField("Vulnerability", blank=True, related_name="dispositions")
+    server_findings = models.ManyToManyField("servers.ServerFinding", blank=True, related_name="dispositions")
+
+    class Meta:
+        ordering = ["-requested_at", "-id"]
+        indexes = [models.Index(fields=["status", "review_by"], name="disposition_status_review")]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} #{self.pk}"
+
+    @property
+    def is_pending(self):
+        return self.status == self.PENDING
+
+    @property
+    def is_approved(self):
+        return self.status == self.APPROVED
+
+    @property
+    def is_false_positive(self):
+        return self.kind == self.FALSE_POSITIVE
+
+    @property
+    def key_label(self):
+        return ("QID " if self.module == SERVERS else "") + self.key if self.key else ""
+
+    @property
+    def members(self):
+        return self.server_findings if self.module == SERVERS else self.vulns
+
+    @property
+    def scope_label(self):
+        noun = "server" if self.module == SERVERS else "container"
+        if self.scope == self.APP:
+            return f"{self.key_label} on every {noun} of {self.app_id}"
+        if self.scope == self.EVERYWHERE:
+            return f"{self.key_label} on every {noun}"
+        return f"{self.finding_count} finding{'s' if self.finding_count != 1 else ''}"
+
+
+class DispositionEvidence(models.Model):
+    """A file that backs up a request, such as a screenshot, command output or vendor advisory. Kept in the database
+    so it is backed up with the decision it supports."""
+
+    disposition = models.ForeignKey(Disposition, on_delete=models.CASCADE, related_name="evidence")
+    name = models.CharField(max_length=255)
+    content_type = models.CharField(max_length=100, blank=True)
+    size = models.PositiveIntegerField(default=0)
+    data = models.BinaryField()
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+
+class DispositionEvent(models.Model):
+    """History of a request: asked, approved, rejected, renewed, revoked, expired, cleared, withdrawn."""
+
+    REQUESTED, APPROVED, REJECTED, WITHDRAWN, RENEWED, REVOKED, EXPIRED, CLEARED, CAME_BACK, REMINDED = (
+        "requested", "approved", "rejected", "withdrawn", "renewed", "revoked", "expired", "cleared", "came_back",
+        "reminded",
+    )
+    ACTION_CHOICES = [
+        (REQUESTED, "Requested"), (APPROVED, "Approved"), (REJECTED, "Rejected"), (WITHDRAWN, "Withdrawn"),
+        (RENEWED, "Renewed"), (REVOKED, "Revoked"), (EXPIRED, "Expired"), (CLEARED, "Cleared"),
+        (CAME_BACK, "Found again"), (REMINDED, "Reminder sent"),
+    ]
+
+    disposition = models.ForeignKey(Disposition, on_delete=models.CASCADE, related_name="events")
+    action = models.CharField(max_length=12, choices=ACTION_CHOICES)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    at = models.DateTimeField(default=timezone.now)
+    comment = models.TextField(blank=True)
+    review_by = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["at", "id"]
+
+
 class CloudAccount(models.Model):
     """An AWS account or Azure subscription. Alerts with no App ID inherit the application assigned here."""
 
@@ -333,7 +590,10 @@ class PlannedRemediation(models.Model):
 
 class VulnerabilityQuerySet(models.QuerySet):
     def browse(self):
-        return self.select_related("cloud_account", "asset_ref", "cve_ref", "package_ref", "context")
+        return self.select_related(
+            "cloud_account", "asset_ref", "cve_ref", "package_ref", "context", "resolver_team", "disposition",
+            "routing_rule",
+        )
 
 
 FAR_FUTURE = datetime(9999, 1, 1, tzinfo=dt_timezone.utc)
@@ -362,6 +622,16 @@ class Vulnerability(models.Model):
     )
     app_id = models.CharField("App ID from scan", max_length=100, blank=True, help_text="Blank when the scanner has none.")
     owner_app_id = models.CharField(max_length=100, null=True, blank=True)  # own App ID, else the account's assignment
+    resolver_team = models.ForeignKey(  # set when another team fixes it; imports never change it
+        ResolverTeam, null=True, blank=True, on_delete=models.SET_NULL, db_index=False, related_name="+"
+    )
+    disposition = models.ForeignKey(  # an approved false positive / risk acceptance: not counted; imports keep it
+        Disposition, null=True, blank=True, on_delete=models.SET_NULL, db_index=False, related_name="+"
+    )
+    routing_rule = models.ForeignKey(  # the rule that handed it to resolver_team; NULL when a person did
+        RoutingRule, null=True, blank=True, on_delete=models.SET_NULL, db_index=False, related_name="+"
+    )
+    team_locked = models.BooleanField(default=False, db_default=False)  # a person chose who handles it: rules skip it
     environment = models.CharField(max_length=100, blank=True)
     severity = models.CharField(max_length=30, blank=True)
     severity_rank = models.SmallIntegerField(default=OTHER_SEVERITY_RANK)
@@ -393,10 +663,23 @@ class Vulnerability(models.Model):
             models.Index(
                 fields=["remediated_import"], condition=Q(remediated_import__isnull=False), name="vuln_remediated_import"
             ),
+            # Only alerts handed to a team are in these, so they stay small.
+            models.Index(
+                fields=["resolver_team", "status", "severity_rank", "slo_sort", "id"],
+                condition=Q(resolver_team__isnull=False), name="vuln_team_browse",
+            ),
+            models.Index(fields=["owner_app_id", "status"], condition=Q(resolver_team__isnull=False), name="vuln_owner_routed"),
+            models.Index(fields=["disposition"], condition=Q(disposition__isnull=False), name="vuln_disposition"),
+            models.Index(fields=["routing_rule", "status"], condition=Q(routing_rule__isnull=False), name="vuln_routing_rule"),
         ]
 
     def __str__(self):
         return self.alert_id
+
+    @property
+    def label(self):
+        """How the alert is named in the reassignment history."""
+        return " · ".join(v for v in (self.cve, self.package, self.asset_id, self.alert_id) if v)
 
     def _detail(self, relation, field):
         return getattr(relation, field, "") if relation is not None else ""
@@ -490,6 +773,8 @@ class Vulnerability(models.Model):
     def display_status(self, not_seen_cutoff):
         if self.status == self.REMEDIATED:
             return "Remediated"
+        if self.disposition_id:
+            return self.disposition.get_kind_display()
         seen = self.seen_scan
         if seen and seen < not_seen_cutoff:
             return "Not seen"
@@ -509,7 +794,8 @@ class AlertSummary(models.Model):
     environment = models.CharField(max_length=100, blank=True)
     severity = models.CharField(max_length=30, blank=True)
     exception = models.BooleanField(default=False)
-    status = models.CharField(max_length=12)
+    handed_over = models.BooleanField(default=False)  # a resolver team handles these, not the application team
+    status = models.CharField(max_length=20)  # open, remediated, or an approved disposition kind (not counted)
     total = models.BigIntegerField(default=0)
     tagged = models.BigIntegerField(default=0)
     past_slo = models.BigIntegerField(default=0)
@@ -550,9 +836,11 @@ MODULE_CHOICES = [(CONTAINERS, "Containers"), (SERVERS, "Servers")]
 
 
 class FollowUp(models.Model):
-    """One notification cycle for an application: support first, then escalation to the owner if needed.
+    """One notification cycle for an application or a resolver team: support first, then escalation to the owner (or
+    the team's escalation contact) if needed.
 
-    Container and server vulnerabilities each have their own follow-up.
+    Container and server vulnerabilities each have their own follow-up. A team's follow-up has no application and a
+    blank app_id.
     """
 
     WAITING, RESPONDED, ESCALATED, CLOSED = "waiting", "responded", "escalated", "closed"
@@ -563,7 +851,8 @@ class FollowUp(models.Model):
     application = models.ForeignKey(
         Application, null=True, blank=True, on_delete=models.SET_NULL, related_name="follow_ups"
     )
-    app_id = models.CharField(max_length=100, db_index=True)
+    team = models.ForeignKey(ResolverTeam, null=True, blank=True, on_delete=models.SET_NULL, related_name="follow_ups")
+    app_id = models.CharField(max_length=100, db_index=True, blank=True)
     module = models.CharField(max_length=10, choices=MODULE_CHOICES, default=CONTAINERS, db_default=CONTAINERS)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=WAITING, db_index=True)
     opened_at = models.DateTimeField(default=timezone.now)
@@ -586,10 +875,18 @@ class FollowUp(models.Model):
             models.UniqueConstraint(
                 fields=["application", "module"], condition=~Q(status="closed"), name="one_open_follow_up_per_module"
             ),
+            models.UniqueConstraint(
+                fields=["team", "module"], condition=~Q(status="closed"), name="one_open_team_follow_up_per_module"
+            ),
         ]
 
     def __str__(self):
-        return f"Follow-up #{self.pk} ({self.app_id})"
+        return f"Follow-up #{self.pk} ({self.app_id or self.team})"
+
+    @property
+    def party(self):
+        """The application or resolver team this follow-up is for."""
+        return self.team if self.team_id else self.application
 
     @property
     def is_open(self):
@@ -615,8 +912,9 @@ class Notification(models.Model):
         (DIRECT, "Direct"), (SUPPORT, "To support"), (REMINDER, "Reminder"), (ESCALATION, "Escalation"),
     ]
 
-    app_id = models.CharField(max_length=100, db_index=True)
+    app_id = models.CharField(max_length=100, db_index=True, blank=True)  # blank for a resolver team's email
     application = models.ForeignKey(Application, null=True, blank=True, on_delete=models.SET_NULL)
+    team = models.ForeignKey(ResolverTeam, null=True, blank=True, on_delete=models.SET_NULL, related_name="notifications")
     module = models.CharField(max_length=10, choices=MODULE_CHOICES, default=CONTAINERS, db_default=CONTAINERS)
     sent_at = models.DateTimeField(auto_now_add=True)
     sent_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
@@ -665,7 +963,7 @@ class SendBatch(models.Model):
 
 
 class SendItem(models.Model):
-    """One application in a send batch: the checklist row on the batch page."""
+    """One application (or resolver team) in a send batch: the checklist row on the batch page."""
 
     WAITING, SENDING, SENT, FAILED, SKIPPED, CHECK, CANCELLED = (
         "waiting", "sending", "sent", "failed", "skipped", "check", "cancelled"
@@ -678,7 +976,8 @@ class SendItem(models.Model):
 
     batch = models.ForeignKey(SendBatch, on_delete=models.CASCADE, related_name="items")
     position = models.PositiveIntegerField()
-    app_id = models.CharField(max_length=100)
+    app_id = models.CharField(max_length=100, blank=True)  # blank when the row is for a resolver team
+    team = models.ForeignKey(ResolverTeam, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=WAITING)
     kind = models.CharField(max_length=10, choices=Notification.KIND_CHOICES, blank=True)
     recipients = models.TextField(blank=True)

@@ -1,20 +1,63 @@
 {% extends "settings/_base.html" %}
+{% load herald_tags %}
 {% block title %}General settings{% endblock %}
 {% block settings %}
-<div class="card"><div class="card-body">
-  <h2 class="h5">General</h2>
-  <p class="text-muted small">SLO days are only used when the scan data has no <code>SLO Date</code>; they count from the first time the alert was seen.</p>
-  <form method="post" style="max-width: 480px">{% csrf_token %}
-    {% include "_form_fields.html" %}
-    <button class="btn btn-primary">Save</button>
-  </form>
-</div></div>
-<div class="card mt-3"><div class="card-body">
-  <h2 class="h5">Remediated alert retention</h2>
-  <p class="small text-muted">After the retention period, Herald keeps a compact record (alert, account, App ID, asset, CVE, package, severity and dates) and removes the remaining scan details. If the alert returns in a later scan, its details come back.</p>
-  <p class="small"><strong>{{ archive_eligible }}</strong> remediated alert{{ archive_eligible|pluralize }} {{ archive_eligible|pluralize:"is,are" }} past the retention period.</p>
-  <form method="post" action="{% url 'settings_archive_now' %}">{% csrf_token %}
-    <button class="btn btn-outline-primary btn-sm" {% if not archive_eligible %}disabled{% endif %} onclick="return confirm('Archive {{ archive_eligible }} remediated alerts? Their full scan details will be removed.')">Archive now</button>
-  </form>
-</div></div>
+<form method="post" class="settings-form" id="general-settings">{% csrf_token %}
+  {% for error in form.non_field_errors %}<div class="alert alert-danger py-2">{{ error }}</div>{% endfor %}
+  {% if form.errors %}<div class="alert alert-danger py-2 small">Some settings weren't saved. Check the highlighted fields.</div>{% endif %}
+
+  <section class="card settings-section mb-3" aria-labelledby="sec-tracking">
+    <div class="card-header"><h2 id="sec-tracking"><i class="bi bi-shield-exclamation"></i> Vulnerability tracking</h2></div>
+    <div class="card-body">
+      {% include "settings/_row.html" with field=form.not_seen_days label="Flag as Not seen after" hint="Open vulnerabilities whose asset hasn't been rescanned for this long are flagged Not seen." %}
+      <div class="setting-block">
+        <div class="fw-semibold">Default SLO by severity</div>
+        <div class="small text-muted mb-2">Only used when the scan data has no SLO Date. Counted from the first time the vulnerability was seen.</div>
+        <div class="row g-2">
+          {% for field, sev in slo_fields %}
+          <div class="col-6 col-md-3">
+            <label class="small d-block mb-1" for="{{ field.id_for_label }}"><span class="sev {{ sev|sev_class }}">{{ sev }}</span></label>
+            <div class="input-group input-group-sm">{{ field }}<span class="input-group-text">days</span></div>
+            {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card settings-section mb-3" aria-labelledby="sec-followups">
+    <div class="card-header"><h2 id="sec-followups"><i class="bi bi-clock-history"></i> Notifications and follow-ups</h2></div>
+    <div class="card-body">
+      {% include "settings/_row.html" with field=form.followup_overdue_days label="Flag a follow-up as Overdue after" hint="Calendar days without a response from the support team or owner." %}
+    </div>
+  </section>
+
+  <section class="card settings-section mb-3" aria-labelledby="sec-teams">
+    <div class="card-header"><h2 id="sec-teams"><i class="bi bi-people"></i> Resolver teams</h2></div>
+    <div class="card-body">
+      {% include "settings/_row.html" with field=form.show_handed_over switch=True label="Show handed-over vulnerabilities to application teams" hint="On: application users also see, read-only, what a resolver team handles, and their email counts it. Off: they see only what their own team must fix. Administrators and Operation always see everything." %}
+    </div>
+  </section>
+
+  <section class="card settings-section mb-3" aria-labelledby="sec-retention">
+    <div class="card-header"><h2 id="sec-retention"><i class="bi bi-archive"></i> Data retention</h2></div>
+    <div class="card-body">
+      {% include "settings/_row.html" with field=form.retention_days label="Keep full details of remediated alerts for" hint="After this, Herald keeps a compact record (alert, account, App ID, asset, CVE, package, severity and dates) and removes the other scan details. They come back if the alert returns." %}
+      {% include "settings/_row.html" with field=form.retention_enabled switch=True label="Archive automatically every night" hint="Leave off to archive by hand with the button below." %}
+      <div class="setting-row">
+        <div class="setting-text small">
+          <strong>{{ archive_eligible }}</strong> remediated alert{{ archive_eligible|pluralize }} {{ archive_eligible|pluralize:"is,are" }} past the retention period now.
+        </div>
+        <div class="setting-control">
+          <button class="btn btn-outline-primary btn-sm" form="archive-now" {% if not archive_eligible %}disabled{% endif %}><i class="bi bi-archive"></i> Archive now</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {% url 'settings_general' as discard_url %}{% include "settings/_save_bar.html" with form_id="general-settings" %}
+</form>
+<form method="post" action="{% url 'settings_archive_now' %}" id="archive-now" onsubmit="return confirm('Archive {{ archive_eligible }} remediated alerts? Their full scan details will be removed.')">{% csrf_token %}</form>
+
 {% endblock %}
