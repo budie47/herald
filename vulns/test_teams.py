@@ -313,6 +313,14 @@ class ListAndLogTests(TeamTestBase):
 
 
 class ViewTests(TeamTestBase):
+    def test_applications_list_survives_an_open_team_follow_up(self):
+        self.hand_over("A1")
+        followups.notify_support(self.team, self.admin)
+        self.assertTrue(FollowUp.objects.filter(team=self.team, application=None).exclude(status=FollowUp.CLOSED).exists())
+        self.client.force_login(self.admin)
+        for tab in ("", "?tab=servers"):
+            self.assertEqual(self.client.get(f"/applications/{tab}").status_code, 200)
+
     def test_operation_can_reassign_user_cannot(self):
         ids = [self.vuln("A1").pk, self.vuln("A2").pk]
         self.client.force_login(self.operation)

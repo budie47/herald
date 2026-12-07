@@ -352,8 +352,9 @@ def app_rows(user, module, app_ids, apps, stats, count_keys, narrowed=False):
     cutoff = followup_cutoff()
     open_followups = {
         f.application.app_id: f
-        for f in scoped_followups(user, module).exclude(status=FollowUp.CLOSED).select_related("application")
-    }
+        for f in scoped_followups(user, module).exclude(status=FollowUp.CLOSED).filter(application__isnull=False)
+        .select_related("application")
+    }  # a resolver team's follow-up has no application
     rows = []
     for app_id in sorted(app_ids):
         app = apps.get(app_id)
