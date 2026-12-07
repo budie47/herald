@@ -1,0 +1,6 @@
+<div class="col-6 col-md-2"><select name="team" class="form-select form-select-sm" aria-label="Handled by">
+  <option value="">Handled by: anyone</option>
+  <option value="app" {% if params.team == "app" %}selected{% endif %}>App team</option>
+  <option value="other" {% if params.team == "other" %}selected{% endif %}>Other teams{% if routed_total %} ({{ routed_total }} open){% endif %}</option>
+  {% for t in teams %}<option value="{{ t.pk }}" {% if params.team == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+</select></div>

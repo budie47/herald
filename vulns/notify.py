@@ -14,7 +14,7 @@ from django.utils import timezone
 from core.models import EmailSettings
 
 from .columns import SEVERITY_ORDER
-from .models import Notification, Vulnerability
+from .models import CONTAINERS, Notification, Vulnerability
 from .queries import SORT_COLUMNS, iter_vulns, vulns_for_app
 
 EMAIL_TABLE_LIMIT = 10
@@ -102,9 +102,31 @@ def attach_csv(message, base_name, write):
             return True, f"ZIP {_mb(zipped)}"
 
 
+def app_team_open(app_id):
+    """The application's open alerts that its own team fixes: those not handed to a resolver team."""
+    return vulns_for_app(app_id).filter(status=Vulnerability.OPEN, resolver_team__isnull=True)
+
+
+def routed_context(routed):
+    """The app email's "Handled by other teams" section, left out when app teams don't see those (Settings > General)."""
+    from core.models import AppSettings
+
+    if not AppSettings.load().show_handed_over:
+        routed = []
+    return {"routed": routed, "routed_total": sum(n for _, n in routed)}
+
+
+def nothing_for_app_team(app_id, noun, routed):
+    """The reason an application isn't emailed when every open vulnerability is with resolver teams."""
+    handled = sum(n for _, n in routed)
+    if handled:
+        return f"{app_id} has no open {noun} vulnerabilities for its own team. {handled} are handled by resolver teams."
+    return f"{app_id} has no open {noun} vulnerabilities."
+
+
 def attach_open_vulns(message, app, base_name):
-    """Attaches all open alerts, as attach_csv does."""
-    query = vulns_for_app(app.app_id).filter(status=Vulnerability.OPEN).browse().order_by(*SORT_COLUMNS)
+    """Attaches all open alerts the application team fixes, as attach_csv does."""
+    query = app_team_open(app.app_id).browse().order_by(*SORT_COLUMNS)
     return attach_csv(message, base_name, lambda handle: write_vulns_csv(handle, iter_vulns(query)))
 
 
@@ -120,11 +142,14 @@ def send_app_notification(app, user, kind, to, cc=(), follow_up=None, remark="",
     if not to:
         raise NotificationNotAllowed(f"{app.app_id} has no email for this notification.")
 
+    from .teams import routed_counts  # here, because teams builds on this module
+
     now = timezone.now()
-    open_query = vulns_for_app(app.app_id).filter(status=Vulnerability.OPEN)
+    open_query = app_team_open(app.app_id)
     top_vulns = list(open_query.browse().order_by(*SORT_COLUMNS)[:EMAIL_TABLE_LIMIT])
+    routed = routed_counts(CONTAINERS, app.app_id)
     if not top_vulns:
-        raise NotificationNotAllowed(f"{app.app_id} has no open vulnerabilities.")
+        raise NotificationNotAllowed(nothing_for_app_team(app.app_id, "container", routed))
     counts = open_query.aggregate(
         total=Count("id"),
         **{s.lower(): Count("id", filter=Q(severity=s)) for s in SEVERITY_ORDER},
@@ -155,7 +180,8 @@ def send_app_notification(app, user, kind, to, cc=(), follow_up=None, remark="",
         "vulns": top_vulns,
         "limit": EMAIL_TABLE_LIMIT,
         "truncated": total > EMAIL_TABLE_LIMIT,
-        "download_url": f"{settings.SITE_URL}{reverse('app_export', args=[app.app_id])}?status=open",
+        "download_url": f"{settings.SITE_URL}{reverse('app_export', args=[app.app_id])}?status=open&team=app",
+        **routed_context(routed),
         "site_url": settings.SITE_URL,
         "sent_at": now,
     }

@@ -5,8 +5,16 @@
 <h1 class="h3 mb-3">Notification log</h1>
 {% include "vulns/_notification_tabs.html" with tab="emails" %}
 <div class="card"><div class="card-body">
+  {% if only_app or params.team %}
+  <div class="alert alert-light border py-2 small d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-funnel"></i> Showing notifications for
+      {% if only_app %}<strong>{{ only_app }}</strong>{% elif only_team %}<strong>{{ only_team.name }}</strong>{% else %}<strong>a team you can't see</strong>{% endif %}</span>
+    <a href="{% url 'notification_log' %}">Show all notifications</a>
+  </div>
+  {% endif %}
   <form method="get" class="row g-2 mb-2">
-    <div class="col-md-3"><input type="search" name="q" value="{{ params.q }}" class="form-control form-control-sm" placeholder="App ID, recipient or sender" aria-label="Search notifications"></div>
+    {% if only_app %}<input type="hidden" name="app" value="{{ only_app }}">{% elif params.team %}<input type="hidden" name="team" value="{{ params.team }}">{% endif %}
+    <div class="col-md-3"><input type="search" name="q" value="{{ params.q }}" class="form-control form-control-sm" placeholder="App ID, team, recipient or sender" aria-label="Search notifications"></div>
     <div class="col-6 col-md-1"><select name="module" class="form-select form-select-sm" aria-label="Module"><option value="">All</option>{% for v, l in modules %}<option value="{{ v }}" {% if params.module == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
     <div class="col-6 col-md-2"><select name="status" class="form-select form-select-sm" aria-label="Send status"><option value="">All send statuses</option><option value="sent" {% if params.status == "sent" %}selected{% endif %}>Sent</option><option value="failed" {% if params.status == "failed" %}selected{% endif %}>Failed</option></select></div>
     <div class="col-6 col-md-2"><select name="kind" class="form-select form-select-sm" aria-label="Type"><option value="">All types</option>{% for v, l in kinds %}<option value="{{ v }}" {% if params.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
@@ -16,12 +24,12 @@
   </form>
   <div class="table-responsive">
   <table class="table table-sm align-middle mb-0 small">
-    <thead><tr><th>Time (UTC)</th><th>App ID</th><th>Module</th><th>Type</th><th>Send</th><th>Follow-up</th><th>Sent by</th><th>To</th><th>Cc</th><th class="text-end">Vulnerabilities</th><th class="text-end">Past SLO</th><th>Attachment</th><th>Error</th></tr></thead>
+    <thead><tr><th>Time (UTC)</th><th>App ID / team</th><th>Module</th><th>Type</th><th>Send</th><th>Follow-up</th><th>Sent by</th><th>To</th><th>Cc</th><th class="text-end">Vulnerabilities</th><th class="text-end">Past SLO</th><th>Attachment</th><th>Error</th></tr></thead>
     <tbody>
     {% for n in page %}
       <tr>
         <td class="nowrap">{{ n.sent_at|date:"Y-m-d H:i:s" }}</td>
-        <td>{% if n.module == "servers" %}{% url 'app_servers' n.app_id as app_href %}{% else %}{% url 'app_detail' n.app_id as app_href %}{% endif %}{% if app_href %}<a href="{{ app_href }}">{{ n.app_id }}</a>{% else %}{{ n.app_id }}{% endif %}</td>
+        <td>{% if n.team_id %}<a href="{% url 'team_detail' n.team_id %}{% if n.module == 'containers' %}?module=containers{% endif %}"><i class="bi bi-people"></i> {{ n.team.name }}</a>{% elif n.app_id %}{% if n.module == "servers" %}{% url 'app_servers' n.app_id as app_href %}{% else %}{% url 'app_detail' n.app_id as app_href %}{% endif %}{% if app_href %}<a href="{{ app_href }}">{{ n.app_id }}</a>{% else %}{{ n.app_id }}{% endif %}{% else %}<span class="text-muted">(deleted team)</span>{% endif %}</td>
         <td>{{ n.get_module_display }}</td>
         <td class="nowrap">{{ n.get_kind_display }}</td>
         <td>{% if n.status == "sent" %}<span class="badge text-bg-success">sent</span>{% else %}<span class="badge text-bg-danger">failed</span>{% endif %}</td>

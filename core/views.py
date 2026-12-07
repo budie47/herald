@@ -28,7 +28,8 @@ def general_settings(request):
         return redirect("settings_general")
     from vulns.archive import eligible
 
-    context = {"form": form, "section": "general", "archive_eligible": eligible().count()}
+    slo_fields = [(form[f"slo_{sev.lower()}_days"], sev) for sev in ("Critical", "High", "Medium", "Low")]
+    context = {"form": form, "section": "general", "archive_eligible": eligible().count(), "slo_fields": slo_fields}
     return render(request, "settings/general.html", context)
 
 
@@ -40,6 +41,8 @@ def email_settings(request):
         form.save()
         messages.success(request, "Email settings saved.")
         return redirect("settings_email")
+    if cfg.has_password:
+        form.fields["password"].widget.attrs["placeholder"] = "Stored. Type a new one to replace it."
     test_form = TestEmailForm(initial={"recipient": request.user.email})
     return render(request, "settings/email.html", {"form": form, "test_form": test_form, "cfg": cfg, "section": "email"})
 

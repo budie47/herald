@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load herald_tags humanize %}
+{% block title %}Resolver teams{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+  <h1 class="h3 mb-0">Resolver teams</h1>
+  {% if user.is_admin %}<a class="btn btn-primary btn-sm" href="{% url 'team_create' %}"><i class="bi bi-plus-lg"></i> Add team</a>{% endif %}
+</div>
+<p class="text-muted small" style="max-width: 820px">Teams that fix some vulnerabilities across many applications, such as security agents, network or a cloud platform. On an application's page, tick vulnerabilities and hand them to a team. The team gets its own email, and the application's email only counts them.</p>
+
+<div class="card"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+    <div class="small text-muted">{% if q %}{{ page.paginator.count }} of {{ team_total }} team{{ team_total|pluralize }} match “{{ q }}”{% else %}{{ team_total }} team{{ team_total|pluralize }}{% endif %}</div>
+    {% include "_list_search.html" with p=page_info field="q" value=q anchor="" placeholder="Team name, email or what they handle" %}
+  </div>
+  <div class="table-responsive">
+  <table class="table table-sm align-middle mb-0 small">
+    <thead><tr><th>Team</th><th>Team email</th><th>Escalates to</th><th class="text-end">Open server</th><th class="text-end">Open container</th><th class="text-end">Past SLO</th><th>Follow-up</th></tr></thead>
+    <tbody>
+    {% for t in teams %}
+      <tr>
+        <td><a class="fw-semibold" href="{% url 'team_detail' t.pk %}">{{ t.name }}</a>{% if t.description %}<div class="text-muted text-truncate" style="max-width: 320px" title="{{ t.description }}">{{ t.description }}</div>{% endif %}</td>
+        <td>{% if t.support_email_list %}{{ t.support_email_list|join:", " }}{% else %}<span class="badge text-bg-warning">No team email</span>{% endif %}</td>
+        <td>{% if t.owner_email %}{{ t.owner_name|default:t.owner_email }}{% if t.owner_name %}<div class="text-muted">{{ t.owner_email }}</div>{% endif %}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+        <td class="text-end"><a href="{% url 'team_detail' t.pk %}">{{ t.counts.servers|intcomma }}</a></td>
+        <td class="text-end"><a href="{% url 'team_detail' t.pk %}?module=containers">{{ t.counts.containers|intcomma }}</a></td>
+        <td class="text-end {% if t.counts.past_slo %}text-danger fw-semibold{% endif %}">{{ t.counts.past_slo|intcomma }}</td>
+        <td>{% for f in t.open_follow_ups %}<span class="badge {{ f.status|followup_class }}">{{ f.get_module_display }}: {{ f.get_status_display }}</span>{% if f.overdue %} <span class="badge text-bg-warning">Overdue</span>{% endif %} {% empty %}<span class="text-muted">None open</span>{% endfor %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="text-muted">{% if q %}No teams match “{{ q }}”. <a href="{% url 'team_list' %}">Show all teams</a>.{% elif user.can_view_all %}No resolver teams yet.{% if user.is_admin %} <a href="{% url 'team_create' %}">Add the first one</a>.{% endif %}{% else %}Your email isn't on any resolver team.{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% include "_pagination.html" %}
+</div></div>
+{% endblock %}

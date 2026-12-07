@@ -1,0 +1,29 @@
+{% autoescape off %}Hello {{ greeting }},
+{% if is_escalation %}
+ESCALATION: {{ escalation.support_team }} was first notified on {{ escalation.first_notified|date:"Y-m-d" }}{% if escalation.reminders %} and received {{ escalation.reminders }} reminder{{ escalation.reminders|pluralize }}{% endif %}.{% if escalation.responded %} This is being escalated after their response.{% elif escalation.earlier_response %} No new response has been recorded since their last reply.{% else %} No response has been recorded.{% endif %}
+Open vulnerabilities: {{ escalation.first_count }} at first notice, {{ total }} now.
+{% elif is_reminder %}
+This is a reminder. Please review the vulnerabilities below and respond.
+{% endif %}{% if remark %}
+Remark: {{ remark }}
+{% endif %}
+Herald has {{ total }} open {{ noun }} vulnerabilit{{ total|pluralize:"y,ies" }} handed to {{ team.name }}, across {{ summary.apps }} application{{ summary.apps|pluralize }}. The application teams have not been asked to fix these.
+{% if summary.kev %}
+{{ summary.kev }} of them {{ summary.kev|pluralize:"is,are" }} on the CISA Known Exploited Vulnerabilities list: attackers are actively exploiting {{ summary.kev|pluralize:"it,them" }}. Please fix {{ summary.kev|pluralize:"it,these" }} first.
+{% endif %}
+Severity summary
+{% for sev, n in summary.severity_counts %}  {{ sev }}: {{ n }}
+{% endfor %}  Past SLO date: {{ summary.past_slo }}
+
+By vulnerability
+{% for row in by_vulnerability %}{% if is_servers %}  QID {{ row.qid }} {{ row.title }}: {{ row.assets }} server{{ row.assets|pluralize }}, {{ row.apps }} app{{ row.apps|pluralize }}{% else %}  {{ row.cve_ref__cve|default:"(no CVE)" }} in {{ row.package_ref__package|default:"(no package)" }}: {{ row.n }} alert{{ row.n|pluralize }}, {{ row.apps }} app{{ row.apps|pluralize }}{% endif %}
+{% endfor %}
+By application
+{% for row in by_application %}  {{ row.app_id|default:"(unassigned)" }}: {{ row.n }}
+{% endfor %}
+{% if attached %}All {{ total }} open vulnerabilities are in the attached file, with the App ID of each.{% else %}The full list is too large to attach. Sign in to download it: {{ download_url }}{% endif %}
+
+View in Herald: {{ view_url }}
+
+— Herald
+{% endautoescape %}

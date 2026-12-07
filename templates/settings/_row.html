@@ -1,0 +1,19 @@
+{# One setting: what it does on the left, its control on the right. switch=True for on/off, wide=True for text, plain=True for a number with no unit, otherwise a number with a unit. #}
+<div class="setting-row">
+  <div class="setting-text">
+    <label class="fw-semibold d-block" for="{{ field.id_for_label }}">{{ label|default:field.label }}{% if wide and field.field.required %} <span class="text-danger" title="Required">*</span>{% endif %}</label>
+    <div class="small text-muted">{% if hint %}{{ hint }}{% else %}{{ field.help_text }}{% endif %}</div>
+    {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+  </div>
+  <div class="setting-control{% if wide %} setting-wide{% endif %}">
+    {% if switch %}
+    <div class="form-check form-switch m-0">{{ field }}<span class="visually-hidden">{{ label|default:field.label }}</span></div>
+    {% elif wide %}
+    {{ field }}
+    {% elif plain %}
+    <div class="setting-number input-group-sm">{{ field }}</div>
+    {% else %}
+    <div class="input-group input-group-sm setting-number">{{ field }}<span class="input-group-text">{{ unit|default:"days" }}</span></div>
+    {% endif %}
+  </div>
+</div>

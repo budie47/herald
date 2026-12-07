@@ -24,9 +24,10 @@ def refresh(account_pks=None):
             cursor.execute("DELETE FROM vulns_alertsummary WHERE cloud_account_id = ANY(%(accounts)s)", params)
         cursor.execute(f"""
             INSERT INTO vulns_alertsummary (owner_app_id, cloud_account_id, provider, environment, severity, exception,
-              status, total, tagged, past_slo, untagged_past_slo, not_seen, reopened, recent_remediated, fix_seconds, fix_count)
+              status, handed_over, total, tagged, past_slo, untagged_past_slo, not_seen, reopened, recent_remediated,
+              fix_seconds, fix_count)
             SELECT COALESCE(v.owner_app_id, ''), v.cloud_account_id, c.provider, v.environment, v.severity, v.exception,
-              v.status, count(*),
+              v.status, v.resolver_team_id IS NOT NULL, count(*),
               count(*) FILTER (WHERE v.app_id <> ''),
               count(*) FILTER (WHERE v.status = 'open' AND v.slo_date < %(now)s),
               count(*) FILTER (WHERE v.status = 'open' AND v.slo_date < %(now)s AND v.app_id = ''),
@@ -40,7 +41,7 @@ def refresh(account_pks=None):
             JOIN vulns_cloudaccount c ON c.id = v.cloud_account_id
             LEFT JOIN vulns_asset a ON a.id = v.asset_ref_id
             {scope}
-            GROUP BY 1, 2, 3, 4, 5, 6, 7""", params)
+            GROUP BY 1, 2, 3, 4, 5, 6, 7, 8""", params)
         account_scope = "" if account_pks is None else "WHERE c.id = ANY(%(accounts)s)"
         cursor.execute(f"""
             UPDATE vulns_cloudaccount c SET

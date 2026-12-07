@@ -15,7 +15,14 @@
   <p><strong>Reminder:</strong> please review the vulnerabilities below and respond.</p>
   {% endif %}
   {% if remark %}<p style="background:#f3f4f6;border-radius:6px;padding:10px 14px"><strong>Remark:</strong> {{ remark|linebreaksbr }}</p>{% endif %}
-  <p>Herald has <strong>{{ total }}</strong> open container vulnerabilit{{ total|pluralize:"y,ies" }} for your application.</p>
+  <p>Herald has <strong>{{ total }}</strong> open container vulnerabilit{{ total|pluralize:"y,ies" }} for your application{% if routed %} that your team needs to fix{% endif %}.</p>
+  {% if routed %}
+  <div style="border:1px solid #dee2e6;background:#f8f9fa;border-radius:6px;padding:10px 14px;margin:0 0 12px">
+    <strong>Handled by other teams: {{ routed_total }}</strong> <span style="color:#6c757d">(no action needed from you)</span>
+    <ul style="margin:4px 0">{% for team, n in routed %}<li>{{ team.name }}: {{ n }}</li>{% endfor %}</ul>
+    <span style="color:#6c757d;font-size:12px">These teams are notified separately.</span>
+  </div>
+  {% endif %}
   <table cellpadding="0" cellspacing="8" style="margin:0 -8px 12px"><tr>
     {% for sev, n in severity_counts %}
     <td style="padding:10px 16px;border-radius:6px;color:#fff;text-align:center;background:{% if sev == 'Critical' %}#7b1fa2{% elif sev == 'High' %}#d32f2f{% elif sev == 'Medium' %}#f57c00{% else %}#1976d2{% endif %}">

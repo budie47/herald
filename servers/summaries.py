@@ -12,9 +12,10 @@ def refresh():
     with connection.cursor() as cursor:
         cursor.execute("DELETE FROM servers_serversummary")
         cursor.execute("""
-            INSERT INTO servers_serversummary (app_id, environment, server_class, severity, cisa_kev, status, total,
-              past_slo, reopened, recent_remediated, fix_seconds, fix_count)
-            SELECT s.app_id, s.environment, s.server_class, f.severity, f.cisa_kev, f.status, count(*),
+            INSERT INTO servers_serversummary (app_id, environment, server_class, severity, cisa_kev, status,
+              handed_over, total, past_slo, reopened, recent_remediated, fix_seconds, fix_count)
+            SELECT s.app_id, s.environment, s.server_class, f.severity, f.cisa_kev, f.status,
+              f.resolver_team_id IS NOT NULL, count(*),
               count(*) FILTER (WHERE f.status = 'open' AND f.slo_date < %(now)s),
               count(*) FILTER (WHERE f.status = 'open' AND f.reopened_at IS NOT NULL),
               count(*) FILTER (WHERE f.status = 'remediated' AND f.remediated_at >= %(recent)s),
@@ -22,7 +23,7 @@ def refresh():
                        FILTER (WHERE f.status = 'remediated' AND f.remediated_at IS NOT NULL), 0)::bigint,
               count(*) FILTER (WHERE f.status = 'remediated' AND f.remediated_at IS NOT NULL)
             FROM servers_serverfinding f JOIN servers_server s ON s.id = f.server_id
-            GROUP BY 1, 2, 3, 4, 5, 6""", params)
+            GROUP BY 1, 2, 3, 4, 5, 6, 7""", params)
         cursor.execute("""
             UPDATE servers_server s SET open_count = x.open_count, critical_open = x.critical_open,
               high_open = x.high_open, kev_open = x.kev_open, past_slo_open = x.past_slo_open

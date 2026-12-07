@@ -14,6 +14,7 @@
     </div>
     <div class="mb-2">{% for sev, n in severity_counts %}<span class="sev {{ sev|sev_class }}">{{ n }} {{ sev }}</span> {% endfor %}</div>
     <div class="small text-muted">Not seen: {{ summary.not_seen }} · Reopened: {{ summary.reopened }} · Exceptions: {{ summary.exceptions }}</div>
+    {% include "vulns/_routed_line.html" %}
   </div></div></div>
 {% include "vulns/_app_notifications_card.html" %}
 </div>

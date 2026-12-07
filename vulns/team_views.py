@@ -1,0 +1,249 @@
+"""Pages for resolver teams, and handing vulnerabilities to them from an application's page."""
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db.models import Q
+from django.http import Http404, StreamingHttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from accounts.permissions import account_assigner_required, admin_required
+from core.models import AppSettings
+from servers.queries import FINDING_STATUSES, filter_findings
+
+from . import batches, followups, teams
+from .columns import SEVERITY_ORDER
+from .forms import ResolverTeamForm, ResponseForm
+from .models import CONTAINERS, SERVERS, Notification, ResolverTeam, SendBatch, SendItem
+from .notify import NotificationNotAllowed, stream_vulns_csv
+from .queries import VULN_STATUSES, filter_vulns, followup_cutoff, keyset_paginate, not_seen_cutoff, paginate
+from .views import RECENT_NOTIFICATIONS, _back, _remark, _safe_next, followup_context
+
+
+def _module(request, default=SERVERS):
+    value = request.GET.get("module") or request.POST.get("module") or default
+    return SERVERS if value == SERVERS else CONTAINERS
+
+
+def _team_page(team, module):
+    return reverse("team_detail", args=[team.pk]) + ("?module=containers" if module == CONTAINERS else "")
+
+
+@login_required
+def team_list(request):
+    scoped = teams.scoped_teams(request.user)
+    q = (request.GET.get("q") or "").strip()
+    found = scoped
+    if q:
+        found = scoped.filter(
+            Q(name__icontains=q) | Q(description__icontains=q) | Q(support_emails__icontains=q)
+            | Q(owner_name__icontains=q) | Q(owner_email__icontains=q) | Q(extra_emails__icontains=q)
+        )
+    listing = paginate(request, found.order_by("name"))
+    team_rows = list(listing["page"].object_list.prefetch_related("follow_ups"))  # counts for this page only
+    counts = teams.team_open_counts(team_rows)
+    cutoff = followup_cutoff()
+    for team in team_rows:
+        team.counts = counts[team.pk]
+        team.open_follow_ups = [f for f in team.follow_ups.all() if f.is_open]
+        for follow_up in team.open_follow_ups:
+            follow_up.overdue = follow_up.is_overdue(cutoff)
+    listing["page"].object_list = team_rows
+    context = {**listing, "page_info": listing, "teams": team_rows, "q": q, "team_total": scoped.count()}
+    return render(request, "vulns/team_list.html", context)
+
+
+@admin_required
+def team_create(request):
+    form = ResolverTeamForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        team = form.save()
+        messages.success(request, f"Team {team.name} added.")
+        return redirect("team_detail", pk=team.pk)
+    return render(request, "vulns/team_form.html", {"form": form, "title": "Add resolver team"})
+
+
+@admin_required
+def team_edit(request, pk):
+    team = get_object_or_404(ResolverTeam, pk=pk)
+    form = ResolverTeamForm(request.POST or None, instance=team)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, f"Team {team.name} saved.")
+        return redirect("team_detail", pk=team.pk)
+    return render(request, "vulns/team_form.html", {"form": form, "team": team, "title": f"Edit {team.name}"})
+
+
+@admin_required
+def team_delete(request, pk):
+    team = get_object_or_404(ResolverTeam, pk=pk)
+    counts = teams.team_open_counts([team])[team.pk]
+    if request.method == "POST":
+        name = team.name
+        followups.close_for_deleted_team(team, request.user)
+        released = teams.release_all(team, request.user)
+        team.delete()
+        messages.success(request, f"Team {name} deleted. {released} vulnerabilities went back to their application teams.")
+        return redirect("team_list")
+    return render(request, "vulns/team_delete.html", {"team": team, "counts": counts})
+
+
+@login_required
+def team_detail(request, pk):
+    team = get_object_or_404(teams.scoped_teams(request.user), pk=pk)
+    module = _module(request)
+    summary = teams.team_summary(team, module)
+    params = request.GET.copy()
+    params.setdefault("status", "open")
+    if module == SERVERS:
+        listing = paginate(request, filter_findings(teams.team_findings(team, SERVERS), params))
+        rows = list(listing["page"])
+        statuses = FINDING_STATUSES
+    else:
+        listing = keyset_paginate(request, filter_vulns(teams.team_findings(team, CONTAINERS), params))
+        rows = listing["page"].rows
+        statuses = VULN_STATUSES
+    teams.last_changes(module, rows)
+    follow_up, events = followup_context(request, team, module)
+    other = CONTAINERS if module == SERVERS else SERVERS
+    context = {
+        **listing,
+        "team": team,
+        "app": team,  # the follow-up card and its dialogs read the contacts from "app"
+        "is_team": True,
+        "module": module,
+        "summary": summary,
+        "send_count": summary["open"],
+        "tab_counts": {module: summary["open"], other: teams.team_findings(team, other).filter(status="open").count()},
+        "by_vulnerability": teams.by_vulnerability(team, module, 15),
+        "by_application": teams.by_application(team, module, 15),
+        "follow_up": follow_up,
+        "follow_up_events": events,
+        "response_form": ResponseForm(initial={"responded_on": timezone.localdate()}),
+        "followup_days": AppSettings.load().followup_overdue_days,
+        "notifications": Notification.objects.filter(team=team, module=module).select_related("sent_by")[:RECENT_NOTIFICATIONS],
+        "notify_url": reverse("team_notify", args=[team.pk]) + f"?module={module}",
+        **send_status_context(team, module),
+        "statuses": statuses,
+        "severities": SEVERITY_ORDER,
+        "environments": [],
+        "params": params,
+        "cutoff": not_seen_cutoff(),
+        "reset_url": _team_page(team, module),
+        "teams": ResolverTeam.objects.exclude(pk=team.pk),
+        "can_reassign": request.user.can_assign_accounts,
+    }
+    return render(request, "vulns/team_detail.html", context)
+
+
+@login_required
+def team_export(request, pk):
+    from servers.notify import CSV_COLUMNS as SERVER_COLUMNS
+    from servers.notify import with_server_columns
+
+    from .views import EXPORT_COLUMNS
+
+    team = get_object_or_404(teams.scoped_teams(request.user), pk=pk)
+    module = _module(request)
+    params = request.GET.copy()
+    params.setdefault("status", "open")
+    if module == SERVERS:
+        def rows():
+            query = filter_findings(teams.team_findings(team, SERVERS), params)
+            for finding in with_server_columns(query.iterator(chunk_size=2000)):
+                finding.server_app_id = finding.server.app_id
+                yield finding
+
+        columns = [("App ID", "server_app_id"), *SERVER_COLUMNS]
+    else:
+        cutoff = not_seen_cutoff()
+
+        def rows():
+            for vuln in filter_vulns(teams.team_findings(team, CONTAINERS), params).iterator(chunk_size=2000):
+                vuln.export_status = vuln.display_status(cutoff)
+                yield vuln
+
+        columns = [("App ID", "owner_app_id"), *EXPORT_COLUMNS]
+    noun = "server" if module == SERVERS else "container"
+    response = StreamingHttpResponse(stream_vulns_csv(rows(), columns), content_type="text/csv")
+    slug = "".join(c if c.isalnum() else "_" for c in team.name.lower()).strip("_") or "team"
+    response["Content-Disposition"] = f'attachment; filename="{slug}_{noun}_vulnerabilities_{timezone.now():%Y%m%d}.csv"'
+    return response
+
+
+@admin_required
+@require_POST
+def team_notify(request, pk):
+    team = get_object_or_404(ResolverTeam, pk=pk)
+    module = _module(request)
+    remark, include = _remark(request)
+    try:
+        batches.check_team(team, module)
+    except NotificationNotAllowed as exc:
+        messages.error(request, str(exc))
+    else:
+        batches.create([], module, remark, include, request.user, source=SendBatch.SINGLE, team=team)
+        wait = " A bulk send is running, so it may take up to a minute." if batches.bulk_send_running() else ""
+        messages.success(request, f"Email for {team.name} queued. This page shows when it's sent.{wait}")
+    return redirect(_team_page(team, module))
+
+
+@login_required
+def team_sends(request, pk):
+    team = get_object_or_404(teams.scoped_teams(request.user), pk=pk)
+    return render(request, "vulns/_send_status.html", send_status_context(team, _module(request)))
+
+
+def send_status_context(team, module):
+    items = batches.recent_single_sends("", module, team=team)
+    return {
+        "send_items": items,
+        "send_pending": any(i.status in (SendItem.WAITING, SendItem.SENDING) for i in items),
+        "send_status_url": reverse("team_sends", args=[team.pk]) + f"?module={module}",
+        "bulk_running": batches.bulk_send_running(),
+    }
+
+
+@account_assigner_required
+@require_POST
+def reassign(request):
+    """Hands the ticked vulnerabilities to a resolver team, or back to the application team."""
+    module = SERVERS if request.POST.get("module") == SERVERS else CONTAINERS
+    choice = request.POST.get("team") or ""
+    team = None
+    if choice != "app":
+        team = ResolverTeam.objects.filter(pk=choice).first() if choice.isdigit() else None
+        if team is None:
+            messages.error(request, "Nothing was reassigned. Choose who handles them.")
+            return _back(request, "team_list")
+    try:
+        changed = teams.assign(module, request.POST.getlist("ids"), team, request.POST.get("reason"), request.user)
+    except ValueError as exc:
+        messages.error(request, f"Nothing was reassigned. {exc}")
+        return _back(request, "team_list")
+    where = team.name if team else "the application team"
+    if changed:
+        messages.success(request, f"{changed} vulnerabilit{'y' if changed == 1 else 'ies'} now handled by {where}.")
+    else:
+        messages.info(request, f"Those vulnerabilities were already handled by {where}.")
+    return _back(request, "team_list")
+
+
+@login_required
+def finding_history(request, module, pk):
+    """Who handed one vulnerability to which team, and why. Shown in a small page linked from the tables."""
+    from accounts.permissions import can_view_app
+
+    module = SERVERS if module == SERVERS else CONTAINERS
+    finding = get_object_or_404(teams.finding_model(module), pk=pk)
+    app_id = finding.server.app_id if module == SERVERS else finding.owner_app_id
+    team_ok = finding.resolver_team_id and teams.scoped_teams(request.user).filter(pk=finding.resolver_team_id).exists()
+    app_ok = can_view_app(request.user, app_id) and not (finding.resolver_team_id and teams.hides_handed_over(request.user))
+    if not (app_ok or team_ok):
+        raise Http404
+    context = {
+        "finding": finding, "module": module, "app_id": app_id, "changes": teams.history(module, finding.pk),
+        "next": _safe_next(request),
+    }
+    return render(request, "vulns/finding_history.html", context)

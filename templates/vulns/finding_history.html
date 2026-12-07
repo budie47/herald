@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Who handles this vulnerability{% endblock %}
+{% block content %}
+<div style="max-width: 900px">
+<a class="small" href="{{ next|default:'/' }}">&larr; Back</a>
+<h1 class="h4 mb-1">Who handles this vulnerability</h1>
+<p class="text-muted mb-3">{{ finding.label }}{% if app_id %} · App ID {% if module == "servers" %}<a href="{% url 'app_servers' app_id %}">{{ app_id }}</a>{% else %}<a href="{% url 'app_detail' app_id %}">{{ app_id }}</a>{% endif %}{% endif %}</p>
+<div class="card mb-3"><div class="card-body">
+  <div class="small">Handled by now:
+    {% if finding.resolver_team %}<a class="fw-semibold" href="{% url 'team_detail' finding.resolver_team_id %}">{{ finding.resolver_team.name }}</a>{% else %}<strong>App team</strong>{% endif %}
+  </div>
+</div></div>
+<div class="card"><div class="card-body">
+  <h2 class="h6">Changes</h2>
+  {% if changes %}
+  <div class="timeline">
+    {% for c in changes %}
+    <div class="timeline-item">
+      <div class="small fw-semibold">{{ c.old_team_name|default:"App team" }} &rarr; {{ c.new_team_name|default:"App team" }}
+        <span class="text-muted fw-normal">· {{ c.changed_at|date:"Y-m-d H:i" }} UTC · by {{ c.changed_by.email|default:"(deleted user)" }}</span></div>
+      <div class="small">{{ c.reason|linebreaksbr }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<p class="small text-muted mb-0">Never reassigned. The application team has always handled it.</p>{% endif %}
+</div></div>
+</div>
+{% endblock %}

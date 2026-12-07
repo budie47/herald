@@ -7,8 +7,12 @@ This is a reminder. Please review the vulnerabilities below and respond.
 {% endif %}{% if remark %}
 Remark: {{ remark }}
 {% endif %}
-Herald has {{ total }} open server vulnerabilit{{ total|pluralize:"y,ies" }} on {{ server_count }} server{{ server_count|pluralize }} for {{ app.app_id }}{% if app.name %} ({{ app.name }}){% endif %}.
-{% if kev %}
+Herald has {{ total }} open server vulnerabilit{{ total|pluralize:"y,ies" }} on {{ server_count }} server{{ server_count|pluralize }} for {{ app.app_id }}{% if app.name %} ({{ app.name }}){% endif %}{% if routed %} that your team needs to fix{% endif %}.
+{% if routed %}
+Handled by other teams: {{ routed_total }} (no action needed from you)
+{% for team, n in routed %}  {{ team.name }}: {{ n }}
+{% endfor %}These teams are notified separately.
+{% endif %}{% if kev %}
 {{ kev }} of them {{ kev|pluralize:"is,are" }} on the CISA Known Exploited Vulnerabilities list: attackers are actively exploiting {{ kev|pluralize:"it,them" }}. Please fix {{ kev|pluralize:"it,these" }} first.
 {% endif %}
 Severity summary

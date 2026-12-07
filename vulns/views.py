@@ -28,15 +28,15 @@ from .columns import COLUMNS, SEVERITY_ORDER
 from .forms import ApplicationForm, ContactUploadForm, ResponseForm, UploadForm
 from .models import (
     CONTAINERS, MODULE_CHOICES, SERVERS, AlertSummary, Application, CloudAccount, ContactImport, ContactImportRow,
-    FollowUp, FollowUpEvent, ImportRun, Job, LegacyUpload, Notification, PlannedRemediation, SendBatch, SendItem,
-    Vulnerability,
+    FollowUp, FollowUpEvent, ImportRun, Job, LegacyUpload, Notification, PlannedRemediation, ResolverTeam, SendBatch,
+    SendItem, Vulnerability,
 )
 from .notify import NotificationNotAllowed, stream_vulns_csv
 from .parsing import FileFormatError
 from .queries import (
     OPEN, REMEDIATED, VULN_STATUSES, application_rows, filter_vulns, followup_cutoff, iter_vulns, keyset_paginate,
     match_count, module_app_ids, not_seen_cutoff, overdue_q, paginate, scoped_apps, scoped_followups, scoped_notifications,
-    scoped_summary, summary_environments, summary_totals, vulns_for_app,
+    own_team_summary, scoped_summary, summary_environments, summary_totals, vulns_for_app,
 )
 
 REJECTED_SAMPLE = 200
@@ -365,12 +365,13 @@ def app_contacts_rejected(request, pk):
 
 
 def followup_context(request, app, module):
-    """The open follow-up of one module, and that module's recent follow-up events."""
+    """The open follow-up of one module, and that module's recent follow-up events. app may be a ResolverTeam."""
     follow_up = app.follow_ups.filter(module=module).exclude(status=FollowUp.CLOSED).first()
     if follow_up:
         follow_up.overdue = follow_up.is_overdue(followup_cutoff())
+    owner = {"follow_up__team": app} if isinstance(app, ResolverTeam) else {"follow_up__application": app}
     events = list(
-        FollowUpEvent.objects.filter(follow_up__application=app, follow_up__module=module)
+        FollowUpEvent.objects.filter(**owner, follow_up__module=module)
         .select_related("actor", "notification", "follow_up")[:30]
     )
     for event in events:  # remarks and responses are internal unless sent in an email
@@ -379,20 +380,28 @@ def followup_context(request, app, module):
 
 
 def _detail_vulns(request, app_id):
+    from .teams import hides_handed_over
+
     params = request.GET.copy()
     params.setdefault("status", "open")
+    if hides_handed_over(request.user):
+        params["team"] = "app"
     return filter_vulns(vulns_for_app(app_id), params), params
 
 
 ACCOUNT_PREFIX = "acct_"
+RECENT_NOTIFICATIONS = 3  # the application and team pages show the latest few; the log has the rest
 
 
 @login_required
 def app_detail(request, app_id):
+    from .teams import hides_handed_over
+
     if not can_view_app(request.user, app_id):
         raise Http404
     app = Application.objects.filter(app_id=app_id).first()
-    app_summary = AlertSummary.objects.filter(owner_app_id=app_id)
+    hidden = hides_handed_over(request.user)
+    app_summary = own_team_summary(AlertSummary.objects.filter(owner_app_id=app_id), hidden)
     if app is None and not vulns_for_app(app_id).exists():
         raise Http404
     now = timezone.now()
@@ -419,7 +428,10 @@ def app_detail(request, app_id):
     follow_up_events = []
     if app:
         follow_up, follow_up_events = followup_context(request, app, CONTAINERS)
+    listing = keyset_paginate(request, vulns, match_count(app_summary, params))
+    tab_counts = module_open_counts(app_id, hidden)
     context = {
+        **handled_by_context(request, CONTAINERS, app_id, summary["open"], listing["page"].rows, hidden),
         "follow_up": follow_up,
         "follow_up_events": follow_up_events,
         "response_form": ResponseForm(initial={"responded_on": timezone.localdate()}),
@@ -433,20 +445,43 @@ def app_detail(request, app_id):
         "app_id": app_id,
         "summary": summary,
         "severity_counts": [(s, summary[s.lower()]) for s in SEVERITY_ORDER],
-        "notifications": Notification.objects.filter(app_id=app_id, module=CONTAINERS).select_related("sent_by")[:10],
+        "notifications": Notification.objects.filter(app_id=app_id, module=CONTAINERS).select_related("sent_by")[:RECENT_NOTIFICATIONS],
         "notify_url": reverse("app_notify", args=[app_id]),
         **send_status_context(app_id, CONTAINERS),
         "module": CONTAINERS,
-        "tab_counts": module_open_counts(app_id),
+        "tab_counts": tab_counts,
         "statuses": VULN_STATUSES,
         "severities": SEVERITY_ORDER,
         "environments": summary_environments(app_summary),
         "params": params,
         "cutoff": cutoff,
         "now": now,
-        **keyset_paginate(request, vulns, match_count(app_summary, params)),
+        **listing,
     }
     return render(request, "vulns/app_detail.html", context)
+
+
+def handled_by_context(request, module, app_id, open_total, rows, hidden=False):
+    """What an application page needs to show and change who handles each vulnerability.
+
+    hidden: this user sees only what their own team must fix, so nothing about other teams is shown.
+    """
+    from .teams import last_changes, routed_counts
+
+    if hidden:
+        return {"routed": [], "routed_total": 0, "send_count": open_total, "teams": [], "show_team": False,
+                "can_reassign": False}
+    routed = routed_counts(module, app_id)
+    routed_total = sum(n for _, n in routed)
+    last_changes(module, rows)
+    return {
+        "routed": routed,
+        "routed_total": routed_total,
+        "send_count": max(open_total - routed_total, 0),
+        "teams": ResolverTeam.objects.all(),
+        "show_team": True,
+        "can_reassign": request.user.can_assign_accounts,
+    }
 
 
 EXPORT_COLUMNS = [
@@ -671,7 +706,7 @@ def notify_bulk(request):
 @admin_required
 @require_POST
 def followup_escalate(request, pk):
-    follow_up = get_object_or_404(FollowUp.objects.select_related("application"), pk=pk)
+    follow_up = get_object_or_404(FollowUp.objects.select_related("application", "team"), pk=pk)
     remark, include = _remark(request)
     try:
         followups.check_escalation(follow_up, remark)
@@ -680,9 +715,10 @@ def followup_escalate(request, pk):
     else:
         batches.create(
             [follow_up.app_id], follow_up.module, remark, include, request.user, source=SendBatch.ESCALATION,
-            follow_up=follow_up,
+            follow_up=follow_up, team=follow_up.team,
         )
-        messages.success(request, f"Escalation for {follow_up.app_id} queued. This page shows when it's sent.")
+        name = followups.party_name(follow_up.party)
+        messages.success(request, f"Escalation for {name} queued. This page shows when it's sent.")
     return _followup_back(follow_up)
 
 
@@ -734,6 +770,9 @@ def followup_close(request, pk):
 
 
 def _followup_back(follow_up):
+    if follow_up.team_id:
+        page = reverse("team_detail", args=[follow_up.team_id]) + ("" if follow_up.is_servers else "?module=containers")
+        return redirect(page + "#follow-up")
     if follow_up.application_id:
         page = "app_servers" if follow_up.is_servers else "app_detail"
         return redirect(reverse(page, args=[follow_up.application.app_id]) + "#follow-up")
@@ -755,7 +794,9 @@ def notification_batches(request):
         batch_rows = batch_rows.filter(source=source)
     else:
         source = ""
-    batch_rows = batch_rows.annotate(**finished, first_app=Min("items__app_id")).order_by("-id")
+    batch_rows = batch_rows.annotate(
+        **finished, first_app=Min("items__app_id"), first_team=Min("items__team__name")
+    ).order_by("-id")
     context = {
         **paginate(request, batch_rows),
         "running": SendBatch.objects.filter(status__in=[SendBatch.QUEUED, SendBatch.RUNNING]).count(),
@@ -813,7 +854,7 @@ def batch_retry(request, pk):
 def batch_send_again(request, pk, item_pk):
     item = get_object_or_404(SendItem, pk=item_pk, batch_id=pk)
     if batches.send_again(item):
-        messages.success(request, f"Sending to {item.app_id} again.")
+        messages.success(request, f"Sending to {item.team.name if item.team_id else item.app_id} again.")
     return redirect("notification_batch", pk=pk)
 
 
@@ -825,7 +866,7 @@ def notification_batch(request, pk):
         request.GET = request.GET.copy()
         request.GET.pop("partial")
     show = request.GET.get("show", "")
-    items = batch.items.select_related("notification")
+    items = batch.items.select_related("notification", "team")
     if show in dict(BATCH_FILTERS) and show:
         items = items.filter(status__in=[SendItem.WAITING, SendItem.SENDING] if show == SendItem.WAITING else [show])
     context = {
@@ -840,11 +881,23 @@ def notification_batch(request, pk):
 
 @login_required
 def notification_log(request):
+    from .teams import scoped_teams
+
     logs = scoped_notifications(request.user)
+    only_app = (request.GET.get("app") or "").strip()
+    only_team = None
+    if only_app:  # "View all" from an application page
+        logs = logs.filter(app_id=only_app)
+    elif (request.GET.get("team") or "").isdigit():  # from a team page; team members see their team's emails
+        only_team = scoped_teams(request.user).filter(pk=request.GET["team"]).first()
+        logs = (
+            Notification.objects.filter(team=only_team).select_related("sent_by") if only_team else logs.none()
+        )
     q = (request.GET.get("q") or "").strip()
     if q:
         logs = logs.filter(
             Q(app_id__icontains=q) | Q(recipients__icontains=q) | Q(cc__icontains=q) | Q(sent_by__email__icontains=q)
+            | Q(team__name__icontains=q)
         )
     if request.GET.get("status") in (Notification.SENT, Notification.FAILED):
         logs = logs.filter(status=request.GET["status"])
@@ -860,8 +913,10 @@ def notification_log(request):
     elif followup in dict(FollowUp.STATUS_CHOICES):
         logs = logs.filter(follow_up__status=followup)
     context = {
-        **paginate(request, logs.select_related("follow_up")),
+        **paginate(request, logs.select_related("follow_up", "team")),
         "params": request.GET,
+        "only_app": only_app,
+        "only_team": only_team,
         "kinds": Notification.KIND_CHOICES,
         "modules": MODULE_CHOICES,
         "followup_statuses": FollowUp.STATUS_CHOICES,

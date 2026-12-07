@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div style="max-width: 820px">
+<a class="small" href="{% if team %}{% url 'team_detail' team.pk %}{% else %}{% url 'team_list' %}{% endif %}">&larr; Back</a>
+<h1 class="h3 mb-3">{{ title }}</h1>
+{% for error in form.non_field_errors %}<div class="alert alert-danger py-2">{{ error }}</div>{% endfor %}
+<form method="post">{% csrf_token %}
+  <section class="card mb-3"><div class="card-body">
+    <h2 class="h6 mb-1"><i class="bi bi-people"></i> Team</h2>
+    <div class="row g-3">
+      <div class="col-md-6">{% include "vulns/_app_field.html" with field=form.name %}</div>
+      <div class="col-12">{% include "vulns/_app_field.html" with field=form.description %}</div>
+    </div>
+  </div></section>
+  <section class="card mb-3"><div class="card-body">
+    <h2 class="h6 mb-1"><i class="bi bi-envelope"></i> Notification contacts</h2>
+    <p class="small text-muted">Who Herald emails, in the order they're contacted. Separate several emails with commas.</p>
+    <div class="contact-group">
+      <div class="small fw-semibold mb-2"><span class="contact-step">1</span> Team <span class="fw-normal text-muted">receives the first notification</span></div>
+      {% include "vulns/_app_field.html" with field=form.support_emails %}
+    </div>
+    <div class="contact-group">
+      <div class="small fw-semibold mb-2"><span class="contact-step">2</span> Escalation contact <span class="fw-normal text-muted">receives escalations, usually the team lead</span></div>
+      <div class="row g-3">
+        <div class="col-md-6">{% include "vulns/_app_field.html" with field=form.owner_name %}</div>
+        <div class="col-md-6">{% include "vulns/_app_field.html" with field=form.owner_email %}</div>
+      </div>
+    </div>
+    <div class="contact-group">
+      <div class="small fw-semibold mb-2"><span class="contact-step">3</span> Additional <span class="fw-normal text-muted">copied on every email</span></div>
+      {% include "vulns/_app_field.html" with field=form.extra_emails %}
+    </div>
+  </div></section>
+  <div class="d-flex gap-2">
+    <button class="btn btn-primary">{% if team %}Save changes{% else %}Add team{% endif %}</button>
+    <a class="btn btn-outline-secondary" href="{% if team %}{% url 'team_detail' team.pk %}{% else %}{% url 'team_list' %}{% endif %}">Cancel</a>
+  </div>
+</form>
+</div>
+{% endblock %}

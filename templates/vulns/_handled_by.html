@@ -1,0 +1,3 @@
+{% if item.resolver_team %}<a class="fw-semibold" href="{% url 'team_detail' item.resolver_team_id %}">{{ item.resolver_team.name }}</a>
+{% if item.team_change %}<div class="text-muted nowrap" title="{{ item.team_change.reason }}">{{ item.team_change.changed_by.email|default:"(deleted user)" }} · {{ item.team_change.changed_at|date:"Y-m-d" }} · <a href="{% url 'finding_history' module item.pk %}?next={{ request.get_full_path|urlencode }}">why</a></div>{% endif %}
+{% else %}<span class="text-muted">App team</span>{% endif %}

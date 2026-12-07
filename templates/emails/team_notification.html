@@ -1,0 +1,51 @@
+<!doctype html>
+<html><body style="margin:0;padding:24px;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#212529">
+<div style="max-width:960px;margin:0 auto;background:#fff;border-radius:8px;padding:24px">
+  <h2 style="margin:0 0 4px">{{ team.name }}</h2>
+  <p style="color:#6c757d;margin:0 0 16px">Open {{ noun }} vulnerabilities handed to your team, as of {{ sent_at|date:"Y-m-d H:i" }} UTC</p>
+  <p>Hello {{ greeting }},</p>
+  {% if is_escalation %}
+  <div style="border:2px solid #dc3545;border-radius:6px;padding:12px 16px;margin:0 0 12px">
+    <strong style="color:#dc3545">Escalation</strong><br>
+    {{ escalation.support_team }} was first notified on {{ escalation.first_notified|date:"Y-m-d" }}{% if escalation.reminders %} and received {{ escalation.reminders }} reminder{{ escalation.reminders|pluralize }}{% endif %}.
+    {% if escalation.responded %}This is being escalated after their response.{% elif escalation.earlier_response %}No new response has been recorded since their last reply.{% else %}No response has been recorded.{% endif %}<br>
+    Open vulnerabilities: <strong>{{ escalation.first_count }}</strong> at first notice, <strong>{{ total }}</strong> now.
+  </div>
+  {% elif is_reminder %}
+  <p><strong>Reminder:</strong> please review the vulnerabilities below and respond.</p>
+  {% endif %}
+  {% if remark %}<p style="background:#f3f4f6;border-radius:6px;padding:10px 14px"><strong>Remark:</strong> {{ remark|linebreaksbr }}</p>{% endif %}
+  <p>Herald has <strong>{{ total }}</strong> open {{ noun }} vulnerabilit{{ total|pluralize:"y,ies" }} handed to your team, across <strong>{{ summary.apps }}</strong> application{{ summary.apps|pluralize }}. The application teams have not been asked to fix these.</p>
+  {% if summary.kev %}
+  <div style="border:2px solid #7b1fa2;border-radius:6px;padding:10px 14px;margin:0 0 12px;color:#4a148c">
+    <strong>{{ summary.kev }} actively exploited</strong> — {{ summary.kev|pluralize:"this vulnerability is,these vulnerabilities are" }} on the CISA Known Exploited Vulnerabilities list. Please fix {{ summary.kev|pluralize:"it,them" }} first.
+  </div>
+  {% endif %}
+  <table cellpadding="0" cellspacing="8" style="margin:0 -8px 12px"><tr>
+    {% for sev, n in summary.severity_counts %}
+    <td style="padding:10px 16px;border-radius:6px;color:#fff;text-align:center;background:{% if sev == 'Critical' %}#7b1fa2{% elif sev == 'High' %}#d32f2f{% elif sev == 'Medium' %}#f57c00{% else %}#1976d2{% endif %}">
+      <div style="font-size:22px;font-weight:bold">{{ n }}</div><div style="font-size:12px">{{ sev }}</div></td>
+    {% endfor %}
+    <td style="padding:10px 16px;border-radius:6px;text-align:center;border:2px solid #dc3545;color:#dc3545">
+      <div style="font-size:22px;font-weight:bold">{{ summary.past_slo }}</div><div style="font-size:12px">Past SLO</div></td>
+  </tr></table>
+  <p style="margin-bottom:4px"><strong>By vulnerability</strong></p>
+  <table cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:12px;margin-bottom:16px">
+    <tr style="background:#212529;color:#fff;text-align:left">
+      {% if is_servers %}<th>QID</th><th>Title</th><th style="text-align:right">Servers</th>{% else %}<th>CVE</th><th>Package</th><th style="text-align:right">Alerts</th>{% endif %}<th style="text-align:right">Apps</th><th style="text-align:right">Past SLO</th>
+    </tr>
+    {% for row in by_vulnerability %}
+    <tr style="border-bottom:1px solid #dee2e6">
+      {% if is_servers %}<td>{{ row.qid }}</td><td>{{ row.title }}</td><td style="text-align:right">{{ row.assets }}</td>{% else %}<td>{{ row.cve_ref__cve|default:"—" }}</td><td>{{ row.package_ref__package|default:"—" }}</td><td style="text-align:right">{{ row.n }}</td>{% endif %}
+      <td style="text-align:right">{{ row.apps }}</td>
+      <td style="text-align:right;{% if row.past_slo %}color:#dc3545;font-weight:bold{% endif %}">{{ row.past_slo }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p style="margin-bottom:4px"><strong>By application</strong></p>
+  <ul style="margin-top:0">{% for row in by_application %}<li>{{ row.app_id|default:"(unassigned)" }}: {{ row.n }}{% if row.past_slo %} <span style="color:#dc3545">({{ row.past_slo }} past SLO)</span>{% endif %}</li>{% endfor %}</ul>
+  <p style="color:#6c757d">{% if attached %}All {{ total }} open vulnerabilities are in the attached file, with the App ID of each.{% else %}The full list is too large to attach. <a href="{{ download_url }}">Sign in to download it</a>.{% endif %}</p>
+  <p style="margin-top:20px"><a href="{{ view_url }}" style="background:#0d6efd;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;display:inline-block">View in Herald</a></p>
+  <p style="color:#6c757d;font-size:12px">Sent by Herald to {{ to|join:", " }}{% if cc %}, copied to {{ cc|join:", " }}{% endif %}.</p>
+</div>
+</body></html>

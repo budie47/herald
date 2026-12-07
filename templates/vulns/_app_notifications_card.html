@@ -1,17 +1,21 @@
   <div class="col-lg-4"><div class="card h-100"><div class="card-body">
-    <h2 class="h6">Last 10 notifications</h2>
-    {% if notifications %}
-    <div class="timeline">
-      {% for n in notifications %}
-      <div class="timeline-item {% if n.status == 'failed' %}failed{% endif %}">
-        <div class="small fw-semibold">{{ n.sent_at|date:"Y-m-d H:i" }} UTC
-          <span class="badge text-bg-light border">{{ n.get_kind_display }}</span>
-          {% if n.status == 'failed' %}<span class="badge text-bg-danger">failed</span>{% endif %}</div>
-        <div class="small">by {{ n.sent_by.email|default:"(deleted user)" }} · {{ n.vuln_count }} vulnerabilit{{ n.vuln_count|pluralize:"y,ies" }}{% if n.past_slo_count %} ({{ n.past_slo_count }} past SLO){% endif %}</div>
-        <div class="small text-muted text-truncate" title="{{ n.recipients }}{% if n.cc %} / cc {{ n.cc }}{% endif %}">to {{ n.recipients }}{% if n.cc %} · cc {{ n.cc }}{% endif %}</div>
-        {% if n.error %}<div class="small text-danger">{{ n.error|truncatechars:120 }}</div>{% endif %}
-      </div>
-      {% endfor %}
+    <div class="d-flex justify-content-between align-items-baseline mb-2">
+      <h2 class="h6 mb-0">Recent notifications</h2>
+      {% if notifications %}<a class="small" href="{% url 'notification_log' %}?{% if is_team %}team={{ team.pk }}{% else %}app={{ app_id|urlencode }}{% endif %}&amp;module={{ module }}">View all <i class="bi bi-arrow-right"></i></a>{% endif %}
     </div>
+    {% if notifications %}
+    <ul class="list-unstyled mb-0 small">
+      {% for n in notifications %}
+      <li class="{% if not forloop.last %}border-bottom pb-2 mb-2{% endif %}">
+        <div class="d-flex justify-content-between gap-2">
+          <span><i class="bi {% if n.status == 'failed' %}bi-x-circle-fill text-danger{% else %}bi-check-circle-fill text-success{% endif %}" aria-hidden="true"></i>
+            <span class="fw-semibold">{{ n.get_kind_display }}</span>{% if n.status == 'failed' %} <span class="badge text-bg-danger">failed</span>{% endif %}</span>
+          <span class="text-muted text-nowrap" title="{{ n.sent_at|date:'Y-m-d H:i' }} UTC">{{ n.sent_at|date:"d M Y, H:i" }}</span>
+        </div>
+        <div class="text-muted text-truncate" title="to {{ n.recipients }}{% if n.cc %} · cc {{ n.cc }}{% endif %} · by {{ n.sent_by.email|default:'(deleted user)' }}">{{ n.vuln_count }} vulnerabilit{{ n.vuln_count|pluralize:"y,ies" }}{% if n.past_slo_count %} ({{ n.past_slo_count }} past SLO){% endif %} · to {{ n.recipients }}</div>
+        {% if n.error %}<div class="text-danger text-truncate" title="{{ n.error }}">{{ n.error }}</div>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
     {% else %}<p class="small text-muted mb-0">Never notified.</p>{% endif %}
   </div></div></div>

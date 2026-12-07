@@ -1,8 +1,18 @@
 from django.urls import path
 
-from . import views
+from . import team_views, views
 
 urlpatterns = [
+    path("teams/", team_views.team_list, name="team_list"),
+    path("teams/new/", team_views.team_create, name="team_create"),
+    path("teams/<int:pk>/", team_views.team_detail, name="team_detail"),
+    path("teams/<int:pk>/edit/", team_views.team_edit, name="team_edit"),
+    path("teams/<int:pk>/delete/", team_views.team_delete, name="team_delete"),
+    path("teams/<int:pk>/export.csv", team_views.team_export, name="team_export"),
+    path("teams/<int:pk>/notify/", team_views.team_notify, name="team_notify"),
+    path("teams/<int:pk>/sends/", team_views.team_sends, name="team_sends"),
+    path("reassign/", team_views.reassign, name="reassign"),
+    path("history/<str:module>/<int:pk>/", team_views.finding_history, name="finding_history"),
     path("", views.dashboard, name="dashboard"),
     path("applications/", views.app_list, name="app_list"),
     path("applications/new/", views.app_create, name="app_create"),

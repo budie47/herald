@@ -1,16 +1,66 @@
 {% extends "settings/_base.html" %}
 {% block title %}Roles{% endblock %}
 {% block settings %}
-<div class="card"><div class="card-body">
-  <h2 class="h5">Roles</h2>
-  <table class="table table-sm align-middle mb-0">
-    <thead><tr><th>Role</th><th>What it can do</th><th class="text-end">Users</th></tr></thead>
+<style>
+  .role-card { border-top: 3px solid var(--role-color); }
+  .perm-table th.role-col, .perm-table td.role-col { width: 8.5rem; text-align: center; }
+  .perm-table thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+  .perm-table .group-row th { background: #f8f9fa; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: #6c757d; }
+  .perm-yes { color: #198754; font-size: 1.05rem; }
+  .perm-no { color: #ced4da; }
+</style>
+
+<div class="mb-3">
+  <h2 class="h5 mb-1">Roles</h2>
+  <div class="small text-muted">Every user has one role. It decides what they can see and do. Roles are fixed; change a user's role on their page under <a href="{% url 'settings_users' %}">Users</a>.</div>
+</div>
+
+<div class="row g-3 mb-3">
+  {% for c in columns %}
+  <div class="col-sm-6 col-xl-3">
+    <div class="card h-100 role-card" style="--role-color: var(--bs-{{ c.color }})">
+      <div class="card-body d-flex flex-column">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="avatar bg-{{ c.color }}-subtle text-{{ c.color }}-emphasis"><i class="bi {{ c.icon }}"></i></span>
+          <h3 class="h6 mb-0">{{ c.name }}</h3>
+        </div>
+        <p class="small text-muted flex-grow-1 mb-2">{{ c.description }}</p>
+        <a class="small fw-semibold" href="{% url 'settings_users' %}?role={{ c.key }}">{{ c.count }} user{{ c.count|pluralize }} <i class="bi bi-arrow-right"></i></a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% if no_role %}<div class="alert alert-warning small py-2"><i class="bi bi-exclamation-triangle"></i> {{ no_role }} user{{ no_role|pluralize }} {{ no_role|pluralize:"has,have" }} no role, so they see only the applications that list their email. <a href="{% url 'settings_users' %}?role=none">Review them</a>.</div>{% endif %}
+
+<div class="card">
+  <div class="card-header bg-transparent"><h3 class="h6 mb-0">What each role can do</h3></div>
+  <div class="table-responsive">
+  <table class="table table-sm align-middle mb-0 small perm-table">
+    <thead><tr><th>Permission</th>{% for c in columns %}<th class="role-col">{{ c.name }}</th>{% endfor %}</tr></thead>
     <tbody>
-    {% for role in roles %}
-      <tr><td class="fw-semibold nowrap">{{ role.name }}</td><td>{{ role.description }}</td><td class="text-end">{{ role.users.count }}</td></tr>
+    {% for group, rows in groups %}
+      <tr class="group-row"><th colspan="{{ columns|length|add:1 }}">{{ group }}</th></tr>
+      {% for label, values in rows %}
+      <tr>
+        <td>{{ label }}</td>
+        {% for v in values %}
+        <td class="role-col">
+          {% if v == "own" %}<span class="badge bg-warning-subtle text-warning-emphasis" title="Only the applications that list their email as a contact">Own apps</span>
+          {% elif v == "team" %}<span class="badge bg-warning-subtle text-warning-emphasis" title="Only the resolver teams that list their email">Own teams</span>
+          {% elif v %}<i class="bi bi-check-circle-fill perm-yes" aria-label="Yes"></i>
+          {% else %}<i class="bi bi-dash-lg perm-no" aria-label="No"></i>{% endif %}
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
     {% endfor %}
     </tbody>
   </table>
-  <p class="small text-muted mt-3 mb-0">The superadmin is an Administrator who can also add users, assign roles and reset passwords. Superadmin, Administrator and Operation can assign cloud accounts and record support responses; only Superadmin and Administrator send, escalate or close follow-ups. A User-role account sees an App ID when its email is a support, owner or extra notification email.</p>
-</div></div>
+  </div>
+  <div class="card-footer bg-transparent small text-muted">
+    <span class="badge bg-warning-subtle text-warning-emphasis">Own apps</span> only the applications whose support, owner or extra notification emails include theirs.
+    <span class="badge bg-warning-subtle text-warning-emphasis ms-2">Own teams</span> only the resolver teams whose emails include theirs.
+  </div>
+</div>
 {% endblock %}

@@ -116,6 +116,26 @@ Several accounts can belong to one App ID. Superadmin, Administrator and Operati
 
 Remarks are internal unless **Include in email** is ticked. A failed email is logged and never changes the status.
 
+## Resolver teams
+
+Some vulnerabilities on an application are fixed by another team, such as security agents, network or a cloud
+platform team. An Administrator adds these teams on **Resolver teams**, with a team email, an escalation contact and
+additional emails.
+
+- On an application's page, Administrator and Operation tick vulnerabilities, choose a team and give a reason. Every
+  change is kept in the vulnerability's history ("Handled by" column). Imports never undo it.
+- The application's email leaves them out and only counts them under "Handled by other teams". Filter the table
+  with **Handled by**.
+- **Settings > General > App teams see vulnerabilities handed to resolver teams** decides what application users
+  see. On (default): those vulnerabilities stay on their pages, read-only, with who handles them. Off: their
+  dashboards, Applications list, application and server pages, counts, exports and emails show only what their own
+  team must fix. Administrators and Operation always see
+  everything.
+- A team's email covers its open vulnerabilities from every application, grouped by vulnerability and by
+  application, with a CSV that includes the App ID. The team has its own follow-up, reminders and escalation.
+- People whose email is on a team see that team's page. Deleting a team sends its vulnerabilities back to their
+  application teams and closes its open follow-ups.
+
 ## Development
 
 ```bash

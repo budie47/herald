@@ -1,33 +1,79 @@
 {% extends "settings/_base.html" %}
+{% load herald_tags humanize %}
 {% block title %}Users{% endblock %}
 {% block settings %}
-<div class="card"><div class="card-body">
-  <div class="d-flex justify-content-between align-items-center mb-2">
-    <h2 class="h5 mb-0">Users</h2>
-    {% if user.is_superuser %}<a class="btn btn-primary btn-sm" href="{% url 'settings_user_create' %}"><i class="bi bi-person-plus"></i> Add user</a>{% endif %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+  <div>
+    <h2 class="h5 mb-1">Users</h2>
+    <div class="small text-muted">{{ user_total }} account{{ user_total|pluralize }} can sign in to Herald.{% if not user.is_superuser %} Only the superadmin can add users, change roles or reset passwords.{% endif %}</div>
   </div>
-  {% if not user.is_superuser %}<p class="small text-muted">Only the superadmin can add users, change roles or reset passwords.</p>{% endif %}
+  {% if user.is_superuser %}<a class="btn btn-primary btn-sm" href="{% url 'settings_user_create' %}"><i class="bi bi-person-plus"></i> Add user</a>{% endif %}
+</div>
+
+<div class="card"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <ul class="nav nav-pills nav-sm small" role="tablist" aria-label="Filter by status">
+      <li class="nav-item"><a class="nav-link py-1 px-2 {% if not status %}active{% endif %}" href="{% qs_pairs 'status' None 'page' None %}">All <span class="badge rounded-pill {% if not status %}text-bg-light{% else %}text-bg-secondary{% endif %}">{{ status_all }}</span></a></li>
+      {% for key, label, count in statuses %}
+      <li class="nav-item"><a class="nav-link py-1 px-2 {% if status == key %}active{% endif %}" href="{% qs_pairs 'status' key 'page' None %}">{{ label }} <span class="badge rounded-pill {% if status == key %}text-bg-light{% else %}text-bg-secondary{% endif %}">{{ count }}</span></a></li>
+      {% endfor %}
+    </ul>
+    <div class="d-flex gap-2 flex-wrap">
+      <form method="get" class="d-flex">
+        {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+        {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+        <input type="hidden" name="per_page" value="{{ per_page }}">
+        <select name="role" class="form-select form-select-sm w-auto" onchange="this.form.submit()" aria-label="Filter by role">
+          <option value="">All roles</option>
+          <option value="superadmin" {% if role == "superadmin" %}selected{% endif %}>Superadmin</option>
+          {% for r in roles %}<option value="{{ r.key }}" {% if role == r.key %}selected{% endif %}>{{ r.name }}</option>{% endfor %}
+          <option value="none" {% if role == "none" %}selected{% endif %}>No role</option>
+        </select>
+      </form>
+      {% include "_list_search.html" with p=page_info field="q" value=q anchor="" placeholder="Name or email" %}
+    </div>
+  </div>
+
   <div class="table-responsive">
-  <table class="table table-sm table-hover align-middle mb-0">
-    <thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Status</th><th>Joined</th><th>Last login</th><th></th></tr></thead>
+  <table class="table table-hover align-middle mb-0 small">
+    <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Added</th><th></th></tr></thead>
     <tbody>
-    {% for u in users %}
+    {% for u in page %}
       <tr>
-        <td>{{ u.email }}{% if u.is_superuser %} <span class="badge text-bg-dark">superadmin</span>{% endif %}</td>
-        <td>{{ u.full_name|default:"—" }}</td>
-        <td>{{ u.role.name|default:"—" }}</td>
         <td>
-          {% if not u.is_active %}<span class="badge text-bg-secondary">disabled</span>
-          {% elif u.must_change_password %}<span class="badge text-bg-warning">must change password</span>
-          {% else %}<span class="badge text-bg-success">active</span>{% endif %}
+          <div class="d-flex align-items-center gap-2">
+            <span class="avatar" aria-hidden="true">{{ u.display_name|make_list|first|upper }}</span>
+            <div class="text-truncate" style="max-width: 320px">
+              <div class="fw-semibold">
+                {% if user.is_superuser %}<a class="text-reset text-decoration-none" href="{% url 'settings_user_edit' u.pk %}">{{ u.full_name|default:u.email }}</a>{% else %}{{ u.full_name|default:u.email }}{% endif %}
+                {% if u == user %}<span class="badge text-bg-light border">You</span>{% endif %}
+              </div>
+              {% if u.full_name %}<div class="text-muted">{{ u.email }}</div>{% endif %}
+            </div>
+          </div>
         </td>
-        <td class="nowrap">{{ u.date_joined|date:"Y-m-d" }}</td>
-        <td class="nowrap">{{ u.last_login|date:"Y-m-d H:i"|default:"never" }}</td>
+        <td class="nowrap">
+          {% if u.is_superuser %}<span class="badge text-bg-dark"><i class="bi bi-shield-lock"></i> Superadmin</span>{% endif %}
+          {% if u.role %}<span class="badge {% if u.role.key == 'administrator' %}bg-primary-subtle text-primary-emphasis{% elif u.role.key == 'operation' %}bg-info-subtle text-info-emphasis{% else %}bg-secondary-subtle text-secondary-emphasis{% endif %}">{{ u.role.name }}</span>
+          {% elif not u.is_superuser %}<span class="text-muted">No role</span>{% endif %}
+        </td>
+        <td class="nowrap">
+          {% if not u.is_active %}<span class="status-dot bg-secondary"></span><span class="text-muted">Disabled</span>
+          {% elif u.must_change_password %}<span class="status-dot bg-warning"></span>Must change password
+          {% else %}<span class="status-dot bg-success"></span>Active{% endif %}
+        </td>
+        <td class="nowrap">{% if u.last_login %}<span title="{{ u.last_login|date:'Y-m-d H:i' }}">{{ u.last_login|naturaltime }}</span>{% else %}<span class="text-muted">Never</span>{% endif %}</td>
+        <td class="nowrap text-muted" title="{{ u.date_joined|date:'Y-m-d H:i' }}">{{ u.date_joined|date:"j M Y" }}</td>
         <td class="text-end">{% if user.is_superuser %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'settings_user_edit' u.pk %}">Manage</a>{% endif %}</td>
       </tr>
+    {% empty %}
+      <tr><td colspan="6" class="text-center text-muted py-4">
+        {% if filtered %}<i class="bi bi-search d-block fs-4 mb-1"></i>No users match these filters. <a href="{% url 'settings_users' %}">Show all users</a>.{% else %}No users yet.{% endif %}
+      </td></tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
+  {% include "_pagination.html" %}
 </div></div>
 {% endblock %}

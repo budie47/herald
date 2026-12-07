@@ -84,6 +84,74 @@ class Application(models.Model):
         return bool(self.support_email_list())
 
 
+class ResolverTeam(models.Model):
+    """A team that fixes some vulnerabilities across many applications, such as security agents, network or a cloud
+    platform. A vulnerability handed to a team is emailed to that team instead of the application's support team.
+
+    The attribute names match Application's where follow-ups need them, so the same follow-up code serves both.
+    """
+
+    name = models.CharField("Team name", max_length=200, unique=True)
+    support_emails = models.TextField(
+        "Team email", blank=True, help_text="Receives the team's notifications. Separate with commas, semicolons or new lines."
+    )
+    owner_name = models.CharField("Escalation contact name", max_length=200, blank=True)
+    owner_email = models.EmailField("Escalation contact email", blank=True, help_text="Receives escalations.")
+    extra_emails = models.TextField(
+        "Additional emails", blank=True, help_text="Copied on every email. Separate with commas, semicolons or new lines.",
+    )
+    description = models.TextField(blank=True, help_text="What this team handles, for example the agents it looks after.")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def support_team(self):
+        return self.name
+
+    def extra_email_list(self):
+        return split_emails(self.extra_emails)
+
+    def support_email_list(self):
+        return unique_emails(split_emails(self.support_emails))
+
+    def contact_emails(self):
+        return unique_emails([*self.support_email_list(), self.owner_email, *self.extra_email_list()])
+
+    @property
+    def has_contacts(self):
+        return bool(self.support_email_list() or self.owner_email)
+
+    @property
+    def has_email(self):
+        return bool(self.support_email_list())
+
+
+class TeamAssignment(models.Model):
+    """Audit trail: who handed which vulnerability to a resolver team, or back to the application team, and why."""
+
+    module = models.CharField(max_length=10)  # containers or servers
+    finding_id = models.BigIntegerField()  # a Vulnerability or ServerFinding id
+    app_id = models.CharField(max_length=100, blank=True)
+    label = models.CharField(max_length=300, blank=True)  # e.g. "QID 380644 on srv-a", kept if the finding goes
+    old_team = models.ForeignKey(ResolverTeam, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    new_team = models.ForeignKey(ResolverTeam, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    old_team_name = models.CharField(max_length=200, blank=True)
+    new_team_name = models.CharField(max_length=200, blank=True)
+    reason = models.TextField()
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    changed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-changed_at", "-id"]
+        indexes = [models.Index(fields=["module", "finding_id", "-changed_at"], name="team_assignment_finding")]
+
+
 class CloudAccount(models.Model):
     """An AWS account or Azure subscription. Alerts with no App ID inherit the application assigned here."""
 
@@ -333,7 +401,7 @@ class PlannedRemediation(models.Model):
 
 class VulnerabilityQuerySet(models.QuerySet):
     def browse(self):
-        return self.select_related("cloud_account", "asset_ref", "cve_ref", "package_ref", "context")
+        return self.select_related("cloud_account", "asset_ref", "cve_ref", "package_ref", "context", "resolver_team")
 
 
 FAR_FUTURE = datetime(9999, 1, 1, tzinfo=dt_timezone.utc)
@@ -362,6 +430,9 @@ class Vulnerability(models.Model):
     )
     app_id = models.CharField("App ID from scan", max_length=100, blank=True, help_text="Blank when the scanner has none.")
     owner_app_id = models.CharField(max_length=100, null=True, blank=True)  # own App ID, else the account's assignment
+    resolver_team = models.ForeignKey(  # set when another team fixes it; imports never change it
+        ResolverTeam, null=True, blank=True, on_delete=models.SET_NULL, db_index=False, related_name="+"
+    )
     environment = models.CharField(max_length=100, blank=True)
     severity = models.CharField(max_length=30, blank=True)
     severity_rank = models.SmallIntegerField(default=OTHER_SEVERITY_RANK)
@@ -393,10 +464,21 @@ class Vulnerability(models.Model):
             models.Index(
                 fields=["remediated_import"], condition=Q(remediated_import__isnull=False), name="vuln_remediated_import"
             ),
+            # Only alerts handed to a team are in these, so they stay small.
+            models.Index(
+                fields=["resolver_team", "status", "severity_rank", "slo_sort", "id"],
+                condition=Q(resolver_team__isnull=False), name="vuln_team_browse",
+            ),
+            models.Index(fields=["owner_app_id", "status"], condition=Q(resolver_team__isnull=False), name="vuln_owner_routed"),
         ]
 
     def __str__(self):
         return self.alert_id
+
+    @property
+    def label(self):
+        """How the alert is named in the reassignment history."""
+        return " · ".join(v for v in (self.cve, self.package, self.asset_id, self.alert_id) if v)
 
     def _detail(self, relation, field):
         return getattr(relation, field, "") if relation is not None else ""
@@ -509,6 +591,7 @@ class AlertSummary(models.Model):
     environment = models.CharField(max_length=100, blank=True)
     severity = models.CharField(max_length=30, blank=True)
     exception = models.BooleanField(default=False)
+    handed_over = models.BooleanField(default=False)  # a resolver team handles these, not the application team
     status = models.CharField(max_length=12)
     total = models.BigIntegerField(default=0)
     tagged = models.BigIntegerField(default=0)
@@ -550,9 +633,11 @@ MODULE_CHOICES = [(CONTAINERS, "Containers"), (SERVERS, "Servers")]
 
 
 class FollowUp(models.Model):
-    """One notification cycle for an application: support first, then escalation to the owner if needed.
+    """One notification cycle for an application or a resolver team: support first, then escalation to the owner (or
+    the team's escalation contact) if needed.
 
-    Container and server vulnerabilities each have their own follow-up.
+    Container and server vulnerabilities each have their own follow-up. A team's follow-up has no application and a
+    blank app_id.
     """
 
     WAITING, RESPONDED, ESCALATED, CLOSED = "waiting", "responded", "escalated", "closed"
@@ -563,7 +648,8 @@ class FollowUp(models.Model):
     application = models.ForeignKey(
         Application, null=True, blank=True, on_delete=models.SET_NULL, related_name="follow_ups"
     )
-    app_id = models.CharField(max_length=100, db_index=True)
+    team = models.ForeignKey(ResolverTeam, null=True, blank=True, on_delete=models.SET_NULL, related_name="follow_ups")
+    app_id = models.CharField(max_length=100, db_index=True, blank=True)
     module = models.CharField(max_length=10, choices=MODULE_CHOICES, default=CONTAINERS, db_default=CONTAINERS)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=WAITING, db_index=True)
     opened_at = models.DateTimeField(default=timezone.now)
@@ -586,10 +672,18 @@ class FollowUp(models.Model):
             models.UniqueConstraint(
                 fields=["application", "module"], condition=~Q(status="closed"), name="one_open_follow_up_per_module"
             ),
+            models.UniqueConstraint(
+                fields=["team", "module"], condition=~Q(status="closed"), name="one_open_team_follow_up_per_module"
+            ),
         ]
 
     def __str__(self):
-        return f"Follow-up #{self.pk} ({self.app_id})"
+        return f"Follow-up #{self.pk} ({self.app_id or self.team})"
+
+    @property
+    def party(self):
+        """The application or resolver team this follow-up is for."""
+        return self.team if self.team_id else self.application
 
     @property
     def is_open(self):
@@ -615,8 +709,9 @@ class Notification(models.Model):
         (DIRECT, "Direct"), (SUPPORT, "To support"), (REMINDER, "Reminder"), (ESCALATION, "Escalation"),
     ]
 
-    app_id = models.CharField(max_length=100, db_index=True)
+    app_id = models.CharField(max_length=100, db_index=True, blank=True)  # blank for a resolver team's email
     application = models.ForeignKey(Application, null=True, blank=True, on_delete=models.SET_NULL)
+    team = models.ForeignKey(ResolverTeam, null=True, blank=True, on_delete=models.SET_NULL, related_name="notifications")
     module = models.CharField(max_length=10, choices=MODULE_CHOICES, default=CONTAINERS, db_default=CONTAINERS)
     sent_at = models.DateTimeField(auto_now_add=True)
     sent_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
@@ -665,7 +760,7 @@ class SendBatch(models.Model):
 
 
 class SendItem(models.Model):
-    """One application in a send batch: the checklist row on the batch page."""
+    """One application (or resolver team) in a send batch: the checklist row on the batch page."""
 
     WAITING, SENDING, SENT, FAILED, SKIPPED, CHECK, CANCELLED = (
         "waiting", "sending", "sent", "failed", "skipped", "check", "cancelled"
@@ -678,7 +773,8 @@ class SendItem(models.Model):
 
     batch = models.ForeignKey(SendBatch, on_delete=models.CASCADE, related_name="items")
     position = models.PositiveIntegerField()
-    app_id = models.CharField(max_length=100)
+    app_id = models.CharField(max_length=100, blank=True)  # blank when the row is for a resolver team
+    team = models.ForeignKey(ResolverTeam, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=WAITING)
     kind = models.CharField(max_length=10, choices=Notification.KIND_CHOICES, blank=True)
     recipients = models.TextField(blank=True)

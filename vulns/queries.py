@@ -26,9 +26,16 @@ def not_seen_cutoff():
 
 
 def scoped_summary(user):
-    qs = AlertSummary.objects.all()
+    from .teams import hides_handed_over
+
+    qs = own_team_summary(AlertSummary.objects.all(), hides_handed_over(user))
     ids = visible_app_ids(user)
     return qs if ids is None else qs.filter(owner_app_id__in=ids)
+
+
+def own_team_summary(qs, hidden):
+    """Summary rows without the vulnerabilities resolver teams handle, when this user doesn't see those."""
+    return qs.filter(handed_over=False) if hidden else qs
 
 
 def vulns_for_app(app_id):
@@ -164,15 +171,30 @@ def filter_vulns(qs, params):
         qs = qs.filter(exception=True)
     elif params.get("exception") == "no":
         qs = qs.filter(exception=False)
+    qs = filter_team(qs, params.get("team"))
     q = (params.get("q") or "").strip()
     if q:
         qs = _apply_search(qs, q)
     return qs.browse().order_by(*SORT_COLUMNS)
 
 
+TEAM_FILTERS = [("", "Handled by: anyone"), ("app", "App team"), ("other", "Other teams")]
+
+
+def filter_team(qs, team):
+    """The "Handled by" filter: the application team, any resolver team, or one team by id."""
+    if team == "app":
+        return qs.filter(resolver_team__isnull=True)
+    if team == "other":
+        return qs.filter(resolver_team__isnull=False)
+    if team and str(team).isdigit():
+        return qs.filter(resolver_team_id=int(team))
+    return qs
+
+
 def match_count(summary, params):
     """How many alerts a filter matches, from the summaries. None when only a full search could tell."""
-    if (params.get("q") or "").strip():
+    if (params.get("q") or "").strip() or params.get("team"):
         return None
     status = params.get("status", "open")
     slo = params.get("slo")
