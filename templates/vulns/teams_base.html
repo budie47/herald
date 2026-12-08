@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{# Shared header for Resolver teams: the title, one main action, and the Teams / Routing rules tabs (admins only see rules). #}
+{% block content %}
+<style>
+  .teams-tabs { display: flex; gap: .25rem; border-bottom: 1px solid #dee2e6; margin-bottom: 1.25rem; }
+  .teams-tabs a { display: inline-flex; align-items: center; gap: .45rem; padding: .7rem 1rem; color: #5c636a; text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .teams-tabs a:hover { color: #212529; }
+  .teams-tabs a.active { color: #212529; font-weight: 600; border-bottom-color: #0d6efd; }
+  .teams-tabs .tab-count { background: #eef0f2; color: #495057; border-radius: 1rem; padding: 0 .5rem; font-size: .75rem; font-weight: 600; }
+  .teams-tabs a.active .tab-count { background: #e7f1ff; color: #084298; }
+</style>
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+  <div style="max-width: 720px">
+    <h1 class="h3 mb-1">Resolver teams</h1>
+    <p class="text-muted mb-0">Teams that fix vulnerabilities across many applications, such as security agents, network or a cloud platform. Each team gets its own email; application emails only count what's been handed over.</p>
+  </div>
+  <div class="d-flex gap-2">{% block header_action %}{% endblock %}</div>
+</div>
+{% if user.is_admin %}
+<nav class="teams-tabs" aria-label="Resolver teams">
+  <a href="{% url 'team_list' %}" class="{% if tab == 'teams' %}active{% endif %}" {% if tab == 'teams' %}aria-current="page"{% endif %}><i class="bi bi-people"></i> Teams <span class="tab-count">{{ team_total }}</span></a>
+  <a href="{% url 'routing_list' %}" class="{% if tab == 'rules' %}active{% endif %}" {% if tab == 'rules' %}aria-current="page"{% endif %}><i class="bi bi-signpost-split"></i> Routing rules <span class="tab-count">{{ rules_on }} on</span></a>
+</nav>
+{% endif %}
+{% block teams_content %}{% endblock %}
+{% endblock %}

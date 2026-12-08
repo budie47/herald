@@ -1,39 +1,127 @@
-{% extends "base.html" %}
+{% extends "vulns/teams_base.html" %}
 {% load herald_tags humanize %}
 {% block title %}Resolver teams{% endblock %}
-{% block content %}
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-  <h1 class="h3 mb-0">Resolver teams</h1>
-  {% if user.is_admin %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'routing_list' %}"><i class="bi bi-signpost-split"></i> Routing rules</a> <a class="btn btn-primary btn-sm" href="{% url 'team_create' %}"><i class="bi bi-plus-lg"></i> Add team</a>{% endif %}
-</div>
-<p class="text-muted small" style="max-width: 820px">Teams that fix some vulnerabilities across many applications, such as security agents, network or a cloud platform. On an application's page, tick vulnerabilities and hand them to a team. The team gets its own email, and the application's email only counts them.</p>
+{% block header_action %}{% if user.is_admin %}<a class="btn btn-primary" href="{% url 'team_create' %}"><i class="bi bi-plus-lg"></i> Add team</a>{% endif %}{% endblock %}
+{% block teams_content %}
+<style>
+  .team-stat { height: 100%; }
+  .team-stat .card-body { padding: 1rem 1.15rem; }
+  .team-stat .stat-label { font-size: .85rem; color: #5c636a; }
+  .team-stat .stat-value { font-size: 1.75rem; font-weight: 600; line-height: 1.2; margin-top: .2rem; font-variant-numeric: tabular-nums; }
+  .team-stat .stat-note { font-size: .8rem; color: #5c636a; }
+  .teams-table th { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: #495057; background: #fafbfc; font-weight: 600; white-space: nowrap; padding: .6rem 1rem; }
+  .teams-table td { padding: .85rem 1rem; }
+  .teams-table td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .team-avatar { width: 2.25rem; height: 2.25rem; border-radius: .5rem; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .8rem; flex: 0 0 auto; }
+  .tone-0 { background: #e7f1ff; color: #084298; } .tone-1 { background: #e2f4ea; color: #146c43; }
+  .tone-2 { background: #fde8d7; color: #8a4510; } .tone-3 { background: #efe7fb; color: #5a32a3; }
+  .tag { display: inline-block; border-radius: .25rem; padding: .15rem .5rem; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+  .tag-rule { background: #e7f1ff; color: #084298; } .tag-hand { background: #f1f3f5; color: #495057; }
+  .tag-warn { background: #fff3cd; color: #664d03; } .tag-danger { background: #f8d7da; color: #842029; font-size: .85rem; }
+  .filter-pill { border-radius: 2rem; padding: .3rem .9rem; }
+  .row-menu { width: 2.25rem; height: 2.25rem; padding: 0; color: #5c636a; }
+  .row-menu::after { display: none; }
+</style>
 
-<div class="card"><div class="card-body">
-  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-    <div class="small text-muted">{% if q %}{{ page.paginator.count }} of {{ team_total }} team{{ team_total|pluralize }} match “{{ q }}”{% else %}{{ team_total }} team{{ team_total|pluralize }}{% endif %}</div>
-    {% include "_list_search.html" with p=page_info field="q" value=q anchor="" placeholder="Team name, email or what they handle" %}
+{% if team_total %}
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-3"><div class="card team-stat"><div class="card-body">
+    <div class="stat-label">Open with teams</div>
+    <div class="stat-value">{{ summary.open|intcomma }}</div>
+    <div class="stat-note">{{ summary.servers|intcomma }} server · {{ summary.containers|intcomma }} container</div>
+  </div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card team-stat"><div class="card-body">
+    <div class="stat-label">Past SLO</div>
+    <div class="stat-value {% if summary.past_slo %}text-danger{% endif %}">{{ summary.past_slo|intcomma }}</div>
+    <div class="stat-note">{% if summary.past_slo %}across {{ summary.past_slo_teams }} team{{ summary.past_slo_teams|pluralize }}{% else %}Nothing past its SLO{% endif %}</div>
+  </div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card team-stat"><div class="card-body">
+    <div class="stat-label">Follow-ups overdue</div>
+    <div class="stat-value" {% if summary.overdue %}style="color: #995c00"{% endif %}>{{ summary.overdue }}</div>
+    <div class="stat-note">{% if summary.overdue == 1 %}{{ summary.oldest_overdue.team.name }}, waiting {{ summary.oldest_overdue.days_waiting }} day{{ summary.oldest_overdue.days_waiting|pluralize }}{% elif summary.overdue %}across {{ summary.overdue_teams }} team{{ summary.overdue_teams|pluralize }}, oldest {{ summary.oldest_overdue.days_waiting }} days{% else %}No team is late to reply{% endif %}</div>
+  </div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card team-stat"><div class="card-body">
+    <div class="stat-label">How work arrives</div>
+    <div class="stat-value">{{ summary.by_rules|intcomma }} <span class="fs-6 fw-normal text-muted">by rules</span></div>
+    <div class="stat-note">{{ summary.manual|intcomma }} handed over by hand</div>
+  </div></div></div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 p-3">
+    <div class="d-flex align-items-center flex-wrap gap-2">
+      {% include "_list_search.html" with p=page_info field="q" value=q anchor="" placeholder="Search name, email or what they handle" width="320px" %}
+      {% if team_total %}
+      <div class="d-flex gap-1" role="group" aria-label="Show">
+        <a class="btn btn-sm filter-pill {% if not show %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% qs_pairs 'show' None 'page' None %}" {% if not show %}aria-current="true"{% endif %}>All {{ matched }}</a>
+        <a class="btn btn-sm filter-pill {% if show %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% qs_pairs 'show' 'attention' 'page' None %}" title="Past SLO, an overdue follow-up, or no team email" {% if show %}aria-current="true"{% endif %}>Needs attention {{ summary.attention }}</a>
+      </div>
+      {% endif %}
+    </div>
+    {% if q %}<div class="small text-muted">{{ matched }} of {{ team_total }} team{{ team_total|pluralize }} match “{{ q }}”</div>{% endif %}
   </div>
   <div class="table-responsive">
-  <table class="table table-sm align-middle mb-0 small">
-    <thead><tr><th>Team</th><th>Team email</th><th>Escalates to</th><th>Routed by</th><th class="text-end">Open server</th><th class="text-end">Open container</th><th class="text-end">Past SLO</th><th>Follow-up</th></tr></thead>
+  <table class="table align-middle mb-0 small teams-table">
+    <thead><tr><th>Team</th><th>Contacts</th><th>Gets work by</th><th class="text-end">Open</th><th class="text-end">Past SLO</th><th>Follow-up</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
     <tbody>
     {% for t in teams %}
       <tr>
-        <td><a class="fw-semibold" href="{% url 'team_detail' t.pk %}">{{ t.name }}</a>{% if t.description %}<div class="text-muted text-truncate" style="max-width: 320px" title="{{ t.description }}">{{ t.description }}</div>{% endif %}</td>
-        <td>{% if t.support_email_list %}{{ t.support_email_list|join:", " }}{% else %}<span class="badge text-bg-warning">No team email</span>{% endif %}</td>
-        <td>{% if t.owner_email %}{{ t.owner_name|default:t.owner_email }}{% if t.owner_name %}<div class="text-muted">{{ t.owner_email }}</div>{% endif %}{% else %}<span class="text-muted">—</span>{% endif %}</td>
-        <td class="nowrap">{% if t.rule_count %}{% if user.is_admin %}<a href="{% url 'routing_list' %}">{{ t.rule_count }} rule{{ t.rule_count|pluralize }}</a>{% else %}{{ t.rule_count }} rule{{ t.rule_count|pluralize }}{% endif %}{% if t.counts.manual %}<div class="text-muted">+ {{ t.counts.manual|intcomma }} by hand</div>{% endif %}{% elif t.counts.manual %}{{ t.counts.manual|intcomma }} by hand{% else %}<span class="text-muted">—</span>{% endif %}</td>
-        <td class="text-end"><a href="{% url 'team_detail' t.pk %}">{{ t.counts.servers|intcomma }}</a></td>
-        <td class="text-end"><a href="{% url 'team_detail' t.pk %}?module=containers">{{ t.counts.containers|intcomma }}</a></td>
-        <td class="text-end {% if t.counts.past_slo %}text-danger fw-semibold{% endif %}">{{ t.counts.past_slo|intcomma }}</td>
-        <td>{% for f in t.open_follow_ups %}<span class="badge {{ f.status|followup_class }}">{{ f.get_module_display }}: {{ f.get_status_display }}</span>{% if f.overdue %} <span class="badge text-bg-warning">Overdue</span>{% endif %} {% empty %}<span class="text-muted">None open</span>{% endfor %}</td>
+        <td><div class="d-flex align-items-center gap-2">
+          <span class="team-avatar tone-{{ t.tone }}" aria-hidden="true">{{ t.initials }}</span>
+          <div style="min-width: 0"><a class="fw-semibold" href="{% url 'team_detail' t.pk %}">{{ t.name }}</a>{% if t.description %}<div class="text-muted text-truncate" style="max-width: 300px" title="{{ t.description }}">{{ t.description }}</div>{% endif %}</div>
+        </div></td>
+        <td>
+          {% if t.support_email_list %}<div>{{ t.support_email_list|join:", " }}</div>{% else %}<span class="tag tag-warn">No team email</span>{% if user.is_admin %} <a href="{% url 'team_edit' t.pk %}">Add one</a>{% endif %}{% endif %}
+          <div class="text-muted">{% if t.owner_email %}Escalates to {{ t.owner_name|default:t.owner_email }}{% if t.owner_name %} · {{ t.owner_email }}{% endif %}{% else %}No escalation contact{% endif %}</div>
+        </td>
+        <td class="nowrap">
+          {% if t.rule_count %}{% if user.is_admin %}<a class="tag tag-rule text-decoration-none" href="{% url 'routing_list' %}">{{ t.rule_count }} rule{{ t.rule_count|pluralize }}</a>{% else %}<span class="tag tag-rule">{{ t.rule_count }} rule{{ t.rule_count|pluralize }}</span>{% endif %}{% if t.counts.manual %} <span class="text-muted">+ {{ t.counts.manual|intcomma }} by hand</span>{% endif %}
+          {% elif t.counts.manual %}<span class="tag tag-hand">{{ t.counts.manual|intcomma }} by hand</span>
+          {% else %}<span class="text-muted">Nothing yet</span>{% endif %}
+        </td>
+        <td class="num">
+          <div>{% if t.counts.servers %}<a href="{% url 'team_detail' t.pk %}">{{ t.counts.servers|intcomma }} server</a>{% else %}<span class="text-muted">0 server</span>{% endif %}</div>
+          <div>{% if t.counts.containers %}<a href="{% url 'team_detail' t.pk %}?module=containers">{{ t.counts.containers|intcomma }} container</a>{% else %}<span class="text-muted">0 container</span>{% endif %}</div>
+        </td>
+        <td class="num">{% if t.counts.past_slo %}<span class="tag tag-danger">{{ t.counts.past_slo|intcomma }}</span>{% else %}<span class="text-muted">0</span>{% endif %}</td>
+        <td>
+          {% for f in t.open_follow_ups %}
+            <div class="{% if not forloop.first %}mt-1{% endif %}"><span class="badge {{ f.status|followup_class }}">{% if t.open_follow_ups|length > 1 %}{{ f.get_module_display }}: {% endif %}{{ f.get_status_display }}</span>{% if f.overdue %} <span class="tag tag-warn">Overdue · {{ f.days_waiting }} day{{ f.days_waiting|pluralize }}</span>{% endif %}</div>
+            {% if f.overdue %}<a class="fw-semibold" href="{% url 'team_detail' t.pk %}{% if not f.is_servers %}?module=containers{% endif %}#follow-up">{% if f.status == "escalated" %}Follow up{% else %}Escalate{% endif %}</a>{% endif %}
+          {% empty %}
+            {% if not t.has_email %}<div class="text-muted">Can't email</div><div class="text-muted">Needs a team email</div>
+            {% elif not t.counts.open %}<span class="text-muted">Nothing to send</span>
+            {% else %}<div class="text-muted">Not emailed yet</div><a class="fw-semibold" href="{% url 'team_detail' t.pk %}{% if t.email_module == 'containers' %}?module=containers{% endif %}">Email team</a>{% endif %}
+          {% endfor %}
+        </td>
+        <td class="text-end">
+          <div class="dropdown">
+            <button class="btn btn-sm btn-link row-menu dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More actions for {{ t.name }}"><i class="bi bi-three-dots"></i></button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><a class="dropdown-item" href="{% url 'team_detail' t.pk %}"><i class="bi bi-box-arrow-up-right"></i> Open team</a></li>
+              <li><a class="dropdown-item" href="{% url 'notification_log' %}?team={{ t.pk }}"><i class="bi bi-envelope-paper"></i> Emails sent</a></li>
+              {% if user.is_admin %}
+              <li><a class="dropdown-item" href="{% url 'team_edit' t.pk %}"><i class="bi bi-pencil"></i> Edit team</a></li>
+              <li><a class="dropdown-item" href="{% url 'routing_new' %}?team={{ t.pk }}"><i class="bi bi-signpost-split"></i> Add a routing rule</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item text-danger" href="{% url 'team_delete' t.pk %}"><i class="bi bi-trash"></i> Delete team</a></li>
+              {% endif %}
+            </ul>
+          </div>
+        </td>
       </tr>
     {% empty %}
-      <tr><td colspan="8" class="text-muted">{% if q %}No teams match “{{ q }}”. <a href="{% url 'team_list' %}">Show all teams</a>.{% elif user.can_view_all %}No resolver teams yet.{% if user.is_admin %} <a href="{% url 'team_create' %}">Add the first one</a>.{% endif %}{% else %}Your email isn't on any resolver team.{% endif %}</td></tr>
+      <tr><td colspan="7" class="text-center text-muted py-5">
+        {% if q or show %}No teams match{% if q %} “{{ q }}”{% endif %}{% if show %} that need attention{% endif %}. <a href="{% url 'team_list' %}">Show all teams</a>.
+        {% elif user.can_view_all %}<i class="bi bi-people fs-1 d-block mb-2"></i>No resolver teams yet.{% if user.is_admin %} <a href="{% url 'team_create' %}">Add the first one</a>.{% endif %}
+        {% else %}Your email isn't on any resolver team.{% endif %}
+      </td></tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
-  {% include "_pagination.html" %}
-</div></div>
+  <div class="px-3 pb-2">{% include "_pagination.html" %}</div>
+</div>
+<p class="small text-muted mt-3 mb-0">Teams get work two ways: someone ticks vulnerabilities on an application's page and hands them over, or {% if user.is_admin %}a <a href="{% url 'routing_list' %}">routing rule</a>{% else %}a routing rule{% endif %} sends matching ones automatically.</p>
 {% endblock %}

@@ -138,7 +138,7 @@ additional emails.
 
 ### Routing rules
 
-**Settings > Routing rules** (Administrators) hands matching vulnerabilities to a team automatically, for example
+**Resolver teams > Routing rules** (Administrators) hands matching vulnerabilities to a team automatically, for example
 QIDs about CrowdStrike to Security Agents, or containers in kube-system on Azure to Azure Platform.
 
 - A rule applies to server or container vulnerabilities, has one or more conditions (all must match; any value in a
