@@ -167,8 +167,9 @@ application or resolver team for Users) ticks them and chooses **Mark as false p
   needs a comment, which is emailed to the requester. Until approved, the vulnerabilities still count.
 - Approved ones leave emails, SLO counts and dashboards. Emails and pages say how many are not counted, and tables
   tag them.
-- Everything has a review date: 90 days by default, at most 180. The requester and Administrators get a reminder
-  14 days before. On that date it expires and the vulnerabilities count again unless an Administrator renews it.
+- Everything has a review date: 90 days by default, at most 180. The requester gets one reminder email 14 days
+  before (Administrators see it under **Expiring in 30 days**). On that date it expires and the vulnerabilities count
+  again unless an Administrator renews it.
   An Administrator can revoke it at any time with a comment.
 - A finding that is fixed and later found again counts again. When every finding of an "only these findings" request
   has come back, the request is closed as cleared. Wider scopes keep covering matching findings.
