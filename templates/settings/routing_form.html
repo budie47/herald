@@ -1,6 +1,6 @@
-{% extends "settings/_base.html" %}
+{% extends "vulns/teams_base.html" %}
 {% block title %}{% if rule %}Edit {{ rule.name }}{% else %}New routing rule{% endif %}{% endblock %}
-{% block settings %}
+{% block teams_content %}
 <style>
   .cond-row { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(8rem, .9fr) minmax(0, 2.2fr) auto; gap: .4rem; align-items: start; }
   @media (max-width: 767.98px) { .cond-row { grid-template-columns: 1fr 1fr; } .cond-row > .chip-box { grid-column: 1 / -1; } }
@@ -12,6 +12,11 @@
   .chip-box .chip button { border: 0; background: transparent; color: inherit; padding: 0 .15rem; line-height: 1; opacity: .7; }
   .chip-box .chip button:hover { opacity: 1; }
   .chip-box input { border: 0; outline: 0; flex: 1 1 6rem; min-width: 6rem; font-size: .875rem; padding: 0; background: transparent; }
+  .choice-card { display: flex; gap: .75rem; align-items: flex-start; border: 1px solid #dee2e6; border-radius: .5rem; padding: .75rem .9rem; cursor: pointer; height: 100%; background: #fff; }
+  .choice-card:hover { border-color: #adb5bd; }
+  .choice-card .form-check-input { margin-top: .2rem; flex: 0 0 auto; }
+  .choice-card:has(.form-check-input:checked) { border-color: #0d6efd; box-shadow: 0 0 0 .15rem rgba(13, 110, 253, .15); }
+  .form-switch .form-check-input { width: 2.6em; height: 1.4em; cursor: pointer; }
   .preview-card { position: sticky; top: 1rem; }
   .preview-stat { font-size: 1.7rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .preview-card.loading .card-body { opacity: .5; }

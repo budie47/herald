@@ -1,4 +1,4 @@
-"""Settings > Routing rules: the list, the editor with its live preview, and turning rules on, off or around."""
+"""Resolver teams > Routing rules: the list, the editor with its live preview, and turning rules on, off or around."""
 from django.contrib import messages
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -6,7 +6,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
 
-from . import routing
+from . import routing, teams
 from .models import CONTAINERS, SERVERS, ResolverTeam, RoutingRule
 from .views import _safe_next
 
@@ -22,7 +22,8 @@ def routing_list(request):
     for rule in rules:
         rule.open_now = counts.get(rule.pk, 0)
     context = {
-        "section": "routing",
+        "tab": "rules",
+        **teams.tab_counts(request.user),
         "rules": rules,
         "teams_exist": ResolverTeam.objects.exists(),
         "running": _running(),
@@ -105,7 +106,8 @@ def _editor(request, rule=None):
             )
             return redirect(_safe_next(request) or "routing_list")
     context = {
-        "section": "routing",
+        "tab": "rules",
+        **teams.tab_counts(request.user),
         "rule": rule,
         "data": data,
         "conditions": _condition_rows(data["fields"], data["ops"], data["values"]),

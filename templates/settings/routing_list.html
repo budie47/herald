@@ -1,7 +1,8 @@
-{% extends "settings/_base.html" %}
+{% extends "vulns/teams_base.html" %}
 {% load humanize %}
 {% block title %}Routing rules{% endblock %}
-{% block settings %}
+{% block header_action %}{% if teams_exist %}<a class="btn btn-primary" href="{% url 'routing_new' %}"><i class="bi bi-plus-lg"></i> Add rule</a>{% endif %}{% endblock %}
+{% block teams_content %}
 <style>
   .rule-chip { display: inline-block; background: #e7f1ff; color: #084298; border-radius: .25rem; padding: 0 .4rem; font-size: .8rem; margin: 1px 0; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
   .rule-and { font-size: .7rem; font-weight: 700; color: #6c757d; letter-spacing: .05em; margin: 0 .25rem; }
@@ -11,13 +12,7 @@
   .rules-table .form-switch .form-check-input { width: 2.4em; height: 1.3em; cursor: pointer; }
 </style>
 
-<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-  <div style="max-width: 640px">
-    <h2 class="h5 mb-1">Routing rules</h2>
-    <div class="small text-muted">Send matching vulnerabilities to a <a href="{% url 'team_list' %}">resolver team</a> automatically. Rules are checked top to bottom and the first match wins; what matches no rule stays with the application team. They run after each import, each day, and when a rule changes. A vulnerability someone handed over by hand is never moved by a rule.</div>
-  </div>
-  {% if teams_exist %}<a class="btn btn-primary" href="{% url 'routing_new' %}"><i class="bi bi-plus-lg"></i> Add rule</a>{% endif %}
-</div>
+<p class="small text-muted mb-3" style="max-width: 760px">Rules send matching vulnerabilities to a team automatically. They're checked top to bottom and the first match wins; what matches no rule stays with the application team. They run after each import, each day, and when a rule changes. A vulnerability someone handed over by hand is never moved by a rule.</p>
 
 {% if running %}<div class="alert alert-info small py-2"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Herald is applying the rules. The counts below update when it finishes; <a href="{% url 'routing_list' %}">refresh</a> in a moment.</div>{% endif %}
 

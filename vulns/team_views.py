@@ -30,30 +30,71 @@ def _team_page(team, module):
     return reverse("team_detail", args=[team.pk]) + ("?module=containers" if module == CONTAINERS else "")
 
 
+ATTENTION = "attention"
+AVATAR_TONES = 4
+
+
+def _initials(name):
+    words = [w for w in name.replace("-", " ").split() if w[:1].isalnum()]
+    letters = "".join(w[0] for w in words[:2]) if len(words) > 1 else name[:2]
+    return letters.upper() or "?"
+
+
 @login_required
 def team_list(request):
     scoped = teams.scoped_teams(request.user)
     q = (request.GET.get("q") or "").strip()
-    found = scoped
-    if q:
-        found = scoped.filter(
-            Q(name__icontains=q) | Q(description__icontains=q) | Q(support_emails__icontains=q)
-            | Q(owner_name__icontains=q) | Q(owner_email__icontains=q) | Q(extra_emails__icontains=q)
-        )
-    listing = paginate(request, found.order_by("name"))
-    team_rows = list(  # counts for this page only
-        listing["page"].object_list.prefetch_related("follow_ups")
+    show = ATTENTION if request.GET.get("show") == ATTENTION else ""
+    every = list(  # few teams, so count them all: the summary and the attention filter cover every team
+        scoped.order_by("name").prefetch_related("follow_ups")
         .annotate(rule_count=Count("routing_rules", filter=Q(routing_rules__enabled=True)))
     )
-    counts = teams.team_open_counts(team_rows)
-    cutoff = followup_cutoff()
-    for team in team_rows:
+    counts = teams.team_open_counts(every)
+    cutoff, now = followup_cutoff(), timezone.now()
+    overdue = []
+    for team in every:
         team.counts = counts[team.pk]
-        team.open_follow_ups = [f for f in team.follow_ups.all() if f.is_open]
+        team.counts["open"] = team.counts[SERVERS] + team.counts[CONTAINERS]
+        team.counts["by_rules"] = team.counts["open"] - team.counts["manual"]
+        team.initials, team.tone = _initials(team.name), team.pk % AVATAR_TONES
+        team.open_follow_ups = sorted((f for f in team.follow_ups.all() if f.is_open), key=lambda f: f.module != SERVERS)
         for follow_up in team.open_follow_ups:
             follow_up.overdue = follow_up.is_overdue(cutoff)
-    listing["page"].object_list = team_rows
-    context = {**listing, "page_info": listing, "teams": team_rows, "q": q, "team_total": scoped.count()}
+            follow_up.days_waiting = (now - follow_up.waiting_since).days if follow_up.waiting_since else 0
+            if follow_up.overdue:
+                overdue.append(follow_up)
+        team.email_module = SERVERS if team.counts[SERVERS] or not team.counts[CONTAINERS] else CONTAINERS
+        team.needs_attention = bool(
+            team.counts["past_slo"] or any(f.overdue for f in team.open_follow_ups) or not team.has_email
+        )
+    summary = {
+        "servers": sum(t.counts[SERVERS] for t in every),
+        "containers": sum(t.counts[CONTAINERS] for t in every),
+        "past_slo": sum(t.counts["past_slo"] for t in every),
+        "past_slo_teams": sum(1 for t in every if t.counts["past_slo"]),
+        "manual": sum(t.counts["manual"] for t in every),
+        "by_rules": sum(t.counts["by_rules"] for t in every),
+        "overdue": len(overdue),
+        "overdue_teams": len({f.team_id for f in overdue}),
+        "oldest_overdue": max(overdue, key=lambda f: f.days_waiting, default=None),
+        "attention": sum(1 for t in every if t.needs_attention),
+    }
+    summary["open"] = summary["servers"] + summary["containers"]
+    found = every
+    if q:
+        ids = set(scoped.filter(
+            Q(name__icontains=q) | Q(description__icontains=q) | Q(support_emails__icontains=q)
+            | Q(owner_name__icontains=q) | Q(owner_email__icontains=q) | Q(extra_emails__icontains=q)
+        ).values_list("pk", flat=True))
+        found = [t for t in found if t.pk in ids]
+    matched = len(found)
+    if show:
+        found = [t for t in found if t.needs_attention]
+    listing = paginate(request, found)
+    context = {
+        **listing, "page_info": listing, "teams": listing["page"].object_list, "q": q, "show": show,
+        "matched": matched, "summary": summary, "tab": "teams", **teams.tab_counts(request.user, len(every)),
+    }
     return render(request, "vulns/team_list.html", context)
 
 

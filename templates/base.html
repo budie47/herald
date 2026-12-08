@@ -82,7 +82,7 @@
             {% endif %}
           </ul>
         </li>
-        <li class="nav-item"><a class="nav-link {% active 'team_' 'finding_history' %}" href="{% url 'team_list' %}"><i class="bi bi-people"></i> Resolver teams</a></li>
+        <li class="nav-item"><a class="nav-link {% active 'team_' 'finding_history' 'routing_' %}" href="{% url 'team_list' %}"><i class="bi bi-people"></i> Resolver teams</a></li>
         <li class="nav-item"><a class="nav-link {% active 'disposition_' %}" href="{% url 'disposition_list' %}"><i class="bi bi-shield-check"></i> False positives{% if pending_dispositions %} <span class="badge text-bg-warning" title="Waiting for approval">{{ pending_dispositions }}</span>{% endif %}</a></li>
         <li class="nav-item"><a class="nav-link {% active 'notification_' %}" href="{% url 'notification_log' %}"><i class="bi bi-envelope-paper"></i> Notification log</a></li>
         {% if active_bulk_batch %}

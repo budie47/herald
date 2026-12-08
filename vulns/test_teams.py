@@ -290,6 +290,30 @@ class ListAndLogTests(TeamTestBase):
         self.assertEqual([t.name for t in found.context["teams"]], ["Security Agents"])
         self.assertContains(self.client.get("/teams/?q=nothing-like-this"), "No teams match")
 
+    def test_team_list_summary_and_needs_attention_filter(self):
+        quiet = ResolverTeam.objects.create(name="Network", support_emails="net@example.com")
+        no_email = ResolverTeam.objects.create(name="Azure Platform")
+        self.hand_over("A1", "B1")
+        self.client.force_login(self.admin)
+        page = self.client.get("/teams/")
+        summary = page.context["summary"]
+        self.assertEqual((summary["open"], summary["containers"], summary["manual"], summary["by_rules"]), (2, 2, 2, 0))
+        self.assertEqual(page.context["team_total"], 3)
+        self.assertContains(page, "Not emailed yet")
+        self.assertContains(page, "Needs a team email")
+        attention = [t.name for t in self.client.get("/teams/?show=attention").context["teams"]]
+        self.assertIn(no_email.name, attention)
+        self.assertNotIn(quiet.name, attention)
+
+    def test_routing_tab_only_for_admins(self):
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get("/teams/"), 'href="/settings/routing/"')
+        self.assertContains(self.client.get("/settings/routing/"), 'aria-current="page"><i class="bi bi-signpost-split"></i> Routing rules')
+        self.client.force_login(self.operation)
+        page = self.client.get("/teams/")
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, "Routing rules")
+
     def test_app_page_shows_last_three_with_a_link_to_the_rest(self):
         for _ in range(4):
             followups.notify_support(self.app1, self.admin)

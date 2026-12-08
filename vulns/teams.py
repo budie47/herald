@@ -41,6 +41,16 @@ def scoped_teams(user):
     return ResolverTeam.objects.filter(pk__in=ids)
 
 
+def tab_counts(user, team_total=None):
+    """The counts on the Teams and Routing rules tabs. Only admins see the Routing rules tab."""
+    from .models import RoutingRule
+
+    return {
+        "team_total": scoped_teams(user).count() if team_total is None else team_total,
+        "rules_on": RoutingRule.objects.filter(enabled=True).count() if user.is_admin else 0,
+    }
+
+
 def can_view_team(user, team):
     return scoped_teams(user).filter(pk=team.pk).exists()
 
