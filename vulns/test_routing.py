@@ -1,4 +1,6 @@
 """Routing rules: first match wins, people's choices win over rules, rules follow imports, and the settings pages."""
+from unittest.mock import patch
+
 from django.test import TestCase, override_settings
 
 from accounts.models import Role, User
@@ -6,8 +8,10 @@ from core.models import AppSettings
 from servers.models import ServerFinding
 from servers.tests import cmdb, finish, load_cmdb, mfs, mfs_file
 
-from . import routing, teams
-from .models import CONTAINERS, SERVERS, Application, ResolverTeam, RoutingRule, TeamAssignment, Vulnerability
+from . import assignment, jobs, routing, teams
+from .models import (
+    CONTAINERS, SERVERS, Application, CloudAccount, Job, ResolverTeam, RoutingRule, TeamAssignment, Vulnerability,
+)
 from .tests import AWS_A, csv_file, finish_import, row
 
 
@@ -167,6 +171,57 @@ class ContainerRoutingTests(RoutingTestBase):
         self.rule("B CVEs", self.agents, cond("cve", "cve-b", op=RoutingRule.CONTAINS), module=CONTAINERS)
         routing.apply(CONTAINERS)
         self.assertEqual([v.alert_id for v in Vulnerability.objects.filter(resolver_team=self.agents)], ["B1"])
+
+
+class AccountAssignmentRoutingTests(RoutingTestBase):
+    """Assigning a cloud account changes the App ID of its untagged alerts, so App ID rules must run again."""
+
+    def setUp(self):
+        super().setUp()
+        finish_import(self.admin, csv_file([row("U1"), row("T1", app="APP-2")]))
+        self.account = CloudAccount.objects.get(account_id=AWS_A)
+
+    def assign(self, app_id):
+        app = Application.objects.get(app_id=app_id) if app_id else None
+        with self.captureOnCommitCallbacks(execute=True):
+            assignment.assign([self.account.pk], app, self.admin)
+
+    def team(self, alert):
+        return Vulnerability.objects.get(alert_id=alert).resolver_team
+
+    def test_app_id_rule_follows_assignment_both_ways(self):
+        self.rule("APP-1 platform", self.network, cond("app_id", "APP-1"), module=CONTAINERS)
+        self.assertIsNone(self.team("U1"))
+        self.assign("APP-1")
+        self.assertEqual(self.team("U1"), self.network)
+        self.assertIsNone(self.team("T1"))  # its own App ID wins over the account's
+        self.assertEqual(TeamAssignment.objects.get(finding_id=Vulnerability.objects.get(alert_id="U1").pk).rule_name, "APP-1 platform")
+        self.assign(None)
+        self.assertIsNone(self.team("U1"))  # no longer APP-1, so back to the application team
+
+    def test_large_assignment_routes_after_the_alerts_move(self):
+        self.rule("APP-1 platform", self.network, cond("app_id", "APP-1"), module=CONTAINERS)
+        with patch.object(assignment, "INLINE_ALERT_LIMIT", 0):
+            self.assign("APP-1")
+        kinds = list(Job.objects.order_by("id").values_list("kind", flat=True))
+        self.assertEqual(kinds[-2:], [jobs.ASSIGN, jobs.ROUTE])
+        self.assertEqual(self.team("U1"), self.network)
+
+    def test_no_route_job_without_an_app_id_rule(self):
+        self.rule("Agents by account", self.agents, cond("account", AWS_A), module=CONTAINERS)
+        self.rule("Off", self.network, cond("app_id", "APP-1"), module=CONTAINERS, enabled=False)
+        self.rule("Servers", self.network, cond("app_id", "APP-1"), module=SERVERS)
+        before = Job.objects.filter(kind=jobs.ROUTE).count()
+        self.assign("APP-1")
+        self.assertEqual(Job.objects.filter(kind=jobs.ROUTE).count(), before)
+
+    @override_settings(HERALD_JOBS_EAGER=False)
+    def test_queue_adds_no_second_waiting_job(self):
+        first = routing.queue(CONTAINERS, self.admin)
+        self.assertEqual(routing.queue(CONTAINERS, self.admin), first)
+        self.assertNotEqual(routing.queue(SERVERS, self.admin), first)  # each module has its own
+        Job.objects.filter(pk=first.pk).update(status=Job.RUNNING)  # it may have read the rules already
+        self.assertNotEqual(routing.queue(CONTAINERS, self.admin), first)
 
 
 class EditorTests(RoutingTestBase):
