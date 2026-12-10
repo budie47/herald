@@ -5,3 +5,7 @@ staticfiles/
 db.sqlite3
 .venv/
 *.docx
+# Deploy archives made with git archive
+herald-*.tar.gz
+# Fake scan files from manage.py sample_data
+sample_data/
