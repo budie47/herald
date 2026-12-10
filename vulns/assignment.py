@@ -3,8 +3,8 @@ from django.db import connection, transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
 
-from . import jobs, summaries
-from .models import AccountAssignment, Application, CloudAccount
+from . import jobs, routing, summaries
+from .models import CONTAINERS, AccountAssignment, Application, CloudAccount
 
 INLINE_ALERT_LIMIT = 20_000
 SEARCH_LIMIT = 20
@@ -103,6 +103,10 @@ def assign(account_pks, application, user):
         apply_owners(pks)
     else:
         transaction.on_commit(lambda: jobs.enqueue(jobs.ASSIGN, {"accounts": pks}, user))
+    # Untagged alerts now have another App ID, so rules with an App ID condition may match differently. Queued after
+    # any ASSIGN job, so the worker runs it once the alerts have moved.
+    if routing.uses_app_id(CONTAINERS):
+        transaction.on_commit(lambda: routing.queue(CONTAINERS, user))
     return len(accounts)
 
 

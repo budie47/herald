@@ -134,10 +134,25 @@ def apply(module, user=None, ids=None):
 
 
 def queue(module, user):
-    """After a rule changes: the worker moves what it matches and rebuilds the counts."""
-    from . import jobs
+    """After a rule or an App ID changes: the worker moves what the rules match and rebuilds the counts.
 
-    return jobs.enqueue(jobs.ROUTE, {"module": module}, user)
+    A job still waiting for this module will read the rules when it starts, so a second one isn't added. A running
+    one may have read them already, so it doesn't count.
+    """
+    from . import jobs
+    from .models import Job
+
+    waiting = Job.objects.filter(kind=jobs.ROUTE, status=Job.QUEUED, payload__module=module).first()
+    return waiting or jobs.enqueue(jobs.ROUTE, {"module": module}, user)
+
+
+def uses_app_id(module):
+    """True when an enabled rule of this module has an App ID condition, so a change of App ID can change its matches."""
+    return any(
+        c.get("field") == "app_id"
+        for conditions in RoutingRule.objects.filter(module=module, enabled=True).values_list("conditions", flat=True)
+        for c in conditions or ()
+    )
 
 
 def apply_and_refresh(module, user=None):
