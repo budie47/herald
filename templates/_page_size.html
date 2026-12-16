@@ -1,0 +1,3 @@
+<select class="form-select form-select-sm w-auto" name="size" aria-label="Rows per page">
+  {% for s in sizes %}<option value="{{ s }}" {% if s == size %}selected{% endif %}>{{ s }} per page</option>{% endfor %}
+</select>

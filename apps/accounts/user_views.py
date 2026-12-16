@@ -7,21 +7,13 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from apps.core.forms import apply_errors
+
 from . import services
 from .decorators import capability_required
 from .forms import TemporaryPasswordForm, UserCreateForm, UserEditForm
 from .models import User
 from .roles import CAPABILITIES, ROLE_DESCRIPTIONS, Role
-
-
-def _apply_errors(form, exc):
-    if hasattr(exc, "error_dict"):
-        for field, errors in exc.error_dict.items():
-            for error in errors:
-                form.add_error(field if field in form.fields else None, error)
-    else:
-        for error in exc.messages:
-            form.add_error(None, error)
 
 
 @capability_required("users.manage")
@@ -53,7 +45,7 @@ def user_create(request):
         try:
             user = services.create_user(actor=request.user, request=request, **form.cleaned_data)
         except ValidationError as exc:
-            _apply_errors(form, exc)
+            apply_errors(form, exc)
         else:
             messages.success(
                 request, f"{user.email} was added. They must change the temporary password at first sign-in."
@@ -73,7 +65,7 @@ def user_edit(request, pk):
         try:
             services.update_user(actor=request.user, user=user, request=request, **form.cleaned_data)
         except ValidationError as exc:
-            _apply_errors(form, exc)
+            apply_errors(form, exc)
         else:
             messages.success(request, f"{user.email} was updated.")
             return redirect("settings:users")
@@ -97,7 +89,7 @@ def user_set_password(request, pk):
                 actor=request.user, user=user, request=request, **form.cleaned_data
             )
         except ValidationError as exc:
-            _apply_errors(form, exc)
+            apply_errors(form, exc)
         else:
             messages.success(request, f"Temporary password set. {user.email} must change it at next sign-in.")
             return redirect("settings:user_edit", pk=user.pk)

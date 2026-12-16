@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Applications{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Applications</h1>
+  {% if can.applications_manage %}<a class="btn btn-primary btn-sm" href="{% url 'applications:create' %}"><i class="bi bi-plus-lg me-1"></i>Register application</a>{% endif %}
+</div>
+<form class="row g-2 mb-3" method="get" hx-get="{% url 'applications:list' %}" hx-target="#app-rows" hx-push-url="true"
+      hx-trigger="input changed delay:300ms from:#q, change from:select">
+  <div class="col-md"><input class="form-control form-control-sm" id="q" type="search" name="q" value="{{ q }}" placeholder="App ID, name, service or contact email"></div>
+  <div class="col-md-3">
+    <select class="form-select form-select-sm" name="contacts" aria-label="Contacts">
+      <option value="">Any contacts</option>
+      <option value="none" {% if contacts == 'none' %}selected{% endif %}>No contacts at all</option>
+      <option value="no_support" {% if contacts == 'no_support' %}selected{% endif %}>No support team</option>
+      <option value="no_owner" {% if contacts == 'no_owner' %}selected{% endif %}>No application owner</option>
+    </select>
+  </div>
+  <div class="col-md-2">
+    <select class="form-select form-select-sm" name="source" aria-label="Added by">
+      <option value="">Any source</option>
+      {% for value, label in sources %}<option value="{{ value }}" {% if value == source %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-auto d-flex gap-2">{% include "_page_size.html" %}<button class="btn btn-sm btn-outline-secondary" type="submit">Filter</button></div>
+</form>
+<div id="app-rows">{% include "applications/_app_rows.html" %}</div>
+{% endblock %}

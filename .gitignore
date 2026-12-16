@@ -11,3 +11,4 @@ herald-*.tar.gz
 sample_data/
 .pytest_cache/
 .ruff_cache/
+uploads/

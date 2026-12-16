@@ -1,0 +1,9 @@
+{# An App ID input that suggests registered App IDs as you type. Needs `field`. #}
+<div class="mb-2">
+  <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+  <input type="text" name="{{ field.html_name }}" id="{{ field.id_for_label }}" value="{{ field.value|default:'' }}"
+         class="form-control" list="app-id-options" autocomplete="off" placeholder="Start typing an App ID or name"
+         hx-get="{% url 'applications:lookup' %}" hx-trigger="input changed delay:250ms" hx-target="#app-id-options">
+  <datalist id="app-id-options"></datalist>
+  {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+</div>

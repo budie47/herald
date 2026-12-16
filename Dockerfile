@@ -16,7 +16,8 @@ COPY . .
 RUN DJANGO_SECRET_KEY=collectstatic-only-key-not-used-at-runtime-0000 python manage.py collectstatic --noinput \
     && chmod +x docker/entrypoint.sh \
     && useradd --create-home herald \
-    && chown -R herald /app
+    && mkdir -p /data/uploads \
+    && chown -R herald /app /data/uploads
 USER herald
 
 EXPOSE 8000

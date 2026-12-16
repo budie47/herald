@@ -1,0 +1,6 @@
+<div id="run-status" hx-get="{% url 'ingest:status' run.pk %}" hx-trigger="every 2s" hx-swap="outerHTML">
+  <div class="alert alert-info d-flex align-items-center gap-2">
+    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+    {{ run.get_status_display }}… This page updates by itself.
+  </div>
+</div>

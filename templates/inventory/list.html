@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Servers{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Servers</h1>
+  {% if can.imports_manage %}<a class="btn btn-outline-primary btn-sm" href="{% url 'ingest:list' %}"><i class="bi bi-upload me-1"></i>Upload CMDB report</a>{% endif %}
+</div>
+<form class="row g-2 mb-3" method="get" hx-get="{% url 'inventory:list' %}" hx-target="#server-rows" hx-push-url="true"
+      hx-trigger="input changed delay:300ms from:#q, change from:select">
+  <div class="col-md"><input class="form-control form-control-sm" id="q" type="search" name="q" value="{{ q }}" placeholder="Name, IP, App ID, CI ID or OS"></div>
+  <div class="col-md-2">
+    <select class="form-select form-select-sm" name="status" aria-label="Status">
+      <option value="">Any status</option>
+      <option value="active" {% if status == 'active' %}selected{% endif %}>Operational</option>
+      <option value="retired" {% if status == 'retired' %}selected{% endif %}>Retired or non-operational</option>
+    </select>
+  </div>
+  <div class="col-md-2">
+    <select class="form-select form-select-sm" name="owner" aria-label="App ID">
+      <option value="">Assigned or not</option>
+      <option value="unassigned" {% if owner == 'unassigned' %}selected{% endif %}>No App ID</option>
+      <option value="assigned" {% if owner == 'assigned' %}selected{% endif %}>Has an App ID</option>
+    </select>
+  </div>
+  <div class="col-md-2">
+    <select class="form-select form-select-sm" name="environment" aria-label="Environment">
+      <option value="">Any environment</option>
+      {% for env in environments %}<option value="{{ env }}" {% if env == environment %}selected{% endif %}>{{ env }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-auto d-flex gap-2">{% include "_page_size.html" %}<button class="btn btn-sm btn-outline-secondary" type="submit">Filter</button></div>
+</form>
+<div id="server-rows">{% include "inventory/_server_rows.html" %}</div>
+{% endblock %}

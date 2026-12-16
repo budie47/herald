@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ app.app_id }}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Delete {{ app.app_id }}?</h1>
+<div class="card shadow-sm col-xl-6"><div class="card-body">
+  <p>Its contacts are deleted. {{ server_count }} server{{ server_count|pluralize }} and {{ account_count }} cloud account{{ account_count|pluralize }} become unassigned.</p>
+  <p class="small text-body-secondary">If CMDB or Salus still lists this App ID, the next import registers it again, without contacts. The audit log keeps a record.</p>
+  <form method="post">{% csrf_token %}
+    <button class="btn btn-danger" type="submit">Delete {{ app.app_id }}</button>
+    <a class="btn btn-link" href="{% url 'applications:detail' app.app_id %}">Cancel</a>
+  </form>
+</div></div>
+{% endblock %}

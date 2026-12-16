@@ -23,6 +23,7 @@ ROLE_DESCRIPTIONS = {
 
 ALL = frozenset(Role)
 ADMINS = frozenset({Role.SUPERADMIN, Role.ADMINISTRATOR})
+STAFF = frozenset({Role.SUPERADMIN, Role.ADMINISTRATOR, Role.OPERATION})
 
 # capability -> (description, roles that have it)
 CAPABILITIES = {
@@ -30,6 +31,11 @@ CAPABILITIES = {
     "api_tokens.manage": ("Create and revoke API tokens", frozenset({Role.SUPERADMIN})),
     "settings.manage": ("Change email and general settings", ADMINS),
     "audit.view": ("View the audit log", ADMINS),
+    "applications.view_all": ("See every application (Users see only those where they are a contact)", STAFF),
+    "applications.manage": ("Register, edit and delete applications and their contacts", ADMINS),
+    "cloud_accounts.assign": ("Add cloud accounts and assign them to App IDs", STAFF),
+    "servers.assign": ("Assign servers without a CMDB App ID", STAFF),
+    "imports.manage": ("Upload, apply and discard data imports", ADMINS),
 }
 
 

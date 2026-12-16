@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Import {{ run.pk }}{% endblock %}
+{% block content %}
+<div class="small text-body-secondary"><a href="{% url 'ingest:list' %}">Imports</a></div>
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <h1 class="h3 mb-1">{{ run.get_kind_display }} import {{ run.pk }} {% include "ingest/_status_badge.html" %}</h1>
+    <div class="small text-body-secondary">{{ run.original_name }} · {{ run.size|filesizeformat }} · uploaded {{ run.created_at|date:"j M Y H:i" }} by {{ run.uploaded_by.email|default:"—" }}{% if run.header_row %} · header on row {{ run.header_row }}{% endif %}</div>
+  </div>
+  {% if run.status == 'preview' or run.status == 'failed' %}
+  <div class="d-flex gap-2">
+    {% if run.status == 'preview' and not run.error %}
+    <form method="post" action="{% url 'ingest:apply' run.pk %}" data-confirm="Apply import {{ run.pk }}? The changes go live.">{% csrf_token %}
+      <button class="btn btn-success" type="submit"><i class="bi bi-check2-circle me-1"></i>Apply</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{% url 'ingest:discard' run.pk %}" data-confirm="Discard import {{ run.pk }}? Nothing will change.">{% csrf_token %}
+      <button class="btn btn-outline-danger" type="submit">Discard</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+{% if run.is_busy %}{% include "ingest/_status.html" %}{% endif %}
+{% if run.error %}<div class="alert alert-danger">{{ run.error }}</div>{% endif %}
+
+{% if run.summary %}
+<div class="row g-3 mb-3">
+  {% for value, label, count in tabs %}
+  <div class="col-6 col-lg-2"><div class="card shadow-sm h-100"><div class="card-body py-2">
+    <div class="small text-body-secondary">{{ label }}</div><div class="fs-4 fw-semibold">{{ count }}</div>
+  </div></div></div>
+  {% endfor %}
+  {% if run.kind == 'cmdb' %}
+  <div class="col-6 col-lg-2"><div class="card shadow-sm h-100"><div class="card-body py-2">
+    <div class="small text-body-secondary">Get a different App ID</div><div class="fs-4 fw-semibold">{{ run.summary.app_changed|default:0 }}</div>
+  </div></div></div>
+  {% endif %}
+</div>
+{% if run.summary.new_app_ids %}
+<div class="alert alert-info small">
+  {% if run.status == 'applied' %}These App IDs were registered{% else %}These App IDs are new to Herald and will be registered{% endif %} without contacts. Add their support team before notifying:
+  {{ run.summary.new_app_ids|join:", " }}
+</div>
+{% endif %}
+{% if run.summary.duplicates_merged %}<p class="small text-body-secondary">{{ run.summary.duplicates_merged }} identical duplicate row{{ run.summary.duplicates_merged|pluralize }} counted once.</p>{% endif %}
+
+<ul class="nav nav-tabs">
+  {% for value, label, count in tabs %}
+  <li class="nav-item"><a class="nav-link {% if value == tab %}active{% endif %}" href="?tab={{ value }}">{{ label }} <span class="badge text-bg-light">{{ count }}</span></a></li>
+  {% endfor %}
+</ul>
+<div class="card shadow-sm border-top-0 rounded-top-0">
+  {% if tab == 'rejected' and rows.paginator.count %}
+  <div class="card-body py-2 border-bottom"><a class="small" href="{% url 'ingest:rejected_csv' run.pk %}"><i class="bi bi-download me-1"></i>Download rejected rows with reasons (CSV)</a></div>
+  {% endif %}
+  {% include rows_template %}
+</div>
+{% with page=rows %}{% include "_pagination.html" %}{% endwith %}
+{% endif %}
+{% endblock %}

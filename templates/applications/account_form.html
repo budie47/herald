@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Add cloud account{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Add cloud account</h1>
+<div class="card shadow-sm col-xl-6"><div class="card-body">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "_form_errors.html" %}
+    {% for field in form %}{% include "_field.html" %}{% endfor %}
+    <button class="btn btn-primary" type="submit">Add account</button>
+    <a class="btn btn-link" href="{% url 'cloud_accounts:list' %}">Cancel</a>
+  </form>
+</div></div>
+{% endblock %}

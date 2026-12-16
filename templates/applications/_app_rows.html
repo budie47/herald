@@ -1,0 +1,30 @@
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light"><tr><th>App ID</th><th>Name</th><th>Business service</th><th>Contacts</th><th class="text-end">Servers</th><th class="text-end">Cloud accounts</th><th>Source</th></tr></thead>
+      <tbody>
+      {% for app in page %}
+        <tr>
+          <td><a class="fw-semibold" href="{% url 'applications:detail' app.app_id %}">{{ app.app_id }}</a></td>
+          <td>{{ app.name|default:"—" }}</td>
+          <td class="small">{{ app.service|default:"—" }}</td>
+          <td class="small">
+            {% if app.contact_count == 0 %}<span class="badge text-bg-danger">None</span>
+            {% else %}
+              <span class="badge {% if app.has_support %}text-bg-success{% else %}text-bg-warning{% endif %}" title="Support team">Support</span>
+              <span class="badge {% if app.has_owner %}text-bg-success{% else %}text-bg-warning{% endif %}" title="Application owner">Owner</span>
+              <span class="text-body-secondary">{{ app.contact_count }}</span>
+            {% endif %}
+          </td>
+          <td class="text-end">{{ app.server_count }}</td>
+          <td class="text-end">{{ app.account_count }}</td>
+          <td class="small text-body-secondary">{{ app.get_source_display }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="text-center text-body-secondary py-4">No applications match.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "_pagination.html" %}

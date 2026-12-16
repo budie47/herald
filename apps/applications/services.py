@@ -1,0 +1,118 @@
+"""Changes to applications, contacts and cloud accounts. Each one is checked here and written to the audit log."""
+
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from apps.core import audit
+
+from .models import Application, CloudAccount, Contact, Source
+from .selectors import find_application
+
+APP_FIELDS = ["name", "service", "portfolio", "service_area", "data_classification", "notes"]
+
+
+@transaction.atomic
+def create_application(*, actor, app_id, request=None, **fields):
+    app_id = app_id.strip()
+    if find_application(app_id):
+        raise ValidationError({"app_id": f"{app_id} is already registered."})
+    app = Application(app_id=app_id, source=Source.MANUAL, **{k: fields.get(k, "") for k in APP_FIELDS})
+    app.full_clean()
+    app.save()
+    audit.record("application.created", actor=actor, target=app, request=request)
+    return app
+
+
+@transaction.atomic
+def update_application(*, actor, application, request=None, **fields):
+    changes = {}
+    for name in APP_FIELDS:
+        new = fields.get(name, "")
+        old = getattr(application, name)
+        if old != new:
+            changes[name] = [old, new]
+            setattr(application, name, new)
+    if changes:
+        application.save()
+        audit.record("application.updated", actor=actor, target=application, request=request, changes=changes)
+    return application
+
+
+@transaction.atomic
+def delete_application(*, actor, application, request=None):
+    servers = application.servers.count()
+    accounts = application.cloud_accounts.count()
+    audit.record(
+        "application.deleted",
+        actor=actor,
+        target=application,
+        request=request,
+        servers_unassigned=servers,
+        accounts_unassigned=accounts,
+    )
+    application.delete()
+
+
+@transaction.atomic
+def add_contact(*, actor, application, role, email, name="", request=None):
+    try:
+        with transaction.atomic():
+            contact = Contact.objects.create(application=application, role=role, email=email, name=name)
+    except IntegrityError as exc:
+        raise ValidationError({"email": "This email already has that role on this application."}) from exc
+    application.contacts_managed_in_herald = True
+    application.save(update_fields=["contacts_managed_in_herald", "updated_at"])
+    audit.record(
+        "contact.added", actor=actor, target=application, request=request, role=role, email=contact.email
+    )
+    return contact
+
+
+@transaction.atomic
+def remove_contact(*, actor, contact, request=None):
+    application = contact.application
+    audit.record(
+        "contact.removed",
+        actor=actor,
+        target=application,
+        request=request,
+        role=contact.role,
+        email=contact.email,
+    )
+    contact.delete()
+    application.contacts_managed_in_herald = True
+    application.save(update_fields=["contacts_managed_in_herald", "updated_at"])
+
+
+@transaction.atomic
+def create_cloud_account(*, actor, provider, account_id, name="", environment="", notes="", request=None):
+    account_id = account_id.strip()
+    if CloudAccount.objects.filter(provider=provider, account_id=account_id).exists():
+        raise ValidationError({"account_id": "This account is already in Herald."})
+    account = CloudAccount.objects.create(
+        provider=provider, account_id=account_id, name=name, environment=environment, notes=notes
+    )
+    audit.record("cloud_account.created", actor=actor, target=account, request=request)
+    return account
+
+
+@transaction.atomic
+def assign_cloud_account(*, actor, account, app_id, request=None):
+    """Give the account an App ID, or clear it with an empty app_id."""
+    account = CloudAccount.objects.select_for_update().get(pk=account.pk)
+    application = None
+    if app_id:
+        application = find_application(app_id)
+        if application is None:
+            raise ValidationError(f"{app_id} isn't a registered App ID.")
+    old = account.application.app_id if account.application else None
+    new = application.app_id if application else None
+    if old == new:
+        return account
+    account.application = application
+    account.assigned_by = actor
+    account.assigned_at = timezone.now()
+    account.save(update_fields=["application", "assigned_by", "assigned_at"])
+    audit.record("cloud_account.assigned", actor=actor, target=account, request=request, app_id=[old, new])
+    return account

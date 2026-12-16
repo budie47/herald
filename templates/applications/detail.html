@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}{{ app.app_id }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <div class="small text-body-secondary"><a href="{% url 'applications:list' %}">Applications</a></div>
+    <h1 class="h3 mb-1">{{ app.app_id }} <span class="fw-normal">{{ app.name }}</span></h1>
+    <div class="small text-body-secondary">{{ app.get_source_display }}{% if app.contacts_managed_in_herald %} · Contacts managed in Herald{% endif %}</div>
+  </div>
+  {% if can.applications_manage %}
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'applications:edit' app.app_id %}"><i class="bi bi-pencil me-1"></i>Edit</a>
+    <a class="btn btn-sm btn-outline-danger" href="{% url 'applications:delete' app.app_id %}">Delete</a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-4">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Details</h2></div>
+      <div class="card-body">
+        <dl class="row small mb-0">
+          <dt class="col-5">Business service</dt><dd class="col-7">{{ app.service|default:"—" }}</dd>
+          <dt class="col-5">Portfolio</dt><dd class="col-7">{{ app.portfolio|default:"—" }}</dd>
+          <dt class="col-5">Service area</dt><dd class="col-7">{{ app.service_area|default:"—" }}</dd>
+          <dt class="col-5">Data classification</dt><dd class="col-7">{{ app.data_classification|default:"—" }}</dd>
+          <dt class="col-5">Notes</dt><dd class="col-7">{{ app.notes|default:"—"|linebreaksbr }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-header bg-body d-flex justify-content-between"><h2 class="h6 mb-0">Contacts</h2><span class="small text-body-secondary">{{ contact_count }}</span></div>
+      <div class="card-body">
+        {% for label, items in contacts_by_role %}
+          <div class="small fw-semibold text-body-secondary mt-2">{{ label }}</div>
+          {% for contact in items %}
+          <div class="d-flex justify-content-between align-items-center py-1">
+            <span>{{ contact.email }}{% if contact.name %} <span class="text-body-secondary">({{ contact.name }})</span>{% endif %}{% if contact.source != 'manual' %} <span class="badge text-bg-light">{{ contact.get_source_display }}</span>{% endif %}</span>
+            {% if can.applications_manage %}
+            <form method="post" action="{% url 'applications:contact_remove' app.app_id contact.pk %}" data-confirm="Remove {{ contact.email }}?">{% csrf_token %}
+              <button class="btn btn-sm btn-link text-danger p-0" type="submit" aria-label="Remove {{ contact.email }}"><i class="bi bi-x-lg"></i></button>
+            </form>
+            {% endif %}
+          </div>
+          {% endfor %}
+        {% empty %}
+          <p class="text-body-secondary small mb-0">No contacts yet. Notifications can't be sent until there is a support team.</p>
+        {% endfor %}
+        {% if can.applications_manage %}
+        <hr>
+        <form method="post" action="{% url 'applications:contact_add' app.app_id %}" class="row g-2" novalidate>
+          {% csrf_token %}
+          <div class="col-12">{{ contact_form.role }}</div>
+          <div class="col-12"><input class="form-control" type="email" name="email" placeholder="Email" required aria-label="Email"></div>
+          <div class="col-12"><input class="form-control" type="text" name="name" placeholder="Name (optional)" aria-label="Name"></div>
+          <div class="col-12"><button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-person-plus me-1"></i>Add contact</button></div>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-8">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-body d-flex justify-content-between">
+        <h2 class="h6 mb-0">Servers</h2>
+        <a class="small" href="{% url 'inventory:list' %}?q={{ app.app_id|urlencode }}">{{ server_count }} server{{ server_count|pluralize }}</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light"><tr><th>Name</th><th>Environment</th><th>OS</th><th>IP</th><th>Status</th></tr></thead>
+          <tbody>
+          {% for server in servers %}
+            <tr>
+              <td><a href="{% url 'inventory:detail' server.pk %}">{{ server.name }}</a></td>
+              <td class="small">{{ server.environment|default:"—" }}</td>
+              <td class="small">{{ server.os|default:"—" }}</td>
+              <td class="small">{{ server.ip_addresses|join:", "|default:"—" }}</td>
+              <td>{% if server.is_retired %}<span class="badge text-bg-secondary">{{ server.operational_status|default:"Retired" }}</span>{% else %}<span class="badge text-bg-success">{{ server.operational_status|default:"Active" }}</span>{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="text-center text-body-secondary py-3">No servers.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if server_count > 50 %}<div class="card-footer bg-body small"><a href="{% url 'inventory:list' %}?q={{ app.app_id|urlencode }}">See all {{ server_count }} servers</a></div>{% endif %}
+    </div>
+
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Cloud accounts</h2></div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light"><tr><th>Provider</th><th>Account</th><th>Name</th><th>Environment</th></tr></thead>
+          <tbody>
+          {% for account in accounts %}
+            <tr>
+              <td>{{ account.get_provider_display }}</td>
+              <td><a href="{% url 'cloud_accounts:detail' account.pk %}"><code>{{ account.account_id }}</code></a></td>
+              <td class="small">{{ account.name|default:"—" }}</td>
+              <td class="small">{{ account.environment|default:"—" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" class="text-center text-body-secondary py-3">No cloud accounts.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% include "_history.html" %}
+  </div>
+</div>
+{% endblock %}

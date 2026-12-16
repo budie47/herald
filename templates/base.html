@@ -22,7 +22,15 @@
     </button>
     <div class="collapse navbar-collapse" id="nav">
       <ul class="navbar-nav me-auto">
-        <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="{% url 'core:home' %}">Dashboard</a></li>
+        {% with ns=request.resolver_match.namespace %}
+        <li class="nav-item"><a class="nav-link {% if ns == 'core' %}active{% endif %}" href="{% url 'core:home' %}">Dashboard</a></li>
+        <li class="nav-item"><a class="nav-link {% if ns == 'applications' %}active{% endif %}" href="{% url 'applications:list' %}">Applications</a></li>
+        <li class="nav-item"><a class="nav-link {% if ns == 'inventory' %}active{% endif %}" href="{% url 'inventory:list' %}">Servers</a></li>
+        <li class="nav-item"><a class="nav-link {% if ns == 'cloud_accounts' %}active{% endif %}" href="{% url 'cloud_accounts:list' %}">Cloud accounts</a></li>
+        {% if can.imports_manage %}
+        <li class="nav-item"><a class="nav-link {% if ns == 'ingest' %}active{% endif %}" href="{% url 'ingest:list' %}">Imports{% if open_imports %} <span class="badge text-bg-warning">{{ open_imports|length }}</span>{% endif %}</a></li>
+        {% endif %}
+        {% endwith %}
         {% if can.settings_manage or can.users_manage or can.audit_view %}
         <li class="nav-item"><a class="nav-link {% if request.resolver_match.namespace == 'settings' %}active{% endif %}" href="{% url 'settings:home' %}">Settings</a></li>
         {% endif %}
@@ -47,6 +55,9 @@
 </nav>
 <main class="container-fluid px-4 pb-5">
   {% include "_messages.html" %}
+  {% for run in open_imports %}{% url 'ingest:detail' run.pk as run_url %}{% if run.status == 'preview' and request.path != run_url %}
+  <div class="alert alert-warning py-2 small"><i class="bi bi-hourglass-split me-1"></i>{{ run.get_kind_display }} import {{ run.pk }} ({{ run.original_name }}) is waiting to be reviewed. Nothing is live until it is applied. <a href="{{ run_url }}">Review it</a></div>
+  {% endif %}{% endfor %}
   {% block content %}{% endblock %}
 </main>
 {% endblock %}

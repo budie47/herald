@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.postgres",
     "procrastinate.contrib.django",
     "axes",
     "csp",
@@ -55,6 +56,9 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.accounts",
     "apps.api",
+    "apps.applications",
+    "apps.inventory",
+    "apps.ingest",
 ]
 
 MIDDLEWARE = [
@@ -87,6 +91,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.accounts.context_processors.permissions",
+                "apps.ingest.context_processors.open_imports",
             ],
         },
     },
@@ -180,6 +185,11 @@ STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
 }
+
+# --- Uploaded files (imports). Never served over HTTP. ---------------------
+MEDIA_ROOT = env("HERALD_UPLOAD_DIR", str(BASE_DIR / "uploads"))
+HERALD_MAX_UPLOAD_MB = env_int("HERALD_MAX_UPLOAD_MB", 200)
+FILE_UPLOAD_PERMISSIONS = 0o640
 
 # --- Email ----------------------------------------------------------------
 # The SMTP server itself is configured in Settings > Email and stored in the database.

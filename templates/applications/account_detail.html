@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ account }}{% endblock %}
+{% block content %}
+<div class="small text-body-secondary"><a href="{% url 'cloud_accounts:list' %}">Cloud accounts</a></div>
+<h1 class="h3 mb-3">{{ account.get_provider_display }} <code>{{ account.account_id }}</code> <span class="fw-normal">{{ account.name }}</span></h1>
+<div class="row g-4">
+  <div class="col-xl-5">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">App ID</h2></div>
+      <div class="card-body">
+        <p>{% if account.application %}Belongs to <a href="{% url 'applications:detail' account.application.app_id %}">{{ account.application }}</a>{% if account.assigned_by %}, assigned by {{ account.assigned_by.email }} on {{ account.assigned_at|date:"j M Y" }}{% endif %}.{% else %}<span class="badge text-bg-warning">No App ID</span> Findings in this account that have no App ID of their own won't reach anyone.{% endif %}</p>
+        {% if can.cloud_accounts_assign %}
+        <form method="post" action="{% url 'cloud_accounts:assign' account.pk %}" novalidate>
+          {% csrf_token %}
+          {% include "_app_id_picker.html" with field=form.app_id %}
+          <button class="btn btn-primary btn-sm" type="submit">Save App ID</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <dl class="row small mb-0">
+          <dt class="col-5">Environment</dt><dd class="col-7">{{ account.environment|default:"—" }}</dd>
+          <dt class="col-5">Added</dt><dd class="col-7">{{ account.created_at|date:"j M Y" }} ({{ account.get_source_display }})</dd>
+          <dt class="col-5">Notes</dt><dd class="col-7">{{ account.notes|default:"—"|linebreaksbr }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-7">{% include "_history.html" %}</div>
+</div>
+{% endblock %}

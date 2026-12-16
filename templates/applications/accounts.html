@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Cloud accounts{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Cloud accounts</h1>
+  {% if can.cloud_accounts_assign %}<a class="btn btn-primary btn-sm" href="{% url 'cloud_accounts:create' %}"><i class="bi bi-plus-lg me-1"></i>Add cloud account</a>{% endif %}
+</div>
+{% if unassigned %}
+<div class="alert alert-warning py-2"><i class="bi bi-exclamation-triangle me-1"></i>{{ unassigned }} account{{ unassigned|pluralize }} {{ unassigned|pluralize:"has,have" }} no App ID. Their untagged findings won't reach anyone. <a href="?owner=unassigned">Show them</a></div>
+{% endif %}
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md"><input class="form-control form-control-sm" type="search" name="q" value="{{ q }}" placeholder="Account ID, name or App ID"></div>
+  <div class="col-md-2">
+    <select class="form-select form-select-sm" name="owner" aria-label="App ID">
+      <option value="">Assigned or not</option>
+      <option value="unassigned" {% if owner == 'unassigned' %}selected{% endif %}>No App ID</option>
+      <option value="assigned" {% if owner == 'assigned' %}selected{% endif %}>Has an App ID</option>
+    </select>
+  </div>
+  <div class="col-md-2">
+    <select class="form-select form-select-sm" name="provider" aria-label="Provider">
+      <option value="">Any provider</option>
+      {% for value, label in providers %}<option value="{{ value }}" {% if value == provider %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-auto d-flex gap-2">{% include "_page_size.html" %}<button class="btn btn-sm btn-outline-secondary" type="submit">Filter</button></div>
+</form>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light"><tr><th>Provider</th><th>Account</th><th>Name</th><th>Environment</th><th>App ID</th><th>Assigned</th></tr></thead>
+      <tbody>
+      {% for account in page %}
+        <tr>
+          <td>{{ account.get_provider_display }}</td>
+          <td><a href="{% url 'cloud_accounts:detail' account.pk %}"><code>{{ account.account_id }}</code></a></td>
+          <td class="small">{{ account.name|default:"—" }}</td>
+          <td class="small">{{ account.environment|default:"—" }}</td>
+          <td>{% if account.application %}<a href="{% url 'applications:detail' account.application.app_id %}">{{ account.application.app_id }}</a>{% else %}<span class="badge text-bg-warning">None</span>{% endif %}</td>
+          <td class="small text-body-secondary">{{ account.assigned_at|date:"j M Y"|default:"" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-center text-body-secondary py-4">No cloud accounts match. Salus imports add them automatically (Phase 2), or add one by hand.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "_pagination.html" %}
+{% endblock %}

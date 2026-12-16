@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from ninja import NinjaAPI, Schema
 
 from .auth import TokenAuth, UserSessionAuth
+from .directory import router as directory_router
 from .models import ApiToken
 
 api = NinjaAPI(
@@ -37,3 +38,6 @@ def me(request):
     if isinstance(caller, ApiToken):
         return {"kind": "token", "name": caller.name}
     return {"kind": "user", "name": caller.email, "role": caller.role}
+
+
+api.add_router("/", directory_router)

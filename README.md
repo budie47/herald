@@ -4,13 +4,13 @@ Application ownership and vulnerability notifications: Herald collects cloud fin
 (Qualys, matched to applications through CMDB), works out which application owns each one, and helps the team notify
 and follow up with the right people.
 
-This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch contains **Phase 0 (foundation)**.
+This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch contains **Phases 0 and 1**.
 
 | Phase | Status |
 |---|---|
 | 0. Foundation: sign-in, roles, users, email settings, audit log, API tokens, CI | Done |
-| 1. Applications, contacts, cloud accounts, CMDB import | Next |
-| 2. Cloud findings (Salus) | Planned |
+| 1. Applications, contacts, cloud accounts, CMDB import, read API | Done |
+| 2. Cloud findings (Salus) | Next |
 | 3. Server findings (Qualys) | Planned |
 | 4. Dashboards | Planned |
 | 5. Notifications and follow-ups | Planned |
@@ -43,21 +43,37 @@ in **Settings > Email**.
 | Service | Does |
 |---|---|
 | `db` | PostgreSQL 16. Data in the `db-data` volume |
+| (volume) `uploads` | Uploaded import files, shared by `web` and `worker` |
 | `web` | Gunicorn on port 8000. Runs migrations and `bootstrap` at start. Health check: `/healthz` |
-| `worker` | Background jobs (`manage.py procrastinate worker`): emails now, imports later |
+| `worker` | Background jobs (`manage.py procrastinate worker`): emails and imports |
 | `mailpit` | Development only (`COMPOSE_PROFILES=dev`) |
 
 ## Roles
 
-| Role | Can do (Phase 0) |
+| Role | Can do |
 |---|---|
-| Superadmin | Everything: users, roles, API tokens, settings, audit log |
-| Administrator | Email settings, audit log |
-| Operation | Sign in (more in later phases) |
-| User | Sign in (later: only their own applications) |
+| Superadmin | Everything: users, roles, API tokens, and all an Administrator can do |
+| Administrator | Register and edit applications and contacts, upload imports, email settings, audit log, and all Operation can do |
+| Operation | See all applications, servers and cloud accounts; set the App ID of cloud accounts and of servers CMDB gives none |
+| User | See only applications where their email is a contact, with their servers and cloud accounts |
 
 All permission checks go through [`apps/accounts/roles.py`](apps/accounts/roles.py). **Settings > Roles** shows the
 same table.
+
+## Imports
+
+**Imports** (Administrators) takes a CSV, .xlsx or .xlsm file. The worker reads it and shows a preview: new, updated
+(with each change), unchanged and rejected rows, with a CSV of rejected rows and their reasons. Nothing changes until
+you click **Apply**; **Discard** removes the file. One import of each kind can be open at a time, and a preview made
+before another import was applied must be uploaded again.
+
+**CMDB servers** (Phase 1): one row per server, matched by `name` (capitals ignored). `u_id` is the App ID.
+- CMDB's App ID always wins. A server CMDB gives no App ID can be assigned one in Herald, and keeps it until CMDB
+  gives it one.
+- App IDs not yet in Herald are registered, without contacts. Add their support team on the application page.
+- A row with more than one App ID (`/`, `,`, `;` or a space) is rejected. Rows with the same name are counted once if
+  identical and rejected if they differ.
+- Servers missing from a file are left as they are; CMDB's operational status marks retired ones.
 
 ## Sign-in and passwords
 
@@ -76,6 +92,17 @@ Interactive documentation: `/api/v1/docs` (signed-in users). Other systems use a
 ```bash
 curl -H "Authorization: Bearer hrd_..." http://localhost:8000/api/v1/me
 ```
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/v1/applications?q=` | Applications with their contacts |
+| `GET /api/v1/applications/{app_id}` | One application, its cloud accounts and server count |
+| `GET /api/v1/servers?q=&app_id=&os=&environment=&status=active\|retired` | Servers from CMDB |
+| `GET /api/v1/servers/{name}` | One server with every CMDB column |
+| `GET /api/v1/cloud-accounts?app_id=&provider=&assigned=` | Cloud accounts |
+
+Lists are paged: `?page=2&page_size=500` (100 by default, 500 at most). A token sees everything; a signed-in user sees
+the same as on the pages.
 
 Tokens are shown once and stored only as a SHA-256 hash. They can expire and be revoked, and their last use is
 recorded.

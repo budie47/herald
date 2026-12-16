@@ -1,0 +1,1 @@
+{% for app in apps %}<option value="{{ app.app_id }}">{{ app.name|default:app.app_id }}</option>{% endfor %}

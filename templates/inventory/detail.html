@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ server.name }}{% endblock %}
+{% block content %}
+<div class="small text-body-secondary"><a href="{% url 'inventory:list' %}">Servers</a></div>
+<h1 class="h3 mb-1">{{ server.name }}</h1>
+<div class="mb-3">{% if server.is_retired %}<span class="badge text-bg-secondary">{{ server.operational_status|default:"Retired" }}</span>{% else %}<span class="badge text-bg-success">{{ server.operational_status|default:"Active" }}</span>{% endif %} <span class="small text-body-secondary">{{ server.sys_class }}</span></div>
+<div class="row g-4">
+  <div class="col-xl-5">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">App ID</h2></div>
+      <div class="card-body">
+        {% if server.application %}
+          <p class="mb-2"><a href="{% url 'applications:detail' server.application.app_id %}">{{ server.application }}</a>
+          <span class="small text-body-secondary">({{ server.get_app_source_display }}{% if server.app_source == 'manual' and server.assigned_by %} by {{ server.assigned_by.email }}{% endif %})</span></p>
+        {% else %}
+          <p class="mb-2"><span class="badge text-bg-warning">No App ID</span> CMDB has none for this server.</p>
+        {% endif %}
+        {% if server.app_source == 'cmdb' %}
+          <p class="small text-body-secondary mb-0">CMDB's App ID always wins. To change it, change <code>u_id</code> in CMDB.</p>
+        {% elif can.servers_assign %}
+          <form method="post" action="{% url 'inventory:assign' server.pk %}" novalidate>
+            {% csrf_token %}
+            {% include "_app_id_picker.html" with field=form.app_id %}
+            <button class="btn btn-primary btn-sm" type="submit">Save App ID</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Details</h2></div>
+      <div class="card-body">
+        <dl class="row small mb-0">
+          <dt class="col-5">IP addresses</dt><dd class="col-7">{{ server.ip_addresses|join:", "|default:"—" }}</dd>
+          <dt class="col-5">FQDN</dt><dd class="col-7">{{ server.fqdn|default:"—" }}</dd>
+          <dt class="col-5">CI ID</dt><dd class="col-7">{{ server.ci_id|default:"—" }}</dd>
+          <dt class="col-5">Environment</dt><dd class="col-7">{{ server.environment|default:"—" }}</dd>
+          <dt class="col-5">OS</dt><dd class="col-7">{{ server.os|default:"—" }} {{ server.os_version }}</dd>
+          <dt class="col-5">Hosting</dt><dd class="col-7">{{ server.hosting_model|default:"—" }}</dd>
+          <dt class="col-5">Location</dt><dd class="col-7">{{ server.location|default:"—" }}</dd>
+          <dt class="col-5">Assignment group</dt><dd class="col-7">{{ server.assignment_group|default:"—" }}</dd>
+          <dt class="col-5">Owned by</dt><dd class="col-7">{{ server.owned_by|default:"—" }}</dd>
+          <dt class="col-5">Managed by</dt><dd class="col-7">{{ server.managed_by|default:"—" }}</dd>
+          <dt class="col-5">Last CMDB import</dt><dd class="col-7">{% if server.last_import %}<a href="{% url 'ingest:detail' server.last_import.pk %}">{{ server.last_import.applied_at|date:"j M Y" }}</a>{% else %}—{% endif %}</dd>
+        </dl>
+      </div>
+    </div>
+    {% include "_history.html" %}
+  </div>
+  <div class="col-xl-7">
+    <div class="card shadow-sm">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">All CMDB columns</h2></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0 small">
+          <tbody>
+          {% for column, value in server.attributes.items %}
+            <tr><th class="text-body-secondary fw-normal w-25">{{ column }}</th><td>{{ value }}</td></tr>
+          {% empty %}
+            <tr><td class="text-body-secondary">Nothing from CMDB yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

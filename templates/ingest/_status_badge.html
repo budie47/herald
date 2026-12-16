@@ -1,0 +1,5 @@
+{% if run.status == 'applied' %}<span class="badge text-bg-success">{{ run.get_status_display }}</span>
+{% elif run.status == 'preview' %}<span class="badge text-bg-warning">{{ run.get_status_display }}</span>
+{% elif run.status == 'failed' %}<span class="badge text-bg-danger">{{ run.get_status_display }}</span>
+{% elif run.status == 'discarded' %}<span class="badge text-bg-secondary">{{ run.get_status_display }}</span>
+{% else %}<span class="badge text-bg-info">{{ run.get_status_display }}</span>{% endif %}

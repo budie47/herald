@@ -1,0 +1,13 @@
+<div class="card shadow-sm">
+  <div class="card-header bg-body"><h2 class="h6 mb-0">History</h2></div>
+  <ul class="list-group list-group-flush small">
+    {% for event in history %}
+    <li class="list-group-item">
+      <span class="text-body-secondary">{{ event.created_at|date:"j M Y H:i" }}</span> · {{ event.actor_label|default:"system" }} · <code>{{ event.action }}</code>
+      {% for key, value in event.details.items %}<span class="text-body-secondary"> {{ key }}: {{ value }}</span>{% endfor %}
+    </li>
+    {% empty %}
+    <li class="list-group-item text-body-secondary">Nothing recorded yet.</li>
+    {% endfor %}
+  </ul>
+</div>

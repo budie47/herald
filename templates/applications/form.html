@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{% if creating %}Register application{% else %}Edit {{ app.app_id }}{% endif %}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">{% if creating %}Register application{% else %}Edit {{ app.app_id }}{% endif %}</h1>
+<div class="card shadow-sm col-xl-7">
+  <div class="card-body">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include "_form_errors.html" %}
+      {% if form.app_id %}{% include "_field.html" with field=form.app_id %}{% endif %}
+      {% include "_field.html" with field=form.name %}
+      <div class="row">
+        <div class="col-md-6">{% include "_field.html" with field=form.service %}</div>
+        <div class="col-md-6">{% include "_field.html" with field=form.portfolio %}</div>
+        <div class="col-md-6">{% include "_field.html" with field=form.service_area %}</div>
+        <div class="col-md-6">{% include "_field.html" with field=form.data_classification %}</div>
+      </div>
+      {% include "_field.html" with field=form.notes %}
+      <button class="btn btn-primary" type="submit">{% if creating %}Register{% else %}Save{% endif %}</button>
+      <a class="btn btn-link" href="{% if app %}{% url 'applications:detail' app.app_id %}{% else %}{% url 'applications:list' %}{% endif %}">Cancel</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

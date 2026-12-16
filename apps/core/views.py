@@ -119,7 +119,17 @@ def audit_log(request):
     if end:
         events = events.filter(created_at__lte=timezone.make_aware(datetime.combine(end, time.max), tz))
     page = Paginator(events, 50).get_page(request.GET.get("page"))
-    prefixes = ["auth.", "user.", "settings.", "api_token."]
+    prefixes = [
+        "auth.",
+        "user.",
+        "settings.",
+        "api_token.",
+        "application.",
+        "contact.",
+        "cloud_account.",
+        "server.",
+        "import.",
+    ]
     context = {
         "page": page,
         "q": q,

@@ -61,3 +61,8 @@ def smtp(db):
     site.smtp_sender = "herald@example.com"
     site.save()
     return site
+
+
+@pytest.fixture(autouse=True)
+def upload_dir(settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path / "uploads"
