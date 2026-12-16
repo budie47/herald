@@ -311,3 +311,13 @@ def qualys_upload(rows, name="qualys.xlsx"):
 
 def import_qualys(rows, user):
     return apply(read(qualys_upload(rows), user, kind="qualys"), user)
+
+
+def make_token(created_by=None, scopes=None, account=None, **account_fields):
+    """A service account (made unless given) and a token for it. Returns the raw key; all scopes unless given."""
+    from apps.api.models import ApiToken, ServiceAccount
+
+    if account is None:
+        account_fields.setdefault("name", f"System {ServiceAccount.objects.count() + 1}")
+        account = ServiceAccount.objects.create(created_by=created_by, **account_fields)
+    return ApiToken.issue(service_account=account, name="sync", created_by=created_by, scopes=scopes)[1]

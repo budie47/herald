@@ -255,6 +255,9 @@ def rematch_hosts():
             host.server_id, host.match_method, host.match_note = server_id, method, note
             changed.append(host)
     QualysHost.objects.bulk_update(changed, ["server", "match_method", "match_note"], batch_size=BATCH)
+    from .services import touch_server_findings
+
+    touch_server_findings(host_ids=[h.pk for h in changed])
     return len(changed)
 
 
@@ -532,7 +535,7 @@ class QualysAdapter(Adapter):
             h.qualys_id: h
             for h in QualysHost.objects.filter(qualys_id__in=run.records.filter(kind="host").values("key"))
         }
-        created, changed = [], []
+        created, changed, moved = [], [], []
         for record in run.records.filter(kind="host"):
             data = record.data
             host = existing.get(record.key)
@@ -541,12 +544,15 @@ class QualysAdapter(Adapter):
                 created.append(host)
             else:
                 changed.append(host)
+            server_before = host.server_id
             for f in ["name", "ipv4", "ipv6", "os", "tags", "critical_score"]:
                 setattr(host, f, data[f])
             seen = from_stamp(data["last_seen"])
             host.last_seen = max(filter(None, [host.last_seen, seen]))
             if host.match_method != MatchMethod.MANUAL:
                 host.server_id, host.match_method, host.match_note = index.match(host.name, host.ipv4)
+            if host.pk and host.server_id != server_before:
+                moved.append(host.pk)
             existing[record.key] = host
         QualysHost.objects.bulk_create(created, batch_size=BATCH)
         QualysHost.objects.bulk_update(
@@ -565,6 +571,9 @@ class QualysAdapter(Adapter):
             ],
             batch_size=BATCH,
         )
+        from .services import touch_server_findings
+
+        touch_server_findings(host_ids=moved)
         return {k: h.pk for k, h in existing.items()}
 
     def _apply_vulnerabilities(self, run):

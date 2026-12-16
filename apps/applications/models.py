@@ -31,6 +31,7 @@ class Application(models.Model):
 
     class Meta:
         ordering = ["app_id"]
+        indexes = [models.Index(fields=["updated_at", "id"], name="application_updated")]
         constraints = [
             models.UniqueConstraint(
                 Upper("app_id"),
@@ -107,9 +108,11 @@ class CloudAccount(models.Model):
     # Organisation columns from the latest Salus import (CSB ID, CMS, function, firm, country).
     attributes = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["provider", "account_id"]
+        indexes = [models.Index(fields=["updated_at", "id"], name="cloudaccount_updated")]
         constraints = [
             models.UniqueConstraint(fields=["provider", "account_id"], name="cloud_account_unique"),
         ]

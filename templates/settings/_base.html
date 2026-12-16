@@ -11,7 +11,7 @@
       <a class="nav-link {% if current == 'users' or current == 'user_create' or current == 'user_edit' %}active{% endif %}" href="{% url 'settings:users' %}"><i class="bi bi-people me-2"></i>Users</a>
       <a class="nav-link {% if current == 'roles' %}active{% endif %}" href="{% url 'settings:roles' %}"><i class="bi bi-shield-check me-2"></i>Roles</a>
       {% endif %}
-      {% if can.api_tokens_manage %}<a class="nav-link {% if current == 'api_tokens' %}active{% endif %}" href="{% url 'settings:api_tokens' %}"><i class="bi bi-key me-2"></i>API tokens</a>{% endif %}
+      {% if can.service_accounts_manage %}<a class="nav-link {% if current == 'service_accounts' or current == 'service_account' or current == 'api_token_create' %}active{% endif %}" href="{% url 'settings:service_accounts' %}"><i class="bi bi-key me-2"></i>Service accounts</a>{% endif %}
       {% if can.audit_view %}<a class="nav-link {% if current == 'audit' %}active{% endif %}" href="{% url 'settings:audit' %}"><i class="bi bi-journal-text me-2"></i>Audit log</a>{% endif %}
     </nav>
   </div>

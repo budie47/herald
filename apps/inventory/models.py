@@ -52,7 +52,10 @@ class Server(models.Model):
 
     class Meta:
         ordering = ["name_key"]
-        indexes = [GinIndex(fields=["ip_addresses"], name="server_ips_gin")]
+        indexes = [
+            GinIndex(fields=["ip_addresses"], name="server_ips_gin"),
+            models.Index(fields=["updated_at", "id"], name="server_updated"),
+        ]
 
     def __str__(self):
         return self.name

@@ -129,4 +129,4 @@ def test_user_search_filters_and_returns_partial_for_htmx(superadmin):
 
 def test_roles_page_lists_capabilities(superadmin):
     body = signed_in(superadmin).get(reverse("settings:roles")).content.decode()
-    assert "Create and revoke API tokens" in body
+    assert "Manage service accounts and their API tokens" in body

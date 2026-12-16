@@ -4,6 +4,8 @@
 .env
 .claude
 docs
+# The published API schema is checked by the tests.
+!docs/api
 staticfiles
 **/__pycache__
 .pytest_cache

@@ -2,14 +2,16 @@
 
 from datetime import date, datetime
 
-from ninja import Field, Router, Schema
+from ninja import Field, Schema
 
 from apps.dashboard.models import Owner, Source
 from apps.dashboard.selectors import dashboard
 
-from .directory import _is_token
+from .common import ScopedRouter, caller, requires
+from .errors import ERRORS
+from .models import Scope
 
-router = Router(tags=["dashboard"])
+router = ScopedRouter(tags=["dashboard"])
 
 
 class SeverityOpen(Schema):
@@ -53,9 +55,14 @@ class DashboardOut(Schema):
     weekly: list[WeekFlow]
 
 
-@router.get("/dashboard", response=DashboardOut, summary="Dashboard totals for cloud or server findings")
+@router.get(
+    "/dashboard",
+    response={200: DashboardOut, **ERRORS},
+    summary="Dashboard totals for cloud or server findings",
+)
+@requires(Scope.FINDINGS)
 def get_dashboard(request, source: Source = Source.CLOUD, app_id: str = ""):
-    data = dashboard(None if _is_token(request) else request.auth, source, app_id=app_id)
+    data = dashboard(caller(request), source, app_id=app_id)
     k = data["kpis"]
     return {
         "source": source,

@@ -4,7 +4,6 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.api.models import ApiToken
 from apps.applications.models import Application
 from apps.core.models import AuditEvent, SiteSettings
 from apps.dashboard import services
@@ -13,7 +12,16 @@ from apps.dashboard.selectors import dashboard
 from apps.findings.models import ServerFinding
 
 from .conftest import make_user, queued, signed_in
-from .factories import import_qualys, import_salus, make_app, make_contact, make_server, qualys_row, salus_row
+from .factories import (
+    import_qualys,
+    import_salus,
+    make_app,
+    make_contact,
+    make_server,
+    make_token,
+    qualys_row,
+    salus_row,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -334,7 +342,7 @@ def test_refresh_button(administrator, operation, jobs, django_capture_on_commit
 
 def test_api(client, superadmin, cloud, servers):
     services.refresh()
-    token = ApiToken.issue(name="EoL", created_by=superadmin)[1]
+    token = make_token(superadmin)
     headers = {"Authorization": f"Bearer {token}"}
     data = client.get("/api/v1/dashboard", {"source": "server"}, headers=headers).json()
     assert (data["open"], data["past_slo"], data["known_exploited"]) == (4, 1, 1)

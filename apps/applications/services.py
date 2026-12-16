@@ -25,7 +25,7 @@ def create_application(*, actor, app_id, request=None, **fields):
     app.save()
     # Findings whose Salus App ID was this one (say it was deleted and is registered again) belong to it again.
     CloudFinding.objects.filter(salus_app_id__iexact=app.app_id, application__isnull=True).update(
-        application=app, app_source=FindingAppSource.FINDING
+        application=app, app_source=FindingAppSource.FINDING, updated_at=timezone.now()
     )
     request_refresh()
     audit.record("application.created", actor=actor, target=app, request=request)
@@ -49,10 +49,16 @@ def update_application(*, actor, application, request=None, **fields):
 
 @transaction.atomic
 def delete_application(*, actor, application, request=None):
-    servers = application.servers.count()
-    accounts = application.cloud_accounts.count()
+    from apps.findings.services import touch_server_findings
+
+    now = timezone.now()
+    server_ids = list(application.servers.values_list("pk", flat=True))
+    # They lose their App ID when the application goes: give them a new updated_at for API syncs.
+    servers = application.servers.update(updated_at=now)
+    accounts = application.cloud_accounts.update(updated_at=now)
+    touch_server_findings(server_ids=server_ids)
     findings = CloudFinding.objects.filter(application=application).update(
-        application=None, app_source=FindingAppSource.NONE
+        application=None, app_source=FindingAppSource.NONE, updated_at=now
     )
     request_refresh()
     audit.record(
@@ -126,7 +132,7 @@ def assign_cloud_account(*, actor, account, app_id, request=None):
     account.application = application
     account.assigned_by = actor
     account.assigned_at = timezone.now()
-    account.save(update_fields=["application", "assigned_by", "assigned_at"])
+    account.save(update_fields=["application", "assigned_by", "assigned_at", "updated_at"])
     # Findings without an App ID of their own follow the account.
     moved = (
         CloudFinding.objects.filter(account=account)
@@ -134,6 +140,7 @@ def assign_cloud_account(*, actor, account, app_id, request=None):
         .update(
             application=application,
             app_source=FindingAppSource.ACCOUNT if application else FindingAppSource.NONE,
+            updated_at=timezone.now(),
         )
     )
     request_refresh()

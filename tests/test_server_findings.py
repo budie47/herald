@@ -1,11 +1,10 @@
 import pytest
 from django.urls import reverse
 
-from apps.api.models import ApiToken
 from apps.findings.models import QualysHost, ServerFinding
 
 from .conftest import make_user, signed_in
-from .factories import import_qualys, make_app, make_contact, make_server, qualys_row
+from .factories import import_qualys, make_app, make_contact, make_server, make_token, qualys_row
 
 pytestmark = pytest.mark.django_db
 
@@ -107,7 +106,7 @@ def test_detail_server_and_application_pages(operation, findings):
 
 @pytest.fixture
 def token(superadmin):
-    return ApiToken.issue(name="EoL", created_by=superadmin)[1]
+    return make_token(superadmin)
 
 
 def api(client, path, token, **params):
@@ -116,8 +115,8 @@ def api(client, path, token, **params):
 
 def test_api(client, token, findings):
     data = api(client, "/server-findings", token).json()
-    assert data["count"] == 3
-    first = data["items"][0]
+    assert len(data["items"]) == 3
+    first = next(f for f in data["items"] if f["qid"] == 100)
     assert (first["qid"], first["severity"], first["app_id"], first["server"], first["kev"]) == (
         100,
         "Critical",
@@ -126,7 +125,7 @@ def test_api(client, token, findings):
         True,
     )
     assert api(client, "/server-findings", token, owner="unmatched").json()["items"][0]["server"] is None
-    assert api(client, "/server-findings", token, os="2022").json()["count"] == 3
+    assert len(api(client, "/server-findings", token, os="2022").json()["items"]) == 3
     summary = api(client, "/server-findings/summary", token, app_id="APP-MINE").json()
     assert summary["open"] == 1
     detail = api(client, f"/server-findings/{first['id']}", token).json()
@@ -135,4 +134,4 @@ def test_api(client, token, findings):
 
 def test_api_scopes_signed_in_users(findings):
     client = signed_in(make_user(email="nobody@example.com"))
-    assert client.get("/api/v1/server-findings").json()["count"] == 0
+    assert client.get("/api/v1/server-findings").json()["items"] == []

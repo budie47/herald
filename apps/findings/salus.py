@@ -589,12 +589,17 @@ class SalusAdapter(Adapter):
                 created.append(account)
                 existing[record.key] = account
                 continue
+            before = (account.name, account.environment, account.attributes)
             account.name = account.name or data["name"][:200]
             account.environment = account.environment or data["environment"][:50]
             account.attributes = {**account.attributes, **data["attributes"]}
-            changed.append(account)
+            if (account.name, account.environment, account.attributes) != before:
+                account.updated_at = timezone.now()
+                changed.append(account)
         CloudAccount.objects.bulk_create(created, batch_size=BATCH)
-        CloudAccount.objects.bulk_update(changed, ["name", "environment", "attributes"], batch_size=BATCH)
+        CloudAccount.objects.bulk_update(
+            changed, ["name", "environment", "attributes", "updated_at"], batch_size=BATCH
+        )
         summary["accounts_created"] = len(created)
         return {k: (a.pk, a.application_id) for k, a in existing.items()}
 
@@ -618,20 +623,27 @@ class SalusAdapter(Adapter):
                         setattr(app, k, v)
                     app.save(update_fields=[*blanks, "updated_at"])
             if not app.contacts_managed_in_herald:
-                contacts_set += self._sync_contacts(app, data["contacts"])
+                added, removed = self._sync_contacts(app, data["contacts"])
+                contacts_set += added
+                if added or removed:
+                    # Contacts are part of the application in the API: a sync with updated_since must see it.
+                    Application.objects.filter(pk=app.pk).update(updated_at=timezone.now())
         summary["applications_created"] = len(created)
         summary["created_app_ids"] = created[:LIST_LIMIT]
         summary["contacts_added"] = contacts_set
         return {k: a.pk for k, a in apps.items()}
 
     def _sync_contacts(self, app, contacts):
-        """Make the Salus contacts of each role in the file match it. Contacts added in Herald stay."""
-        added = 0
+        """Make the Salus contacts of each role in the file match it. Contacts added in Herald stay.
+
+        Returns how many contacts were (added, removed)."""
+        added = removed = 0
         for role, emails in contacts.items():
             current = {c.email: c for c in app.contacts.filter(role=role, source__in=[AppRecordSource.SALUS])}
             for email, contact in current.items():
                 if email not in emails:
                     contact.delete()
+                    removed += 1
             existing = set(app.contacts.filter(role=role).values_list("email", flat=True))
             new = [
                 Contact(application=app, role=role, email=email, source=AppRecordSource.SALUS)
@@ -640,7 +652,7 @@ class SalusAdapter(Adapter):
             ]
             Contact.objects.bulk_create(new)
             added += len(new)
-        return added
+        return added, removed
 
     def _apply_vulnerabilities(self, run):
         records = list(run.records.filter(kind="vulnerability").values_list("key", "data"))
@@ -753,4 +765,9 @@ class SalusAdapter(Adapter):
             for start in range(0, len(ids), BATCH):
                 CloudFinding.objects.filter(
                     pk__in=ids[start : start + BATCH], status=FindingStatus.OPEN
-                ).update(status=FindingStatus.REMEDIATED, remediated_on=from_iso(day), remediated_import=run)
+                ).update(
+                    status=FindingStatus.REMEDIATED,
+                    remediated_on=from_iso(day),
+                    remediated_import=run,
+                    updated_at=timezone.now(),
+                )

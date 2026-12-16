@@ -13,6 +13,8 @@ import ipaddress
 import re
 from collections import defaultdict
 
+from django.utils import timezone
+
 from apps.applications.models import Application, Source, validate_app_id
 from apps.ingest.adapters import Adapter
 from apps.ingest.models import RowAction, StagedRow
@@ -230,7 +232,8 @@ class CmdbAdapter(Adapter):
                 name_key__in=[k.lower() for k in rows.values_list("key", flat=True)]
             )
         }
-        to_create, to_update = [], []
+        to_create, to_update, owner_changed = [], [], []
+        now = timezone.now()
         for row in rows.iterator(chunk_size=BATCH):
             data = row.data
             server = servers.get(data["name"].lower())
@@ -242,7 +245,9 @@ class CmdbAdapter(Adapter):
                 to_update.append(server)
                 continue
             else:
+                server.updated_at = now
                 to_update.append(server)
+            app_before = server.application_id
             server.name = data["name"]
             for f in FIELDS:
                 setattr(server, f, data[f])
@@ -255,6 +260,8 @@ class CmdbAdapter(Adapter):
             elif server.app_source == AppSource.CMDB:
                 server.application = None
                 server.app_source = AppSource.NONE
+            if server.pk and server.application_id != app_before:
+                owner_changed.append(server.pk)
 
         Server.objects.bulk_create(to_create, batch_size=BATCH)
         update_fields = [
@@ -264,9 +271,13 @@ class CmdbAdapter(Adapter):
             "app_source",
             "attributes",
             "last_import",
+            "updated_at",
             *FIELDS,
         ]
         Server.objects.bulk_update(to_update, update_fields, batch_size=BATCH)
+        from apps.findings.services import touch_server_findings
+
+        touch_server_findings(server_ids=owner_changed)
         summary["applications_created"] = len(created_apps)
         summary["created_app_ids"] = created_apps
         # Qualys hosts are matched to CMDB servers by name or IP; the servers may have just changed.

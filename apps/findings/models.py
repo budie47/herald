@@ -135,6 +135,8 @@ class CloudFinding(models.Model):
             models.Index(fields=["application", "status", "severity"], name="cloudfinding_app_status"),
             models.Index(fields=["account", "asset_id", "status"], name="cloudfinding_asset_status"),
             models.Index(fields=["status", "slo_date"], name="cloudfinding_status_slo"),
+            # API v1 incremental sync: ?updated_since= pages in (updated_at, id) order.
+            models.Index(fields=["updated_at", "id"], name="cloudfinding_updated"),
         ]
 
     def __str__(self):
@@ -247,6 +249,7 @@ class ServerFinding(models.Model):
         indexes = [
             models.Index(fields=["status", "severity"], name="serverfinding_status_sev"),
             models.Index(fields=["host", "status"], name="serverfinding_host_status"),
+            models.Index(fields=["updated_at", "id"], name="serverfinding_updated"),
         ]
 
     def __str__(self):

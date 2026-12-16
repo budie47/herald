@@ -1,10 +1,9 @@
-"""Read endpoints for findings. Tokens see everything; signed-in users see their applications' findings."""
+"""Read endpoints for findings. Tokens with findings:read see everything; signed-in users see their applications'
+findings."""
 
 from datetime import date, datetime
 
-from django.shortcuts import get_object_or_404
-from ninja import Field, Query, Router, Schema
-from ninja.pagination import paginate
+from ninja import Field, Query, Schema
 
 from apps.findings import policy
 from apps.findings.models import FindingStatus, Severity
@@ -16,13 +15,15 @@ from apps.findings.selectors import (
     visible_server_findings,
 )
 
-from .directory import Page, _is_token
+from .common import PageParams, ScopedRouter, SyncFilter, caller, keyset, page_of, requires
+from .errors import ERRORS, not_found
+from .models import Scope
 
-router = Router(tags=["cloud findings"])
+router = ScopedRouter(tags=["cloud findings"])
 
 
 def _findings(request):
-    qs = visible_cloud_findings(None if _is_token(request) else request.auth)
+    qs = visible_cloud_findings(caller(request))
     return qs.select_related("vulnerability", "application", "account")
 
 
@@ -51,12 +52,13 @@ class CloudFindingOut(Schema):
     fixed_version: str
     os: str
     os_version: str
-    os_end_of_life: date | None
+    os_end_of_life: date | None = Field(description="From Salus 'End of Life'")
     first_seen: date
     last_seen: date
     slo_date: date | None
     remediated_on: date | None
     reopened_on: date | None
+    updated_at: datetime
 
     @staticmethod
     def resolve_severity(obj):
@@ -102,22 +104,33 @@ class CloudFindingDetailOut(CloudFindingOut):
         return obj.vulnerability.link
 
 
-class CloudFindingFilters(Schema):
+class CloudFindingFilters(SyncFilter):
     q: str = Field("", description="CVE, package, image, repository, cluster, asset or Alert ID")
     status: str = Field("open", description="'open', 'remediated' or 'all'")
     severity: str = Field("", description="5 Critical, 4 High, 3 Medium, 2 Low, 1 Info")
     app_id: str = ""
-    account: str = Field("", description="Cloud account ID")
+    account: str = Field("", description="Cloud account ID (AWS account or Azure subscription)")
+    provider: str = Field("", description="aws, azure, gcp or other")
     asset_type: str = Field("", description="Deployed Image, Host or Serverless")
+    asset_id: str = Field("", description="Exact asset ID")
+    os: str = Field("", description="Part of the asset's OS name, e.g. 'Ubuntu'")
+    eol_before: date | None = Field(None, description="OS end of life on or before this date (e.g. today)")
     owner: str = Field("", description="'unassigned' or 'assigned'")
     slo: str = Field("", description="'overdue' for open findings past their SLO date")
     seen: str = Field("", description="'not_seen' for open findings the scanner hasn't reported recently")
 
 
-@router.get("/cloud-findings", response=list[CloudFindingOut], summary="List cloud findings (Salus)")
-@paginate(Page)
-def list_cloud_findings(request, filters: Query[CloudFindingFilters]):
-    return filter_cloud_findings(_findings(request), **filters.dict()).order_by("-severity", "slo_date", "id")
+@router.get(
+    "/cloud-findings",
+    response={200: page_of(CloudFindingOut), **ERRORS},
+    summary="List cloud findings (Salus)",
+    description="Open findings unless `status` says otherwise. For a sync, use `status=all` with `updated_since`: "
+    "a finding that is remediated, reopened or moves to another App ID gets a new `updated_at`.",
+)
+@requires(Scope.FINDINGS)
+def list_cloud_findings(request, filters: Query[CloudFindingFilters], page: Query[PageParams]):
+    qs = filter_cloud_findings(_findings(request), **filters.dict(exclude={"updated_since"}))
+    return keyset(qs, page, filters.updated_since)
 
 
 class SeverityCount(Schema):
@@ -131,9 +144,16 @@ class CloudSummaryOut(Schema):
     by_severity: list[SeverityCount]
 
 
-@router.get("/cloud-findings/summary", response=CloudSummaryOut, summary="Open cloud findings by severity")
-def cloud_findings_summary(request, app_id: str = "", account: str = ""):
-    qs = filter_cloud_findings(_findings(request), status=FindingStatus.OPEN, app_id=app_id, account=account)
+@router.get(
+    "/cloud-findings/summary",
+    response={200: CloudSummaryOut, **ERRORS},
+    summary="Open cloud findings by severity",
+)
+@requires(Scope.FINDINGS)
+def cloud_findings_summary(request, app_id: str = "", account: str = "", asset_id: str = ""):
+    qs = filter_cloud_findings(
+        _findings(request), status=FindingStatus.OPEN, app_id=app_id, account=account, asset_id=asset_id
+    )
     counts = open_counts(qs)
     return {
         "open": counts["total"],
@@ -142,18 +162,26 @@ def cloud_findings_summary(request, app_id: str = "", account: str = ""):
     }
 
 
-@router.get("/cloud-findings/{path:alert_id}", response=CloudFindingDetailOut, summary="One cloud finding")
+@router.get(
+    "/cloud-findings/{path:alert_id}",
+    response={200: CloudFindingDetailOut, **ERRORS},
+    summary="One cloud finding by Salus Alert ID",
+)
+@requires(Scope.FINDINGS)
 def get_cloud_finding(request, alert_id: str):
-    return get_object_or_404(_findings(request), alert_id=alert_id)
+    finding = _findings(request).filter(alert_id=alert_id).first()
+    if finding is None:
+        raise not_found(f"No cloud finding with Alert ID {alert_id}.")
+    return finding
 
 
 # Server findings (Qualys) --------------------------------------------------------------------------------------
 
-server_router = Router(tags=["server findings"])
+server_router = ScopedRouter(tags=["server findings"])
 
 
 def _server_findings(request):
-    qs = visible_server_findings(None if _is_token(request) else request.auth)
+    qs = visible_server_findings(caller(request))
     return policy.with_server_due(qs).select_related("vulnerability", "host__server__application")
 
 
@@ -167,6 +195,7 @@ class ServerFindingOut(Schema):
     detection_type: str
     app_id: str | None
     server: str | None = Field(description="CMDB server name; null when the Qualys host isn't matched")
+    ci_id: str | None = Field(description="The CMDB server's CI ID")
     qualys_host: str
     qualys_asset_id: str
     ipv4: str
@@ -181,6 +210,7 @@ class ServerFindingOut(Schema):
     remediated_on: datetime | None
     reopened_on: datetime | None
     slo_due: datetime | None = Field(description="First detected + the SLO days for its severity (Settings)")
+    updated_at: datetime
 
     @staticmethod
     def resolve_qid(obj):
@@ -202,6 +232,10 @@ class ServerFindingOut(Schema):
     @staticmethod
     def resolve_server(obj):
         return obj.host.server.name if obj.host.server_id else None
+
+    @staticmethod
+    def resolve_ci_id(obj):
+        return obj.host.server.ci_id if obj.host.server_id else None
 
     @staticmethod
     def resolve_qualys_host(obj):
@@ -260,13 +294,15 @@ class ServerFindingDetailOut(ServerFindingOut):
         return obj.vulnerability.threat_flags
 
 
-class ServerFindingFilters(Schema):
+class ServerFindingFilters(SyncFilter):
     q: str = Field("", description="QID, title, server, Qualys host or IPv4")
     status: str = Field("open", description="'open', 'remediated' or 'all'")
     severity: str = Field("", description="5 Critical, 4 High, 3 Medium, 2 Low, 1 Info")
     detection_type: str = Field("", description="'confirmed', 'potential' or 'information'")
     app_id: str = ""
     server: str = Field("", description="CMDB server name")
+    hostname: str = Field("", description="CMDB name, FQDN, name without domain, or Qualys host name")
+    ci_id: str = Field("", description="CMDB CI ID of the server")
     os: str = Field("", description="Part of the operating system name, e.g. 'Windows Server 2012'")
     owner: str = Field(
         "", description="'unmatched' (host not matched to CMDB) or 'no_app' (server without App ID)"
@@ -277,36 +313,55 @@ class ServerFindingFilters(Schema):
 
 
 @server_router.get(
-    "/server-findings", response=list[ServerFindingOut], summary="List server findings (Qualys)"
+    "/server-findings",
+    response={200: page_of(ServerFindingOut), **ERRORS},
+    summary="List server findings (Qualys)",
+    description="Open findings unless `status` says otherwise. For a sync, use `status=all` with `updated_since`: "
+    "a finding that is fixed, reopened or moves to another server or App ID gets a new `updated_at`.",
 )
-@paginate(Page)
-def list_server_findings(request, filters: Query[ServerFindingFilters]):
-    return filter_server_findings(_server_findings(request), **filters.dict()).order_by(
-        "-severity", "-qds", "id"
-    )
+@requires(Scope.FINDINGS)
+def list_server_findings(request, filters: Query[ServerFindingFilters], page: Query[PageParams]):
+    qs = filter_server_findings(_server_findings(request), **filters.dict(exclude={"updated_since"}))
+    return keyset(qs, page, filters.updated_since)
 
 
 class ServerSummaryOut(Schema):
     open: int
+    past_slo: int
     by_severity: list[SeverityCount]
 
 
 @server_router.get(
-    "/server-findings/summary", response=ServerSummaryOut, summary="Open server findings by severity"
+    "/server-findings/summary",
+    response={200: ServerSummaryOut, **ERRORS},
+    summary="Open server findings by severity",
 )
-def server_findings_summary(request, app_id: str = "", server: str = ""):
+@requires(Scope.FINDINGS)
+def server_findings_summary(request, app_id: str = "", server: str = "", hostname: str = "", ci_id: str = ""):
     qs = filter_server_findings(
-        _server_findings(request), status=FindingStatus.OPEN, app_id=app_id, server=server
+        _server_findings(request),
+        status=FindingStatus.OPEN,
+        app_id=app_id,
+        server=server,
+        hostname=hostname,
+        ci_id=ci_id,
     )
     counts = open_counts(qs, kind="server")
     return {
         "open": counts["total"],
+        "past_slo": counts["overdue"],
         "by_severity": [{"severity": sev.label, "open": n} for sev, n in counts["by_severity"]],
     }
 
 
 @server_router.get(
-    "/server-findings/{int:finding_id}", response=ServerFindingDetailOut, summary="One server finding"
+    "/server-findings/{int:finding_id}",
+    response={200: ServerFindingDetailOut, **ERRORS},
+    summary="One server finding by its Herald ID",
 )
+@requires(Scope.FINDINGS)
 def get_server_finding(request, finding_id: int):
-    return get_object_or_404(_server_findings(request), pk=finding_id)
+    finding = _server_findings(request).filter(pk=finding_id).first()
+    if finding is None:
+        raise not_found(f"No server finding {finding_id}.")
+    return finding

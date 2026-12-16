@@ -27,6 +27,9 @@ def assign_server(*, actor, server, app_id, request=None):
     server.app_source = AppSource.MANUAL if application else AppSource.NONE
     server.assigned_by = actor
     server.save(update_fields=["application", "app_source", "assigned_by", "updated_at"])
+    from apps.findings.services import touch_server_findings
+
+    touch_server_findings(server_ids=[server.pk])
     request_refresh()
     audit.record("server.assigned", actor=actor, target=server, request=request, app_id=[old, new])
     return server

@@ -1,11 +1,10 @@
 import pytest
 from django.urls import reverse
 
-from apps.api.models import ApiToken
 from apps.applications.models import CloudAccount
 
 from .conftest import make_user, signed_in
-from .factories import import_salus, make_contact, salus_row
+from .factories import import_salus, make_contact, make_token, salus_row
 
 pytestmark = pytest.mark.django_db
 
@@ -103,7 +102,7 @@ def test_salus_preview_page(administrator):
 
 @pytest.fixture
 def token(superadmin):
-    return ApiToken.issue(name="EoL", created_by=superadmin)[1]
+    return make_token(superadmin)
 
 
 def api(client, path, token, **params):
@@ -112,8 +111,8 @@ def api(client, path, token, **params):
 
 def test_api_lists_filters_and_summarises(client, token, findings):
     data = api(client, "/cloud-findings", token).json()
-    assert data["count"] == 3
-    first = data["items"][0]
+    assert len(data["items"]) == 3 and data["has_more"] is False
+    first = next(f for f in data["items"] if f["alert_id"] == "A1")
     assert (first["alert_id"], first["severity"], first["cve"], first["app_id"], first["app_id_from"]) == (
         "A1",
         "Critical",
@@ -132,5 +131,5 @@ def test_api_lists_filters_and_summarises(client, token, findings):
 
 def test_api_scopes_signed_in_users(findings):
     client = signed_in(make_user(email="nobody@example.com"))
-    assert client.get("/api/v1/cloud-findings").json()["count"] == 0
+    assert client.get("/api/v1/cloud-findings").json()["items"] == []
     assert client.get("/api/v1/cloud-findings/A1").status_code == 404

@@ -18,7 +18,21 @@ def visible_cloud_findings(user):
 
 
 def filter_cloud_findings(
-    qs, *, q="", status="open", severity="", app_id="", account="", asset_type="", owner="", slo="", seen=""
+    qs,
+    *,
+    q="",
+    status="open",
+    severity="",
+    app_id="",
+    account="",
+    provider="",
+    asset_type="",
+    asset_id="",
+    owner="",
+    slo="",
+    seen="",
+    os="",
+    eol_before=None,
 ):
     if status in FindingStatus.values:
         qs = qs.filter(status=status)
@@ -28,8 +42,16 @@ def filter_cloud_findings(
         qs = qs.filter(application__app_id__iexact=app_id)
     if account:
         qs = qs.filter(account__account_id=account)
+    if provider:
+        qs = qs.filter(account__provider=provider.lower())
     if asset_type:
         qs = qs.filter(asset_type__iexact=asset_type)
+    if asset_id:
+        qs = qs.filter(asset_id=asset_id)
+    if os:
+        qs = qs.filter(os__icontains=os)
+    if eol_before:
+        qs = qs.filter(os_end_of_life__lte=eol_before)
     if owner == "unassigned":
         qs = qs.filter(application__isnull=True)
     elif owner == "assigned":
@@ -90,6 +112,8 @@ def filter_server_findings(
     app_id="",
     server="",
     host="",
+    hostname="",
+    ci_id="",
     owner="",
     kev="",
     patchable="",
@@ -109,6 +133,16 @@ def filter_server_findings(
         qs = qs.filter(host__server__name_key=server.strip().lower())
     if host:
         qs = qs.filter(host__qualys_id=host)
+    if hostname:
+        name = hostname.strip().lower()
+        qs = qs.filter(
+            Q(host__server__name_key=name)
+            | Q(host__server__fqdn__iexact=name)
+            | Q(host__name__iexact=name)
+            | Q(host__server__name_key=name.split(".")[0])
+        )
+    if ci_id:
+        qs = qs.filter(host__server__ci_id__iexact=ci_id.strip())
     if owner == "unmatched":
         qs = qs.filter(host__server__isnull=True)
     elif owner == "no_app":

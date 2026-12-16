@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import RedirectView
 
 from apps.accounts import user_views
 from apps.api import views as api_views
@@ -18,7 +19,12 @@ urlpatterns = [
     path("users/<int:pk>/password/", user_views.user_set_password, name="user_set_password"),
     path("users/<int:pk>/reset-link/", user_views.user_send_reset_link, name="user_send_reset_link"),
     path("roles/", user_views.roles, name="roles"),
-    path("api-tokens/", api_views.token_list, name="api_tokens"),
+    path("service-accounts/", api_views.account_list, name="service_accounts"),
+    path("service-accounts/<int:pk>/", api_views.account_detail, name="service_account"),
+    path("service-accounts/<int:pk>/toggle/", api_views.account_toggle, name="service_account_toggle"),
+    path("service-accounts/<int:pk>/tokens/", api_views.token_create, name="api_token_create"),
     path("api-tokens/<int:pk>/revoke/", api_views.token_revoke, name="api_token_revoke"),
+    # Before Phase 6, tokens had a page of their own.
+    path("api-tokens/", RedirectView.as_view(pattern_name="settings:service_accounts"), name="api_tokens"),
     path("audit/", views.audit_log, name="audit"),
 ]

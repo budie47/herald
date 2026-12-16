@@ -1,16 +1,14 @@
 import pytest
 
-from apps.api.models import ApiToken
-
 from .conftest import make_user, signed_in
-from .factories import make_account, make_app, make_contact, make_server
+from .factories import make_account, make_app, make_contact, make_server, make_token
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
 def token(superadmin):
-    return ApiToken.issue(name="EoL", created_by=superadmin)[1]
+    return make_token(superadmin)
 
 
 def get(client, path, token, **params):
@@ -22,8 +20,10 @@ def test_applications_with_contacts(client, token):
     make_contact(app, "team@example.com")
     make_app("APP-2")
     data = get(client, "/applications", token).json()
-    assert data["count"] == 2
-    assert data["items"][0]["contacts"] == [{"role": "support", "email": "team@example.com", "name": ""}]
+    assert len(data["items"]) == 2
+    assert data["items"][0]["contacts"] == [
+        {"role": "support", "email": "team@example.com", "name": "", "source": "manual"}
+    ]
     detail = get(client, "/applications/app-1", token).json()
     assert detail["app_id"] == "APP-1" and detail["server_count"] == 0
     assert get(client, "/applications/NOPE", token).status_code == 404
@@ -55,5 +55,5 @@ def test_signed_in_user_gets_only_their_data():
     make_server("srv-other")
     client = signed_in(make_user(email="me@example.com"))
     assert [a["app_id"] for a in client.get("/api/v1/applications").json()["items"]] == ["APP-MINE"]
-    assert client.get("/api/v1/servers").json()["count"] == 0
+    assert client.get("/api/v1/servers").json()["items"] == []
     assert client.get("/api/v1/applications/APP-OTHER").status_code == 404

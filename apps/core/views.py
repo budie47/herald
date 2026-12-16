@@ -40,6 +40,7 @@ def settings_home(request):
     for capability, url in (
         ("settings.manage", "settings:policy"),
         ("users.manage", "settings:users"),
+        ("service_accounts.manage", "settings:service_accounts"),
         ("audit.view", "settings:audit"),
     ):
         if request.user.has_capability(capability):

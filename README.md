@@ -4,7 +4,7 @@ Application ownership and vulnerability notifications: Herald collects cloud fin
 (Qualys, matched to applications through CMDB), works out which application owns each one, and helps the team notify
 and follow up with the right people.
 
-This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch contains **Phases 0 to 5**.
+This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch contains **Phases 0 to 6**.
 
 | Phase | Status |
 |---|---|
@@ -14,7 +14,8 @@ This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch
 | 3. Server findings (Qualys): import, CMDB matching, unmatched queue, pages, CSV export, API | Done |
 | 4. Dashboards: prepared totals, cloud and server dashboards, SLO policy, Not seen, top applications, API | Done |
 | 5. Notifications and follow-ups: per-app and bulk emails, follow-ups, reminders, escalation, rate-limited batches | Done |
-| 6. API v1 for the End of Life application | Next |
+| 6. API v1 for the End of Life application: service accounts, scoped tokens, rate limits, look-ups by any ID, keyset paging, incremental sync, OpenAPI file | Done |
+| 7. Integration extras: webhooks, write endpoints if the EoL app needs them, OIDC single sign-on | Next |
 
 ## Stack
 
@@ -52,8 +53,8 @@ in **Settings > Email**.
 
 | Role | Can do |
 |---|---|
-| Superadmin | Everything: users, roles, API tokens, and all an Administrator can do |
-| Administrator | Register and edit applications and contacts, upload imports, email settings, audit log, and all Operation can do |
+| Superadmin | Everything: users and roles, and all an Administrator can do |
+| Administrator | Register and edit applications and contacts, upload imports, email settings, service accounts and API tokens, audit log, and all Operation can do |
 | Operation | See all applications, servers and cloud accounts; set the App ID of cloud accounts and of servers CMDB gives none |
 | User | See only applications where their email is a contact, with their servers and cloud accounts |
 
@@ -142,33 +143,54 @@ administrators send emails and update follow-ups.
 
 ## API
 
-Interactive documentation: `/api/v1/docs` (signed-in users). Other systems use a token from **Settings > API tokens**
-(Superadmin):
+Herald's REST API (v1) is how other systems, first the End of Life (EoL) application, read who owns what.
+**[docs/api/README.md](docs/api/README.md)** is the guide for the EoL team: getting a token, example calls, paging,
+incremental sync, errors, and the assumptions made until the EoL team answers our open questions.
+
+- Interactive documentation: `/api/v1/docs`. Schema: `/api/v1/openapi.json` (signed-in users or a valid token), and
+  the committed copy [docs/api/openapi.json](docs/api/openapi.json) (`manage.py export_openapi` rewrites it; a test
+  fails while it is out of date).
+- **Service accounts** (**Settings > Service accounts**, Superadmin and Administrator): another system, not a person.
+  Each has a rate limit in requests per minute shared by its tokens (429 with `Retry-After` beyond it) and can be
+  disabled. Its **tokens** have read-only scopes (`applications:read`, `contacts:read`, `servers:read`,
+  `findings:read`), are shown once and stored as a SHA-256 hash, can expire and be revoked, and record their last
+  use. Changes, refused calls with dead tokens and rate-limit hits go to the audit log.
+- Signed-in users can call the API from the browser and see the same as on the pages; they have no rate limit.
 
 ```bash
-curl -H "Authorization: Bearer hrd_..." http://localhost:8000/api/v1/me
+curl -H "Authorization: Bearer hrd_..." "http://localhost:8000/api/v1/lookup?hostname=web01.corp.example.com"
 ```
 
-| Endpoint | Returns |
-|---|---|
-| `GET /api/v1/applications?q=` | Applications with their contacts |
-| `GET /api/v1/applications/{app_id}` | One application, its cloud accounts and server count |
-| `GET /api/v1/servers?q=&app_id=&os=&environment=&status=active\|retired` | Servers from CMDB |
-| `GET /api/v1/servers/{name}` | One server with every CMDB column |
-| `GET /api/v1/cloud-accounts?app_id=&provider=&assigned=` | Cloud accounts |
-| `GET /api/v1/cloud-findings?status=&severity=&app_id=&account=&asset_type=&owner=&slo=&q=` | Cloud findings (open by default) |
-| `GET /api/v1/cloud-findings/summary?app_id=&account=` | Open cloud findings by severity, and how many are past SLO |
-| `GET /api/v1/cloud-findings/{alert_id}` | One cloud finding with the vulnerability's description |
-| `GET /api/v1/server-findings?status=&severity=&detection_type=&app_id=&server=&os=&owner=&kev=&q=` | Server findings (open by default) |
-| `GET /api/v1/server-findings/summary?app_id=&server=` | Open server findings by severity |
-| `GET /api/v1/server-findings/{id}` | One server finding with threat, solution, results and SLO due date |
-| `GET /api/v1/dashboard?source=cloud\|server&app_id=` | Dashboard totals: open, past SLO, Not seen, by severity, top applications, weekly flow |
+| Endpoint | Scope | Returns |
+|---|---|---|
+| `GET /api/v1/me` | any | The calling account, token, scopes and rate limit |
+| `GET /api/v1/lookup?app_id=\|hostname=\|ci_id=\|account_id=` | applications (+ servers for hostname, CI ID) | Who owns it: the application with contacts, and the server or cloud account |
+| `GET /api/v1/applications?q=&contact=` | applications | Applications with their contacts |
+| `GET /api/v1/applications/{app_id}` | applications | One application, its cloud accounts and server count |
+| `GET /api/v1/applications/{app_id}/contacts` | contacts | Its contacts |
+| `GET /api/v1/servers?q=&app_id=&hostname=&ci_id=&ip=&os=&os_version=&environment=&status=&assigned=` | servers | Servers from CMDB, with OS, version and matched Qualys hosts |
+| `GET /api/v1/servers/{hostname}` | servers | One server by CMDB name, FQDN, name without domain or Qualys name, with every CMDB column |
+| `GET /api/v1/servers/by-ci-id/{ci_id}` | servers | One server by CMDB CI ID |
+| `GET /api/v1/cloud-accounts?app_id=&provider=&assigned=` | applications | Cloud accounts |
+| `GET /api/v1/cloud-accounts/{account_id}?provider=` | applications | One AWS account or Azure subscription |
+| `GET /api/v1/cloud-findings?status=&severity=&app_id=&account=&provider=&asset_type=&asset_id=&os=&eol_before=&owner=&slo=&seen=&q=` | findings | Cloud findings (open by default), with the asset's OS and end-of-life date |
+| `GET /api/v1/cloud-findings/summary?app_id=&account=&asset_id=` | findings | Open cloud findings by severity, and how many are past SLO |
+| `GET /api/v1/cloud-findings/{alert_id}` | findings | One cloud finding with the vulnerability's description |
+| `GET /api/v1/server-findings?status=&severity=&detection_type=&app_id=&server=&hostname=&ci_id=&os=&owner=&kev=&slo=&seen=&q=` | findings | Server findings (open by default) |
+| `GET /api/v1/server-findings/summary?app_id=&server=&hostname=&ci_id=` | findings | Open server findings by severity, and how many are past SLO |
+| `GET /api/v1/server-findings/{id}` | findings | One server finding with threat, solution, results and SLO due date |
+| `GET /api/v1/dashboard?source=cloud\|server&app_id=` | findings | Dashboard totals: open, past SLO, Not seen, by severity, top applications, weekly flow |
 
-Lists are paged: `?page=2&page_size=500` (100 by default, 500 at most). A token sees everything; a signed-in user sees
-the same as on the pages.
-
-Tokens are shown once and stored only as a SHA-256 hash. They can expire and be revoked, and their last use is
-recorded.
+- **Paging**: lists return `{"items", "next_cursor", "has_more"}`; pass `next_cursor` as `cursor`. `limit` 100 by
+  default, 1000 at most. Keyset paging (by `id`, or by `updated_at, id`), so every page costs the same at millions of
+  rows; no total count.
+- **Incremental sync**: `updated_since=<ISO time>` on every list returns rows changed since then, oldest first.
+  Ownership changes a row only inherits (account or server assignment, host matching, contacts, a deleted
+  application) also give it a new `updated_at`. Deletions are not reported.
+- **Errors**: `{"error": {"code", "message", "details"}}` with codes `unauthorized`, `insufficient_scope`,
+  `not_found`, `ambiguous`, `invalid_request`, `invalid_cursor`, `bad_request`, `rate_limited`.
+- Before Phase 6, lists used `?page=&page_size=` and returned `count`; tokens had no service account. Existing tokens
+  were moved to a service account of their own, with every scope.
 
 ## Running behind HTTPS
 
@@ -199,8 +221,9 @@ DJANGO_SECURE_HSTS_SECONDS=3600
 apps/
   accounts/   users, roles, sign-in, password reset, user management
   core/       settings, email, audit log, health check
-  api/        Django Ninja API and tokens
+  api/        Django Ninja API v1, service accounts, tokens, scopes, rate limits
 herald/settings/  base, dev, prod, test
+docs/api/   API guide for other teams and the published OpenAPI schema
 ```
 
 Rule: business logic lives in `services.py`; views and API endpoints stay thin and call it.

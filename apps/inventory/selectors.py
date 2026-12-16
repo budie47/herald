@@ -47,3 +47,27 @@ def filter_servers(qs, *, q="", status="", owner="", environment=""):
     if environment:
         qs = qs.filter(environment__iexact=environment)
     return qs.order_by("name_key")
+
+
+def servers_by_hostname(qs, hostname):
+    """Servers a hostname may mean, best match first: the CMDB name, else the FQDN, else the name without its
+    domain (e.g. `web01.example.com` finds `WEB01`), else a Qualys host of that name matched to a server.
+
+    Returns a list: empty when nothing matches, more than one when the hostname is ambiguous.
+    """
+    key = (hostname or "").strip().lower().rstrip(".")
+    if not key:
+        return []
+    short = key.split(".")[0]
+    from apps.findings.models import QualysHost
+
+    for match in (
+        Q(name_key=key),
+        Q(fqdn__iexact=key),
+        Q(name_key=short) | Q(name_key__startswith=f"{short}."),
+        Q(pk__in=QualysHost.objects.filter(Q(name__iexact=key) | Q(name__iexact=short)).values("server_id")),
+    ):
+        found = list(qs.filter(match)[:10])
+        if found:
+            return found
+    return []

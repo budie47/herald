@@ -15,8 +15,8 @@ class Role(models.TextChoices):
 
 
 ROLE_DESCRIPTIONS = {
-    Role.SUPERADMIN: "Everything, including users, roles and API tokens.",
-    Role.ADMINISTRATOR: "Manage settings, upload data, manage applications and send notifications.",
+    Role.SUPERADMIN: "Everything, including users and roles.",
+    Role.ADMINISTRATOR: "Manage settings, service accounts, upload data, manage applications and send notifications.",
     Role.OPERATION: "View everything and keep application ownership up to date.",
     Role.USER: "View only the applications where their email is a contact.",
 }
@@ -28,7 +28,7 @@ STAFF = frozenset({Role.SUPERADMIN, Role.ADMINISTRATOR, Role.OPERATION})
 # capability -> (description, roles that have it)
 CAPABILITIES = {
     "users.manage": ("Create users, assign roles and reset passwords", frozenset({Role.SUPERADMIN})),
-    "api_tokens.manage": ("Create and revoke API tokens", frozenset({Role.SUPERADMIN})),
+    "service_accounts.manage": ("Manage service accounts and their API tokens", ADMINS),
     "settings.manage": ("Change email and general settings", ADMINS),
     "audit.view": ("View the audit log", ADMINS),
     "applications.view_all": ("See every application (Users see only those where they are a contact)", STAFF),
