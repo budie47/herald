@@ -1,0 +1,32 @@
+{% load findings %}<div class="table-responsive">
+  <table class="table table-sm align-middle mb-0 small">
+    <thead class="table-light"><tr>
+      <th>Row</th>
+      {% if tab == 'rejected' %}<th>Host and QID</th><th>Why</th>
+      {% else %}<th>QID</th><th>Severity</th><th>Host</th><th>Ports</th><th>Type</th><th>{% if tab == 'remediated' %}Fixed / gone in scan of{% else %}Last detected{% endif %}</th>{% if tab == 'updated' %}<th>Changes</th>{% elif tab == 'skipped' %}<th>Why</th>{% elif tab == 'reopened' %}<th>Was remediated</th>{% endif %}
+      {% endif %}
+    </tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td class="text-body-secondary">{% if row.row_number %}{{ row.row_number }}{% else %}—{% endif %}</td>
+        {% if tab == 'rejected' %}
+          <td>{{ row.key|default:"(empty)" }}</td><td class="text-danger">{{ row.reason }}</td>
+        {% else %}
+          <td>{% if row.data.finding_id %}<a href="{% url 'server_findings:detail' row.data.finding_id %}">{{ row.data.vulnerability|cut:"QID-" }}</a>{% else %}{{ row.data.vulnerability|cut:"QID-" }}{% endif %}</td>
+          <td>{% include "findings/_severity.html" with value=row.data.severity %}</td>
+          <td>{{ row.data.host_name|default:row.data.host }}</td>
+          <td>{{ row.data.ports|default:"—" }}</td>
+          <td>{{ row.data.detection_type|capfirst }}</td>
+          <td class="text-nowrap">{% if tab == 'remediated' %}{{ row.data.remediated_on|stamp_local }}{% else %}{{ row.data.last_seen|stamp_local }}{% endif %}</td>
+          {% if tab == 'updated' %}<td>{% for field, change in row.changes.items %}<div><span class="text-body-secondary">{{ field }}:</span> {{ change.0|default:"(empty)" }} → {{ change.1|default:"(empty)" }}</div>{% endfor %}</td>
+          {% elif tab == 'skipped' %}<td>{{ row.reason }}</td>
+          {% elif tab == 'reopened' %}<td>{{ row.changes.remediated_on|stamp_local }}</td>{% endif %}
+        {% endif %}
+      </tr>
+    {% empty %}
+      <tr><td colspan="9" class="text-center text-body-secondary py-3">Nothing here.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

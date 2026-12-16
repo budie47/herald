@@ -209,3 +209,105 @@ def salus_upload(rows, name="salus.csv"):
 
 def import_salus(rows, user):
     return apply(read(salus_upload(rows), user, kind="salus"), user)
+
+
+QUALYS_HEADERS = [
+    "QID",
+    "Title",
+    "Severity",
+    "KB Severity",
+    "Type Detected",
+    "Last Detected",
+    "First Detected",
+    "Protocol",
+    "Port",
+    "Status",
+    "Asset Id",
+    "Asset Name",
+    "Asset IPV4",
+    "Asset IPV6",
+    "Solution",
+    "Asset Tags",
+    "Disabled",
+    "Ignored",
+    "QDS",
+    "QDS Severity",
+    "Detection AGE",
+    "Published Date",
+    "Patch Released",
+    "Category",
+    "RTI",
+    "Operating System",
+    "Last Fixed",
+    "Last Reopened",
+    "Times Detected",
+    "Threat",
+    "Vuln Patchable",
+    "Asset Critical Score",
+    "TruRisk Score",
+    "Vulnerability Tags",
+    "Results",
+    "Deep Scan Result",
+    "MITRE ATT&CK TACTIC ID",
+    "MITRE ATT&CK TACTIC NAME",
+    "MITRE ATT&CK TECHNIQUE ID",
+    "MITRE ATT&CK TECHNIQUE NAME",
+]
+QUALYS_PREAMBLE = [
+    ("Asset Vuln Datalist Report", "16 Dec 2026 01:47PM GMT+0800"),
+    ("Example Technology Ltd", "0"),
+    ("Demo Analyst", "demo_analyst"),
+]
+
+
+def qualys_row(asset_id, qid, **overrides):
+    """One Qualys row. Override columns by header with spaces as underscores, e.g. Last_Detected=..."""
+    row = {
+        "QID": str(qid),
+        "Title": f"Vulnerability {qid}",
+        "Severity": "4",
+        "KB Severity": "4",
+        "Type Detected": "Confirmed",
+        "Last Detected": "Dec 16, 2026 12:51 PM",
+        "First Detected": "Dec 01, 2026 09:00 AM",
+        "Protocol": "'-",
+        "Port": "0",
+        "Status": "ACTIVE",
+        "Asset Id": asset_id,
+        "Asset Name": f"HOST-{asset_id}",
+        "Asset IPV4": "192.0.2.10",
+        "Asset IPV6": "None",
+        "Solution": "Patch it.",
+        "Asset Tags": "Cloud Agent",
+        "Disabled": "No",
+        "Ignored": "No",
+        "QDS": "50",
+        "QDS Severity": "MEDIUM",
+        "Published Date": "Jan 30, 2003 04:37 AM",
+        "Patch Released": "'-",
+        "Category": "Windows",
+        "RTI": "Easy Exploit",
+        "Operating System": "Windows Server 2022",
+        "Last Fixed": "'-",
+        "Last Reopened": "'-",
+        "Times Detected": "3",
+        "Threat": "Bad things.",
+        "Vuln Patchable": "Yes",
+        "Asset Critical Score": "4",
+        "TruRisk Score": "500",
+        "Results": "found it",
+        "MITRE ATT&CK TACTIC ID": "None",
+        "MITRE ATT&CK TACTIC NAME": "None",
+        "MITRE ATT&CK TECHNIQUE ID": "None",
+        "MITRE ATT&CK TECHNIQUE NAME": "None",
+    }
+    row.update({k.replace("_", " "): v for k, v in overrides.items()})
+    return row
+
+
+def qualys_upload(rows, name="qualys.xlsx"):
+    return xlsx_upload(rows, headers=QUALYS_HEADERS, name=name, preamble=QUALYS_PREAMBLE)
+
+
+def import_qualys(rows, user):
+    return apply(read(qualys_upload(rows), user, kind="qualys"), user)

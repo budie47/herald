@@ -26,6 +26,7 @@
         <li class="nav-item"><a class="nav-link {% if ns == 'core' %}active{% endif %}" href="{% url 'core:home' %}">Dashboard</a></li>
         <li class="nav-item"><a class="nav-link {% if ns == 'applications' %}active{% endif %}" href="{% url 'applications:list' %}">Applications</a></li>
         <li class="nav-item"><a class="nav-link {% if ns == 'cloud_findings' %}active{% endif %}" href="{% url 'cloud_findings:list' %}">Cloud findings</a></li>
+        <li class="nav-item"><a class="nav-link {% if ns == 'server_findings' %}active{% endif %}" href="{% url 'server_findings:list' %}">Server findings</a></li>
         <li class="nav-item"><a class="nav-link {% if ns == 'inventory' %}active{% endif %}" href="{% url 'inventory:list' %}">Servers</a></li>
         <li class="nav-item"><a class="nav-link {% if ns == 'cloud_accounts' %}active{% endif %}" href="{% url 'cloud_accounts:list' %}">Cloud accounts</a></li>
         {% if can.imports_manage %}

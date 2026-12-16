@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Server findings{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h1 class="h3 mb-0">Server findings</h1>
+  <div class="d-flex gap-2">
+    {% if can.servers_assign %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'server_findings:hosts' %}"><i class="bi bi-question-diamond me-1"></i>Unmatched hosts</a>{% endif %}
+    {% if can.imports_manage %}<a class="btn btn-outline-primary btn-sm" href="{% url 'ingest:list' %}"><i class="bi bi-upload me-1"></i>Upload Qualys report</a>{% endif %}
+  </div>
+</div>
+<div class="mb-3">{% with base="?" %}{% include "findings/_open_counts.html" %}{% endwith %}</div>
+{% if unmatched_open and can.servers_assign %}
+<div class="alert alert-warning py-2 small"><i class="bi bi-exclamation-triangle me-1"></i>{{ unmatched_open }} open finding{{ unmatched_open|pluralize }} {{ unmatched_open|pluralize:"is,are" }} on Qualys hosts that aren't matched to a CMDB server, so {{ unmatched_open|pluralize:"it reaches,they reach" }} nobody. <a href="{% url 'server_findings:hosts' %}">Match them</a></div>
+{% endif %}
+<form class="row g-2 mb-3" method="get" hx-get="{% url 'server_findings:list' %}" hx-target="#finding-rows" hx-push-url="true"
+      hx-trigger="input changed delay:300ms from:#q, change from:select">
+  <div class="col-12 col-xxl"><input class="form-control form-control-sm" id="q" type="search" name="q" value="{{ q }}" placeholder="QID, title, server, host or IP"></div>
+  <div class="col-md-auto">
+    <select class="form-select form-select-sm" name="status" aria-label="Status">
+      <option value="all" {% if status == 'all' %}selected{% endif %}>Any status</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-auto">
+    <select class="form-select form-select-sm" name="severity" aria-label="Severity">
+      <option value="">Any severity</option>
+      {% for value, label in severities %}<option value="{{ value }}" {% if value|stringformat:"d" == severity %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-auto">
+    <select class="form-select form-select-sm" name="detection_type" aria-label="Type">
+      <option value="">Any type</option>
+      {% for value, label in types %}<option value="{{ value }}" {% if value == detection_type %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-auto">
+    <select class="form-select form-select-sm" name="owner" aria-label="Owner">
+      <option value="">Any owner</option>
+      <option value="unmatched" {% if owner == 'unmatched' %}selected{% endif %}>Host not matched to CMDB</option>
+      <option value="no_app" {% if owner == 'no_app' %}selected{% endif %}>Server without App ID</option>
+    </select>
+  </div>
+  <div class="col-md-auto">
+    <select class="form-select form-select-sm" name="kev" aria-label="Known exploited">
+      <option value="">Any threat</option>
+      <option value="1" {% if kev == '1' %}selected{% endif %}>CISA known exploited</option>
+    </select>
+  </div>
+  {% if app_id %}<input type="hidden" name="app_id" value="{{ app_id }}">{% endif %}
+  {% if server %}<input type="hidden" name="server" value="{{ server }}">{% endif %}
+  {% if host %}<input type="hidden" name="host" value="{{ host }}">{% endif %}
+  <div class="col-md-auto d-flex gap-2">{% include "_page_size.html" %}<button class="btn btn-sm btn-outline-secondary" type="submit">Filter</button></div>
+</form>
+{% if app_id or server or host %}
+<p class="small">Showing {% if app_id %}App ID <strong>{{ app_id }}</strong>{% endif %}{% if server %} server <strong>{{ server }}</strong>{% endif %}{% if host %} Qualys asset <strong>{{ host }}</strong>{% endif %}. <a href="{% url 'server_findings:list' %}">Show all</a></p>
+{% endif %}
+<div id="finding-rows">{% include "findings/_server_rows.html" %}</div>
+{% endblock %}

@@ -4,15 +4,15 @@ Application ownership and vulnerability notifications: Herald collects cloud fin
 (Qualys, matched to applications through CMDB), works out which application owns each one, and helps the team notify
 and follow up with the right people.
 
-This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch contains **Phases 0 to 2**.
+This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch contains **Phases 0 to 3**.
 
 | Phase | Status |
 |---|---|
 | 0. Foundation: sign-in, roles, users, email settings, audit log, API tokens, CI | Done |
 | 1. Applications, contacts, cloud accounts, CMDB import, read API | Done |
 | 2. Cloud findings (Salus): import, lifecycle, pages, CSV export, API | Done |
-| 3. Server findings (Qualys) | Next |
-| 4. Dashboards | Planned |
+| 3. Server findings (Qualys): import, CMDB matching, unmatched queue, pages, CSV export, API | Done |
+| 4. Dashboards | Next |
 | 5. Notifications and follow-ups | Planned |
 | 6. API v1 for the End of Life application | Planned |
 
@@ -87,6 +87,15 @@ before another import was applied must be uploaded again.
 - **Cloud findings** lists them with filters (status, severity, asset type, unassigned, past SLO) and downloads
   the filtered list as CSV.
 
+**Qualys server findings** (Phase 3): the "Asset Vuln Datalist" report (its header row is found below the report
+lines). One finding per Qualys host and QID; rows for the same QID on other ports are combined ("443/TCP, 3389/TCP").
+- Each Qualys host is matched to a CMDB server by name (ignoring any domain), else by IPv4 when exactly one CMDB
+  server has it. The finding's App ID is that server's. **Server findings > Unmatched hosts** lists the rest; a match
+  made there by hand is kept. A CMDB import re-matches hosts that aren't matched by hand.
+- Qualys's own Status is used: FIXED closes, REOPENED reopens. A host scanned again without a QID also closes it,
+  only for severities and detection types present in the file. Rejected rows never count as a fix; older rows are
+  skipped. Report times are read in `HERALD_TIME_ZONE`.
+
 ## Sign-in and passwords
 
 - Email and password. Five failed attempts for one email from one address lock that pair for 15 minutes
@@ -115,6 +124,9 @@ curl -H "Authorization: Bearer hrd_..." http://localhost:8000/api/v1/me
 | `GET /api/v1/cloud-findings?status=&severity=&app_id=&account=&asset_type=&owner=&slo=&q=` | Cloud findings (open by default) |
 | `GET /api/v1/cloud-findings/summary?app_id=&account=` | Open cloud findings by severity, and how many are past SLO |
 | `GET /api/v1/cloud-findings/{alert_id}` | One cloud finding with the vulnerability's description |
+| `GET /api/v1/server-findings?status=&severity=&detection_type=&app_id=&server=&os=&owner=&kev=&q=` | Server findings (open by default) |
+| `GET /api/v1/server-findings/summary?app_id=&server=` | Open server findings by severity |
+| `GET /api/v1/server-findings/{id}` | One server finding with threat, solution and results |
 
 Lists are paged: `?page=2&page_size=500` (100 by default, 500 at most). A token sees everything; a signed-in user sees
 the same as on the pages.

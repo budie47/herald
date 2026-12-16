@@ -5,6 +5,7 @@ from django.db import models
 class ImportKind(models.TextChoices):
     CMDB = "cmdb", "CMDB servers"
     SALUS = "salus", "Salus cloud findings"
+    QUALYS = "qualys", "Qualys server findings"
 
 
 class ImportStatus(models.TextChoices):

@@ -1,4 +1,4 @@
-"""Each source (CMDB, Salus; Qualys next) plugs into the import pipeline with an adapter."""
+"""Each source (CMDB, Salus, Qualys) plugs into the import pipeline with an adapter."""
 
 from django.utils.module_loading import import_string
 
@@ -7,6 +7,7 @@ from .reader import Columns
 REGISTRY = {
     "cmdb": "apps.inventory.cmdb.CmdbAdapter",
     "salus": "apps.findings.salus.SalusAdapter",
+    "qualys": "apps.findings.qualys.QualysAdapter",
 }
 
 

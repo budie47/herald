@@ -128,6 +128,7 @@ def audit_log(request):
         "contact.",
         "cloud_account.",
         "server.",
+        "qualys_host.",
         "import.",
     ]
     context = {

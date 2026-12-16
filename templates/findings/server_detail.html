@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}QID {{ f.vulnerability.key|cut:"QID-" }} · {{ f.host.name }}{% endblock %}
+{% block content %}
+<div class="small text-body-secondary"><a href="{% url 'server_findings:list' %}">Server findings</a></div>
+<h1 class="h3 mb-1">{{ f.vulnerability.title|default:f.vulnerability.key }} {% include "findings/_severity.html" with value=f.severity %}</h1>
+<div class="mb-3">
+  <span class="small text-body-secondary me-1">QID {{ f.vulnerability.key|cut:"QID-" }} · {{ f.get_detection_type_display }}</span>
+  {% if f.is_open %}<span class="badge text-bg-light border">Open {{ f.days_open }} day{{ f.days_open|pluralize }}</span>{% if f.reopened_on %} <span class="badge text-bg-warning">Reopened {{ f.reopened_on|date:"j M Y" }}</span>{% endif %}
+  {% else %}<span class="badge text-bg-success">Remediated {{ f.remediated_on|date:"j M Y" }}</span>{% endif %}
+  {% if f.vulnerability.kev %}<span class="badge text-bg-danger">CISA known exploited</span>{% endif %}
+  {% if f.ignored %}<span class="badge text-bg-secondary">Ignored in Qualys</span>{% endif %}
+</div>
+<div class="row g-4">
+  <div class="col-xl-5">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Who it belongs to</h2></div>
+      <div class="card-body small">
+        {% with server=f.host.server %}
+        {% if server %}
+          <p class="mb-1">CMDB server <a href="{% url 'inventory:detail' server.pk %}">{{ server.name }}</a> ({{ f.host.get_match_method_display }}){% if server.is_retired %} <span class="badge text-bg-secondary">{{ server.operational_status }}</span>{% endif %}</p>
+          {% if server.application %}<p class="mb-0"><a href="{% url 'applications:detail' server.application.app_id %}">{{ server.application }}</a></p>
+          {% else %}<p class="mb-0"><span class="badge text-bg-warning">No App ID</span> The CMDB server has no App ID.</p>{% endif %}
+        {% else %}
+          <p class="mb-1"><span class="badge text-bg-warning">Unmatched</span> Qualys host {{ f.host.name }} isn't matched to a CMDB server: {{ f.host.match_note|default:"not matched yet." }}</p>
+          {% if can.servers_assign %}<a href="{% url 'server_findings:hosts' %}?q={{ f.host.name|urlencode }}">Match it</a>{% endif %}
+        {% endif %}
+        {% endwith %}
+      </div>
+    </div>
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Detection</h2></div>
+      <div class="card-body">
+        <dl class="row small mb-0">
+          <dt class="col-5">Qualys host</dt><dd class="col-7">{{ f.host.name }} <span class="text-body-secondary">({{ f.host.qualys_id }})</span></dd>
+          <dt class="col-5">IP</dt><dd class="col-7">{{ f.host.ipv4|default:"—" }}{% if f.host.ipv6 %}, {{ f.host.ipv6 }}{% endif %}</dd>
+          <dt class="col-5">Operating system</dt><dd class="col-7">{{ f.host.os|default:"—" }}</dd>
+          <dt class="col-5">Ports</dt><dd class="col-7">{{ f.ports|default:"—" }}</dd>
+          <dt class="col-5">Qualys status</dt><dd class="col-7">{{ f.qualys_status|default:"—" }}</dd>
+          <dt class="col-5">QDS / TruRisk</dt><dd class="col-7">{{ f.qds|default:"—" }} / {{ f.trurisk|default:"—" }}</dd>
+          <dt class="col-5">First detected</dt><dd class="col-7">{{ f.first_seen|date:"j M Y H:i" }}</dd>
+          <dt class="col-5">Last detected</dt><dd class="col-7">{{ f.last_seen|date:"j M Y H:i" }}</dd>
+          {% if f.last_fixed %}<dt class="col-5">Last fixed</dt><dd class="col-7">{{ f.last_fixed|date:"j M Y H:i" }}</dd>{% endif %}
+          {% if f.last_reopened %}<dt class="col-5">Last reopened</dt><dd class="col-7">{{ f.last_reopened|date:"j M Y H:i" }}</dd>{% endif %}
+          <dt class="col-5">Times detected</dt><dd class="col-7">{{ f.times_detected|default:"—" }}</dd>
+          {% if can.imports_manage %}<dt class="col-5">Latest import</dt><dd class="col-7">{% if f.last_import %}<a href="{% url 'ingest:detail' f.last_import.pk %}">{{ f.last_import.pk }}</a>{% else %}—{% endif %}{% if f.remediated_import %}, closed by <a href="{% url 'ingest:detail' f.remediated_import.pk %}">{{ f.remediated_import.pk }}</a>{% endif %}</dd>{% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-7">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Vulnerability</h2></div>
+      <div class="card-body small">
+        <dl class="row mb-2">
+          <dt class="col-4">Category</dt><dd class="col-8">{{ f.vulnerability.category|default:"—" }}</dd>
+          <dt class="col-4">Published</dt><dd class="col-8">{{ f.vulnerability.published_on|date:"j M Y"|default:"—" }}</dd>
+          <dt class="col-4">Patch released</dt><dd class="col-8">{{ f.vulnerability.patch_released_on|date:"j M Y"|default:"—" }}{% if f.vulnerability.patchable is False %} <span class="badge text-bg-secondary">No patch</span>{% endif %}</dd>
+          {% if f.vulnerability.threat_flags %}<dt class="col-4">Threat indicators</dt><dd class="col-8">{{ f.vulnerability.threat_flags }}</dd>{% endif %}
+          {% for key, value in f.vulnerability.attributes.items %}<dt class="col-4">{% if key == 'tactic_id' %}MITRE tactic{% elif key == 'tactic_name' %}Tactic name{% elif key == 'technique_id' %}MITRE technique{% else %}Technique name{% endif %}</dt><dd class="col-8">{{ value }}</dd>{% endfor %}
+        </dl>
+        <h3 class="h6">Threat</h3>
+        <p>{{ f.vulnerability.description|default:"—"|linebreaksbr }}</p>
+        <h3 class="h6">Solution</h3>
+        <p class="mb-0">{{ f.vulnerability.solution|default:"—"|linebreaksbr }}</p>
+      </div>
+    </div>
+    <div class="card shadow-sm">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Results</h2></div>
+      <div class="card-body"><pre class="small mb-0 text-wrap">{{ f.results|default:"—" }}</pre></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

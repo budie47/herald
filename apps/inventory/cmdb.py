@@ -269,4 +269,8 @@ class CmdbAdapter(Adapter):
         Server.objects.bulk_update(to_update, update_fields, batch_size=BATCH)
         summary["applications_created"] = len(created_apps)
         summary["created_app_ids"] = created_apps
+        # Qualys hosts are matched to CMDB servers by name or IP; the servers may have just changed.
+        from apps.findings.qualys import rematch_hosts
+
+        summary["qualys_hosts_rematched"] = rematch_hosts()
         return summary

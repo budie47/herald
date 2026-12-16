@@ -7,7 +7,7 @@ from django.db.models import Count, Q
 from apps.accounts.roles import has_capability
 from apps.applications.selectors import visible_applications
 
-from .models import CloudFinding, FindingStatus, Severity
+from .models import CloudFinding, DetectionType, FindingStatus, QualysHost, ServerFinding, Severity
 
 
 def visible_cloud_findings(user):
@@ -56,16 +56,87 @@ def cloud_finding_list(user, **filters):
     return qs.select_related("vulnerability", "application", "account")
 
 
-def open_counts(qs):
-    """{'total': n, 'overdue': n, 5: n, 4: n, ...} for open findings in qs."""
-    today = date.today()
+def open_counts(qs, slo=True):
+    """{'total': n, 'overdue': n, 'by_severity': [(Severity, n), ...]} for open findings in qs."""
+    extra = {"overdue": Count("id", filter=Q(slo_date__lt=date.today()))} if slo else {}
     agg = qs.filter(status=FindingStatus.OPEN).aggregate(
         total=Count("id"),
-        overdue=Count("id", filter=Q(slo_date__lt=today)),
+        **extra,
         **{f"s{value}": Count("id", filter=Q(severity=value)) for value in Severity.values},
     )
     return {
         "total": agg["total"],
-        "overdue": agg["overdue"],
+        "overdue": agg.get("overdue", 0),
         "by_severity": [(Severity(v), agg[f"s{v}"]) for v in sorted(Severity.values, reverse=True)],
     }
+
+
+def visible_server_findings(user):
+    """Staff see every server finding, unmatched hosts included. Users see those on their applications' servers."""
+    qs = ServerFinding.objects.all()
+    if user is None or has_capability(user, "applications.view_all"):
+        return qs
+    return qs.filter(host__server__application__in=visible_applications(user))
+
+
+def filter_server_findings(
+    qs,
+    *,
+    q="",
+    status="open",
+    severity="",
+    detection_type="",
+    app_id="",
+    server="",
+    host="",
+    owner="",
+    kev="",
+    patchable="",
+    os="",
+):
+    if status in FindingStatus.values:
+        qs = qs.filter(status=status)
+    if severity.isdigit() and int(severity) in Severity.values:
+        qs = qs.filter(severity=int(severity))
+    if detection_type in DetectionType.values:
+        qs = qs.filter(detection_type=detection_type)
+    if app_id:
+        qs = qs.filter(host__server__application__app_id__iexact=app_id)
+    if server:
+        qs = qs.filter(host__server__name_key=server.strip().lower())
+    if host:
+        qs = qs.filter(host__qualys_id=host)
+    if owner == "unmatched":
+        qs = qs.filter(host__server__isnull=True)
+    elif owner == "no_app":
+        qs = qs.filter(host__server__isnull=False, host__server__application__isnull=True)
+    if kev in {"1", "true", "yes"}:
+        qs = qs.filter(vulnerability__kev=True)
+    if patchable in {"1", "true", "yes"}:
+        qs = qs.filter(vulnerability__patchable=True)
+    if os:
+        qs = qs.filter(Q(host__os__icontains=os) | Q(host__server__os__icontains=os))
+    if q:
+        term = q.strip()
+        qid = term.upper().removeprefix("QID-").removeprefix("QID ").strip()
+        match = (
+            Q(vulnerability__title__icontains=term)
+            | Q(host__name__icontains=term)
+            | Q(host__ipv4=term)
+            | Q(host__server__name__icontains=term)
+        )
+        if qid.isdigit():
+            match |= Q(vulnerability__key=f"QID-{qid}")
+        qs = qs.filter(match)
+    return qs
+
+
+def server_finding_list(user, **filters):
+    qs = filter_server_findings(visible_server_findings(user), **filters)
+    return qs.select_related("vulnerability", "host__server__application")
+
+
+def unmatched_hosts():
+    return QualysHost.objects.filter(server__isnull=True).annotate(
+        open_findings=Count("findings", filter=Q(findings__status=FindingStatus.OPEN))
+    )

@@ -6,6 +6,7 @@ from ninja import NinjaAPI, Schema
 from .auth import TokenAuth, UserSessionAuth
 from .directory import router as directory_router
 from .findings import router as findings_router
+from .findings import server_router
 from .models import ApiToken
 
 api = NinjaAPI(
@@ -43,3 +44,4 @@ def me(request):
 
 api.add_router("/", directory_router)
 api.add_router("/", findings_router)
+api.add_router("/", server_router)

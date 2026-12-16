@@ -2,12 +2,14 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.decorators import capability_required
 from apps.applications.forms import AssignForm
 from apps.core.models import AuditEvent
 from apps.core.pagination import PAGE_SIZES, paginate
+from apps.findings.models import ServerFinding
+from apps.findings.selectors import open_counts
 
 from . import services
 from .models import Server
@@ -41,7 +43,31 @@ def server_detail(request, pk):
         raise Http404("No such server.")
     history = AuditEvent.objects.filter(target_type="inventory.server", target_id=str(server.pk))[:20]
     form = AssignForm(initial={"app_id": server.application.app_id if server.application else ""})
-    return render(request, "inventory/detail.html", {"server": server, "form": form, "history": history})
+    findings = ServerFinding.objects.filter(host__server=server)
+    context = {
+        "server": server,
+        "form": form,
+        "history": history,
+        "qualys_hosts": server.qualys_hosts.all(),
+        "finding_counts": open_counts(findings, slo=False),
+        "top_findings": findings.filter(status="open").select_related("vulnerability")[:20],
+    }
+    return render(request, "inventory/detail.html", context)
+
+
+@require_GET
+@capability_required("servers.assign")
+def server_lookup(request):
+    """<option>s of CMDB server names for the host-matching input."""
+    q = request.GET.get("server", "").strip()
+    names = []
+    if q:
+        names = (
+            Server.objects.filter(name__icontains=q)
+            .order_by("name_key")
+            .values_list("name", "ip_addresses")[:20]
+        )
+    return render(request, "inventory/_lookup_options.html", {"names": names})
 
 
 @require_POST

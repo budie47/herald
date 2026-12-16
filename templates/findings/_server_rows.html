@@ -1,0 +1,28 @@
+<div class="d-flex justify-content-end mb-2">
+  <a class="small" href="{% url 'server_findings:export' %}?{{ query }}"><i class="bi bi-download me-1"></i>Download these as CSV</a>
+</div>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light"><tr><th>Severity</th><th>QID</th><th>Title</th><th>App ID</th><th>Server</th><th>Ports</th><th>QDS</th><th class="text-nowrap">Last detected</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for f in page %}
+        <tr>
+          <td>{% include "findings/_severity.html" with value=f.severity %}{% if f.detection_type == 'potential' %} <span class="badge text-bg-light border" title="Potential">P</span>{% endif %}</td>
+          <td class="text-nowrap"><a href="{% url 'server_findings:detail' f.pk %}">{{ f.vulnerability.key|cut:"QID-" }}</a></td>
+          <td><span class="text-truncate-30" title="{{ f.vulnerability.title }}">{{ f.vulnerability.title }}</span>{% if f.vulnerability.kev %} <span class="badge text-bg-danger" title="CISA known exploited">KEV</span>{% endif %}</td>
+          <td class="text-nowrap">{% with app=f.host.server.application %}{% if app %}<a href="{% url 'applications:detail' app.app_id %}">{{ app.app_id }}</a>{% elif f.host.server %}<span class="badge text-bg-warning">No App ID</span>{% else %}<span class="badge text-bg-warning">Unmatched</span>{% endif %}{% endwith %}</td>
+          <td class="text-nowrap">{% if f.host.server %}<a href="{% url 'inventory:detail' f.host.server.pk %}">{{ f.host.server.name }}</a>{% else %}{{ f.host.name }}{% endif %}<br><span class="text-body-secondary">{{ f.host.ipv4 }}</span></td>
+          <td>{{ f.ports|default:"—" }}</td>
+          <td>{{ f.qds|default:"—" }}</td>
+          <td class="text-nowrap">{{ f.last_seen|date:"j M Y" }}</td>
+          <td>{% if f.is_open %}<span class="badge text-bg-light">Open</span>{% if f.reopened_on %} <span class="badge text-bg-warning">Reopened</span>{% endif %}{% else %}<span class="badge text-bg-success">Remediated</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="9" class="text-center text-body-secondary py-4">No findings match.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "_pagination.html" %}

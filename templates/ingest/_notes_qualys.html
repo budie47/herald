@@ -1,0 +1,13 @@
+{% with s=run.summary %}
+<div class="card shadow-sm mb-3"><div class="card-body small">
+  <p class="mb-2"><strong>{{ s.hosts }}</strong> Qualys host{{ s.hosts|pluralize }}{% if s.new_hosts %}, {{ s.new_hosts }} new{% endif %}. Matched to CMDB servers: {{ s.matched_by_name }} by name, {{ s.matched_by_ip }} by IPv4{% if s.matched_by_hand %}, {{ s.matched_by_hand }} by hand{% endif %}{% if s.unmatched %}; <span class="badge text-bg-warning">{{ s.unmatched }} unmatched</span>{% endif %}.</p>
+  {% if s.unmatched_hosts %}
+  <ul class="mb-2">{% for h in s.unmatched_hosts %}<li>{{ h.name }} {% if h.ipv4 %}({{ h.ipv4 }}){% endif %}: {{ h.note }}</li>{% endfor %}</ul>
+  {% endif %}
+  <p class="mb-2"><strong>In this file:</strong> severities {{ s.severities|join:", "|default:"none" }}; types {{ s.types|join:", "|default:"none" }}. A scanned host's open findings it no longer lists are closed only for these.
+    {% if s.held_by_severity or s.held_by_type %}Kept open: {% if s.held_by_severity %}{{ s.held_by_severity }} of other severities{% endif %}{% if s.held_by_severity and s.held_by_type %}, {% endif %}{% if s.held_by_type %}{{ s.held_by_type }} of other types{% endif %}.{% endif %}</p>
+  {% if s.held_by_rejected_row %}<p class="mb-2"><strong>{{ s.held_by_rejected_row }}</strong> finding{{ s.held_by_rejected_row|pluralize }} stay open because a rejected row on the same host has no QID.</p>{% endif %}
+  {% if s.ports_combined %}<p class="mb-2 text-body-secondary">{{ s.ports_combined }} row{{ s.ports_combined|pluralize }} for the same host and QID on another port {{ s.ports_combined|pluralize:"was,were" }} combined into one finding.</p>{% endif %}
+  {% if s.skipped %}<p class="mb-0"><strong>{{ s.skipped }}</strong> row{{ s.skipped|pluralize }} change nothing (older than Herald's, or fixed before Herald saw them).</p>{% endif %}
+</div></div>
+{% endwith %}

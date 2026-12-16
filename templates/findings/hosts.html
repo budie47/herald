@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Unmatched Qualys hosts{% endblock %}
+{% block content %}
+<div class="small text-body-secondary"><a href="{% url 'server_findings:list' %}">Server findings</a></div>
+<h1 class="h3 mb-1">Unmatched Qualys hosts</h1>
+<p class="text-body-secondary small">Herald matches each Qualys host to a CMDB server by name (ignoring any domain), then by IPv4 when exactly one CMDB server has it. These hosts matched neither, so their findings have no App ID. Match one by hand and Herald keeps that match on later imports; leave the name empty to go back to automatic matching.</p>
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md"><input class="form-control form-control-sm" type="search" name="q" value="{{ q }}" placeholder="Host name or IPv4"></div>
+  <div class="col-md-auto"><button class="btn btn-sm btn-outline-secondary" type="submit">Search</button></div>
+</form>
+<datalist id="server-options"></datalist>
+<div class="card shadow-sm mb-4">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead class="table-light"><tr><th>Qualys host</th><th>IPv4</th><th>Operating system</th><th class="text-end">Open findings</th><th>Why unmatched</th><th>Match to CMDB server</th></tr></thead>
+      <tbody>
+      {% for host in page %}
+        <tr>
+          <td><a href="{% url 'server_findings:list' %}?host={{ host.qualys_id|urlencode }}">{{ host.name }}</a><br><span class="text-body-secondary">{{ host.qualys_id }}</span></td>
+          <td>{{ host.ipv4|default:"—" }}</td>
+          <td><span class="text-truncate-30" title="{{ host.os }}">{{ host.os|default:"—" }}</span></td>
+          <td class="text-end">{{ host.open_findings }}</td>
+          <td>{{ host.match_note|default:"—" }}</td>
+          <td>
+            <form method="post" action="{% url 'server_findings:host_match' host.pk %}" class="d-flex gap-1">
+              {% csrf_token %}
+              <input class="form-control form-control-sm" name="server" list="server-options" autocomplete="off" placeholder="CMDB server name" aria-label="CMDB server for {{ host.name }}"
+                     hx-get="{% url 'inventory:lookup' %}" hx-trigger="input changed delay:250ms" hx-target="#server-options">
+              <button class="btn btn-sm btn-primary" type="submit">Match</button>
+            </form>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-center text-body-secondary py-4">Every Qualys host is matched to a CMDB server.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "_pagination.html" %}
+
+{% if manual %}
+<h2 class="h5 mt-4">Matched by hand</h2>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead class="table-light"><tr><th>Qualys host</th><th>IPv4</th><th>CMDB server</th><th>Matched by</th><th></th></tr></thead>
+      <tbody>
+      {% for host in manual %}
+        <tr>
+          <td>{{ host.name }}</td><td>{{ host.ipv4|default:"—" }}</td>
+          <td><a href="{% url 'inventory:detail' host.server.pk %}">{{ host.server.name }}</a></td>
+          <td>{{ host.matched_by.email|default:"—" }}</td>
+          <td><form method="post" action="{% url 'server_findings:host_match' host.pk %}" data-confirm="Go back to automatic matching for {{ host.name }}?">{% csrf_token %}<input type="hidden" name="server" value=""><button class="btn btn-sm btn-link p-0" type="submit">Match automatically</button></form></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
