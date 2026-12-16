@@ -1,0 +1,24 @@
+{# On an application's page, under its cloud or server counts. Needs app, source, f (open follow-up or None), to, counts. #}
+{% if can.notifications_view %}
+<hr class="my-2">
+<div class="d-flex flex-wrap gap-2 align-items-center small">
+  {% if f %}
+    <span>Follow-up:</span> <a href="{% url 'notifications:follow_up' f.pk %}">{% include "notifications/_status.html" %}</a>
+    <span class="text-body-secondary">since {{ f.opened_at|date:"j M Y" }}, {{ f.reminders }} reminder{{ f.reminders|pluralize }}</span>
+  {% else %}<span class="text-body-secondary">Not notified{% if last_email %} since {{ last_email.created_at|date:"j M Y" }}{% endif %}.</span>{% endif %}
+</div>
+{% if can.notifications_send and counts.total %}
+<details class="mt-2">
+  <summary class="small">{% if f %}Send a reminder{% else %}Notify the team{% endif %}</summary>
+  {% if to.0 %}
+  <form method="post" action="{% url 'notifications:notify_app' app.app_id %}" class="mt-2">
+    {% csrf_token %}<input type="hidden" name="source" value="{{ source }}">
+    <p class="small text-body-secondary mb-2">To {{ to.0|join:", " }}{% if to.1 %}, copying {{ to.1|join:", " }}{% endif %}.</p>
+    <label class="form-label small" for="remark-{{ source }}">Message for the team (optional)</label>
+    <textarea class="form-control form-control-sm mb-2" id="remark-{{ source }}" name="remark" rows="2" maxlength="2000"></textarea>
+    <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send me-1"></i>Send</button>
+  </form>
+  {% else %}<p class="small text-danger mt-2 mb-0">{% if f.status == 'escalated' %}No Application owner email.{% else %}No Support team or Technical contact email.{% endif %} Add one under Contacts.</p>{% endif %}
+</details>
+{% endif %}
+{% endif %}

@@ -60,3 +60,5 @@ a.stat-tile:hover { border-color: var(--bs-primary); }
 .sev-bar-value { font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: 0.25rem; }
 .viz-columns { min-height: 220px; }
 .viz-columns .viz-chart { width: auto; }
+.white-space-pre { white-space: pre-line; }
+.table-scroll { max-height: 65vh; overflow-y: auto; }

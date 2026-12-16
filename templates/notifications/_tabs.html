@@ -1,0 +1,8 @@
+{% with current=request.resolver_match.url_name %}
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item"><a class="nav-link {% if current == 'follow_ups' or current == 'follow_up' %}active{% endif %}" href="{% url 'notifications:follow_ups' %}">Follow-ups</a></li>
+  {% if can.notifications_send %}<li class="nav-item"><a class="nav-link {% if current == 'send' %}active{% endif %}" href="{% url 'notifications:send' %}">Send</a></li>{% endif %}
+  <li class="nav-item"><a class="nav-link {% if current == 'batches' or current == 'batch' %}active{% endif %}" href="{% url 'notifications:batches' %}">Batches</a></li>
+  <li class="nav-item"><a class="nav-link {% if current == 'log' %}active{% endif %}" href="{% url 'notifications:log' %}">Sent emails</a></li>
+</ul>
+{% endwith %}

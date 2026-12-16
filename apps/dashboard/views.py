@@ -59,6 +59,11 @@ def home(request):
         "series": SERIES,
         "chart_data": _chart_data(data["weeks"]),
     }
+    if request.user.has_capability("notifications.view"):
+        from apps.notifications.selectors import follow_up_counts
+
+        context["follow_ups"] = follow_up_counts(source)
+        context["overdue_days"] = site.follow_up_overdue_days
     return render(request, "dashboard/home.html", context)
 
 

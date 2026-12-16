@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Batch {{ batch.pk }}{% endblock %}
+{% block content %}
+<div class="small text-body-secondary"><a href="{% url 'notifications:batches' %}">Batches</a></div>
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">Batch {{ batch.pk }} <span class="fw-normal text-body-secondary">{{ batch.get_source_display|lower }}</span></h1>
+    <div class="small text-body-secondary">{{ batch.description|default:"" }}{% if batch.created_by %} · queued by {{ batch.created_by.email }}{% endif %} · {{ batch.created_at|date:"j M Y H:i" }}</div>
+  </div>
+  {% if can.notifications_send %}
+  <div class="d-flex gap-2">
+    {% if batch.is_active %}<form method="post" action="{% url 'notifications:batch_pause' batch.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-pause me-1"></i>Pause</button></form>{% endif %}
+    {% if batch.status == 'paused' %}<form method="post" action="{% url 'notifications:batch_resume' batch.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-play me-1"></i>Resume</button></form>{% endif %}
+    {% if batch.is_active or batch.status == 'paused' %}<form method="post" action="{% url 'notifications:batch_cancel' batch.pk %}" data-confirm="Cancel the emails not sent yet?">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Cancel</button></form>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% if batch.remark %}<div class="alert alert-light border small white-space-pre"><strong>Message in every email:</strong> {{ batch.remark }}</div>{% endif %}
+{% include "notifications/_batch_live.html" %}
+{% endblock %}

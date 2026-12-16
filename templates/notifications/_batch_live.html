@@ -1,0 +1,29 @@
+<div id="batch-live" {% if batch.is_active %}hx-get="{{ request.path }}{% if request.GET.page %}?page={{ request.GET.page }}{% endif %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  <div class="card shadow-sm mb-3"><div class="card-body">
+    <div class="d-flex justify-content-between small mb-1"><span>{% include "notifications/_batch_status.html" %} {{ progress.done }} of {{ batch.total }} done</span><span class="text-body-secondary">{% if batch.is_active %}At most {{ per_minute }} a minute{% endif %}</span></div>
+    <div class="progress mb-2" role="progressbar" aria-label="Batch progress" aria-valuenow="{{ progress.pct }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" data-width="{{ progress.pct }}"></div></div>
+    <div class="small d-flex flex-wrap gap-3">{% for label, n in progress.by_status.items %}{% if n %}<span>{{ label }}: <strong>{{ n }}</strong></span>{% endif %}{% endfor %}</div>
+  </div></div>
+  <div class="card shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 small">
+        <thead class="table-light"><tr><th>#</th><th>App ID</th><th>Email</th><th>Status</th><th>To</th><th class="text-end">Open</th><th>Attachment</th><th>Note</th></tr></thead>
+        <tbody>
+        {% for n in page %}
+          <tr>
+            <td class="text-body-secondary">{{ n.position }}</td>
+            <td>{% if n.follow_up %}<a href="{% url 'notifications:follow_up' n.follow_up.pk %}">{{ n.app_id }}</a>{% else %}{{ n.app_id }}{% endif %}</td>
+            <td>{{ n.get_kind_display|default:n.get_requested_display }}</td>
+            <td>{% include "notifications/_email_status.html" %}</td>
+            <td class="text-break">{{ n.to|join:", " }}{% if n.cc %}<div class="text-body-secondary">copy {{ n.cc|join:", " }}</div>{% endif %}</td>
+            <td class="text-end">{% if n.open_count %}{{ n.open_count }}{% endif %}</td>
+            <td>{{ n.attachment }}</td>
+            <td class="text-break">{{ n.reason }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% include "_pagination.html" %}
+</div>

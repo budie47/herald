@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Email application teams{% endblock %}
+{% block content %}
+<h1 class="h3 mb-2">Notifications</h1>
+{% include "notifications/_tabs.html" %}
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    <form class="row g-2 align-items-end" method="get">
+      <div class="col-md-3">{% include "_field.html" with field=choose.source %}</div>
+      <div class="col-md-4">{% include "_field.html" with field=choose.scope %}</div>
+      <div class="col-md-3">{% include "_field.html" with field=choose.min_severity %}</div>
+      <div class="col-md-2 mb-3"><button class="btn btn-outline-primary w-100" type="submit">Review</button></div>
+    </form>
+    <p class="small text-body-secondary mb-0">Each team gets one email with its open findings: the counts, the 10 most severe, and all of them in an attached CSV. The first email opens a follow-up; later ones are reminders. Emails go out at most {{ site.emails_per_minute }} a minute (Settings &gt; Email).</p>
+  </div>
+</div>
+{% if rows is not None %}
+<form method="post">
+  {% csrf_token %}
+  {{ send_form.source }}{{ send_form.description }}<input type="hidden" name="query" value="{{ query }}">
+  <div class="card shadow-sm mb-3">
+    <div class="card-header bg-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h2 class="h6 mb-0">{{ rows|length }} application{{ rows|length|pluralize }}, {{ reachable }} with a contact email</h2>
+      <span class="small text-body-secondary">Counts are from the dashboard's last count.</span>
+    </div>
+    <div class="table-responsive table-scroll">
+      <table class="table table-sm align-middle mb-0 small tabular">
+        <thead class="table-light"><tr><th><input class="form-check-input" type="checkbox" data-check-all="app_ids" checked aria-label="Tick all"></th><th>App ID</th><th class="text-end">Open</th><th class="text-end">Critical</th><th class="text-end">High</th><th class="text-end">Past SLO</th><th>Follow-up</th><th>Goes to</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <td>{% if r.to %}<input class="form-check-input" type="checkbox" name="app_ids" value="{{ r.app.app_id }}" checked aria-label="Email {{ r.app.app_id }}">{% endif %}</td>
+            <td><a href="{% url 'applications:detail' r.app.app_id %}">{{ r.app.app_id }}</a>{% if r.app.name %} <span class="text-body-secondary">{{ r.app.name|truncatechars:30 }}</span>{% endif %}</td>
+            <td class="text-end">{{ r.open }}</td><td class="text-end">{{ r.critical }}</td><td class="text-end">{{ r.high }}</td><td class="text-end">{{ r.overdue }}</td>
+            <td>{% if r.follow_up %}{% with f=r.follow_up %}<a href="{% url 'notifications:follow_up' f.pk %}">{% include "notifications/_status.html" %}</a>{% endwith %} <span class="text-body-secondary">reminder</span>{% else %}<span class="text-body-secondary">new</span>{% endif %}</td>
+            <td class="text-break">{% if r.to %}{{ r.to|join:", " }}{% else %}<span class="text-danger">{{ r.reason }}</span>{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="text-center text-body-secondary py-4">No application matches.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% if reachable %}
+  <div class="card shadow-sm"><div class="card-body">
+    {% include "_field.html" with field=send_form.remark %}
+    <button class="btn btn-primary" type="submit" data-confirm="Queue the ticked emails? They start going out straight away."><i class="bi bi-send me-1"></i>Queue the ticked emails</button>
+  </div></div>
+  {% endif %}
+</form>
+{% endif %}
+{% endblock %}

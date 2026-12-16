@@ -36,6 +36,8 @@ CAPABILITIES = {
     "cloud_accounts.assign": ("Add cloud accounts and assign them to App IDs", STAFF),
     "servers.assign": ("Assign servers without a CMDB App ID", STAFF),
     "imports.manage": ("Upload, apply and discard data imports", ADMINS),
+    "notifications.view": ("See follow-ups, sent emails and send batches", STAFF),
+    "notifications.send": ("Email application teams, record responses and escalate", ADMINS),
 }
 
 

@@ -55,4 +55,21 @@ document.addEventListener("DOMContentLoaded", () => {
   document.body.addEventListener("focusout", () => {
     tip.hidden = true;
   });
+
+  // <span data-width="40"> gets width 40% (the security policy blocks inline style attributes). Runs again after
+  // htmx swaps in new content, such as a send batch's progress.
+  const widths = (root) => {
+    for (const el of root.querySelectorAll("[data-width]")) el.style.width = `${el.dataset.width}%`;
+  };
+  widths(document);
+  document.body.addEventListener("htmx:afterSettle", () => widths(document));
+
+  // <input type="checkbox" data-check-all="name"> ticks or clears every checkbox called name.
+  document.body.addEventListener("change", (event) => {
+    const name = event.target.dataset.checkAll;
+    if (!name) return;
+    for (const box of document.querySelectorAll(`input[type=checkbox][name="${CSS.escape(name)}"]`)) {
+      box.checked = event.target.checked;
+    }
+  });
 });

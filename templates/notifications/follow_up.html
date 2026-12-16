@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}{{ app.app_id }} follow-up{% endblock %}
+{% block content %}
+<div class="small text-body-secondary"><a href="{% url 'notifications:follow_ups' %}">Follow-ups</a></div>
+<h1 class="h3 mb-1"><a class="text-reset" href="{% url 'applications:detail' app.app_id %}">{{ app.app_id }}</a> <span class="fw-normal text-body-secondary">{{ f.get_source_display|lower }}</span></h1>
+<div class="mb-3 d-flex flex-wrap gap-2 align-items-center small">
+  {% include "notifications/_status.html" %}
+  <span class="text-body-secondary">First emailed {{ f.opened_at|date:"j M Y H:i" }}{% if f.opened_by %} by {{ f.opened_by.email }}{% endif %} · {{ f.reminders }} reminder{{ f.reminders|pluralize }}{% if f.is_open %} · waiting {{ f.days_waiting }} day{{ f.days_waiting|pluralize }}{% endif %} · open findings {{ f.first_open }} → {{ f.last_open }}</span>
+</div>
+<div class="row g-4">
+  <div class="col-xl-7">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Timeline</h2></div>
+      <ul class="list-group list-group-flush small">
+        {% for e in events %}
+        <li class="list-group-item">
+          <div class="d-flex justify-content-between flex-wrap gap-2">
+            <strong>{% if e.kind == 'sent' %}<i class="bi bi-envelope me-1"></i>{% elif e.kind == 'reminder' %}<i class="bi bi-bell me-1"></i>{% elif e.kind == 'escalated' %}<i class="bi bi-arrow-up-circle me-1"></i>{% elif e.kind == 'response' %}<i class="bi bi-chat-left-text me-1"></i>{% elif e.kind == 'closed' %}<i class="bi bi-check2-circle me-1"></i>{% else %}<i class="bi bi-pencil me-1"></i>{% endif %}{{ e.get_kind_display }}</strong>
+            <span class="text-body-secondary">{{ e.created_at|date:"j M Y H:i" }}{% if e.actor %} · {{ e.actor.email }}{% endif %}</span>
+          </div>
+          {% if e.kind == 'response' %}<div class="text-body-secondary">{{ e.responder|default:"The team" }}{% if e.responded_on %}, {{ e.responded_on|date:"j M Y" }}{% endif %}</div>{% endif %}
+          {% if e.text %}<div class="mt-1 text-break white-space-pre">{{ e.text }}</div>{% if e.in_email %}<div class="text-body-secondary">(included in the email)</div>{% endif %}{% endif %}
+          {% if e.notification %}<div class="text-body-secondary">To {{ e.notification.to|join:", " }}{% if e.notification.cc %}; copy {{ e.notification.cc|join:", " }}{% endif %} · {{ e.notification.open_count }} open, {{ e.notification.attachment }}</div>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% if emails %}
+    <div class="card shadow-sm">
+      <div class="card-header bg-body d-flex justify-content-between"><h2 class="h6 mb-0">Emails</h2><a class="small" href="{% url 'notifications:log' %}?app_id={{ app.app_id|urlencode }}">All emails to {{ app.app_id }}</a></div>
+      <div class="table-responsive"><table class="table table-sm small mb-0">
+        <tbody>{% for n in emails %}<tr><td class="text-nowrap">{{ n.created_at|date:"j M Y H:i" }}</td><td>{{ n.get_kind_display|default:n.get_requested_display }}</td><td>{% include "notifications/_email_status.html" %}</td><td class="text-break">{{ n.reason }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="col-xl-5">
+    {% if f.is_open and can.notifications_send %}
+    <div class="card shadow-sm mb-3">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Send a reminder</h2></div>
+      <div class="card-body">
+        <p class="small text-body-secondary">Goes to {% if next_to.0 %}{{ next_to.0|join:", " }}{% else %}nobody: no contact email{% endif %}{% if next_to.1 %}, copying {{ next_to.1|join:", " }}{% endif %}, with the findings open now.</p>
+        <form method="post" action="{% url 'notifications:remind' f.pk %}">{% csrf_token %}{% include "_form_errors.html" with form=notify_form %}{{ notify_form.source }}{% include "_field.html" with field=notify_form.remark %}<button class="btn btn-primary btn-sm" type="submit" {% if not next_to.0 %}disabled{% endif %}><i class="bi bi-bell me-1"></i>Send reminder</button></form>
+      </div>
+    </div>
+    {% if f.status != 'escalated' %}
+    <div class="card shadow-sm mb-3">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Escalate to the application owner</h2></div>
+      <div class="card-body">
+        {% if escalation_problem %}<p class="small text-body-secondary mb-0">{{ escalation_problem }}</p>
+        {% else %}
+        <p class="small text-body-secondary">Goes to {{ owner_to|join:", " }}, copying the team. Later reminders go to the owner too.</p>
+        <form method="post" action="{% url 'notifications:escalate' f.pk %}" data-confirm="Email the owner of {{ app.app_id }}?">{% csrf_token %}{% include "_form_errors.html" with form=escalate_form %}{% include "_field.html" with field=escalate_form.remark %}<button class="btn btn-outline-danger btn-sm" type="submit"><i class="bi bi-arrow-up-circle me-1"></i>Escalate</button></form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+    <div class="card shadow-sm mb-3">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Record the team's response</h2></div>
+      <div class="card-body">
+        <form method="post" action="{% url 'notifications:respond' f.pk %}">{% csrf_token %}{% include "_form_errors.html" with form=response_form %}
+          <div class="row"><div class="col-sm-7">{% include "_field.html" with field=response_form.responder %}</div><div class="col-sm-5">{% include "_field.html" with field=response_form.responded_on %}</div></div>
+          {% include "_field.html" with field=response_form.text %}{% include "_field.html" with field=response_form.close %}
+          <button class="btn btn-outline-primary btn-sm" type="submit">Record response</button></form>
+      </div>
+    </div>
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <form method="post" action="{% url 'notifications:remark' f.pk %}" class="mb-3">{% csrf_token %}{% include "_form_errors.html" with form=remark_form %}{% include "_field.html" with field=remark_form.text %}<button class="btn btn-outline-secondary btn-sm" type="submit">Add remark</button></form>
+        <form method="post" action="{% url 'notifications:close' f.pk %}" data-confirm="Close this follow-up? The next email starts a new one.">{% csrf_token %}{% include "_form_errors.html" with form=close_form %}{% include "_field.html" with field=close_form.text %}<button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-check2-circle me-1"></i>Close follow-up</button></form>
+      </div>
+    </div>
+    {% elif not f.is_open %}
+    <div class="alert alert-secondary small">Closed {{ f.closed_at|date:"j M Y" }}{% if f.closed_by %} by {{ f.closed_by.email }}{% endif %}. The next email to {{ app.app_id }} starts a new follow-up.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

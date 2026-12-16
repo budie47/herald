@@ -1,0 +1,24 @@
+{% load tz %}Hello {% if to_owner %}application owner{% else %}support team{% endif %} of {{ app.app_id }}{% if app.name %} ({{ app.name }}){% endif %},
+
+{% include "emails/_findings_intro.txt" %}
+{% if remark %}
+Message from Herald:
+{{ remark }}
+{% endif %}
+Open {{ noun }} findings: {{ counts.total }}{% for sev, n in counts.by_severity %}{% if n %}
+  {{ sev.label }}: {{ n }}{% endif %}{% endfor %}
+  Past SLO: {{ counts.overdue }}
+{{ slo_note }}
+
+The {{ findings|length }} most severe:
+{% for f in findings %}{% if source == "cloud" %}- {{ f.get_severity_display }} {{ f.vulnerability.key }} in {{ f.package|default:"(no package)" }} {{ f.current_version }}{% if f.fixed_version %} -> {{ f.fixed_version }}{% endif %} on {{ f.asset_id }}, SLO {{ f.slo_date|date:"j M Y"|default:"none" }}
+{% else %}- {{ f.get_severity_display }} QID {{ f.vulnerability.key|cut:"QID-" }} {{ f.vulnerability.title }} on {{ f.host.server.name }}{% if f.ports %} ({{ f.ports }}){% endif %}, SLO {{ f.slo_due|localtime|date:"j M Y"|default:"none" }}
+{% endif %}{% endfor %}
+{% if attached %}All {{ counts.total }} are in the attached file.{% else %}The full list is too large to attach. Download it from Herald: {{ list_url }}{% endif %}
+{% if counts.retired %}{{ counts.retired }} open finding{{ counts.retired|pluralize }} on servers CMDB marks retired {{ counts.retired|pluralize:"is,are" }} not included.
+{% endif %}
+See them in Herald (sign-in needed): {{ app_url }}
+
+To respond, reply to this email.
+
+Herald, {{ now|localtime|date:"j M Y H:i" }}

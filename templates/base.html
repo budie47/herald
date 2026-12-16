@@ -30,6 +30,9 @@
         <li class="nav-item"><a class="nav-link {% if ns == 'server_findings' %}active{% endif %}" href="{% url 'server_findings:list' %}">Server findings</a></li>
         <li class="nav-item"><a class="nav-link {% if ns == 'inventory' %}active{% endif %}" href="{% url 'inventory:list' %}">Servers</a></li>
         <li class="nav-item"><a class="nav-link {% if ns == 'cloud_accounts' %}active{% endif %}" href="{% url 'cloud_accounts:list' %}">Cloud accounts</a></li>
+        {% if can.notifications_view %}
+        <li class="nav-item"><a class="nav-link {% if ns == 'notifications' %}active{% endif %}" href="{% url 'notifications:follow_ups' %}">Notifications</a></li>
+        {% endif %}
         {% if can.imports_manage %}
         <li class="nav-item"><a class="nav-link {% if ns == 'ingest' %}active{% endif %}" href="{% url 'ingest:list' %}">Imports{% if open_imports %} <span class="badge text-bg-warning">{{ open_imports|length }}</span>{% endif %}</a></li>
         {% endif %}

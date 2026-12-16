@@ -24,6 +24,11 @@
             {% include "_field.html" with field=form.clear_password %}
           {% endif %}
           {% include "_field.html" with field=form.smtp_sender %}
+          <h3 class="h6 mt-3">Notifications</h3>
+          <div class="row">
+            <div class="col-md-6">{% include "_field.html" with field=form.emails_per_minute %}</div>
+            <div class="col-md-6">{% include "_field.html" with field=form.max_attachment_mb %}</div>
+          </div>
           <button class="btn btn-primary" type="submit">Save</button>
         </form>
       </div>

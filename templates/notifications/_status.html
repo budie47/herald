@@ -1,0 +1,3 @@
+{# Needs f (FollowUp); optional overdue_days. #}
+{% if f.status == 'waiting' %}<span class="badge text-bg-primary">Waiting</span>{% elif f.status == 'responded' %}<span class="badge text-bg-success"><i class="bi bi-chat-left-text me-1"></i>Responded</span>{% elif f.status == 'escalated' %}<span class="badge text-bg-danger"><i class="bi bi-arrow-up-circle me-1"></i>Escalated</span>{% else %}<span class="badge text-bg-secondary">Closed</span>{% endif %}
+{% if overdue_days and f.is_open and f.status != 'responded' and f.days_waiting >= overdue_days %}<span class="badge text-bg-warning"><i class="bi bi-hourglass-split me-1"></i>Overdue</span>{% endif %}

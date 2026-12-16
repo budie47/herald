@@ -75,9 +75,6 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    for (const bar of document.querySelectorAll(".sev-bar[data-width]")) {
-      bar.style.width = `${bar.dataset.width}%`;
-    }
     for (const holder of document.querySelectorAll("[data-chart]")) {
       drawColumns(holder);
       new ResizeObserver(() => drawColumns(holder)).observe(holder);

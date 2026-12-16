@@ -55,8 +55,30 @@ def app_detail(request, app_id):
         "server_counts": open_counts(
             ServerFinding.objects.filter(host__server__application=app), kind="server"
         ),
+        "notify": _notify_context(request, app),
     }
     return render(request, "applications/detail.html", context)
+
+
+def _notify_context(request, app):
+    """Follow-up status and who the next email would reach, per source (staff only)."""
+    if not request.user.has_capability("notifications.view"):
+        return {}
+    from apps.notifications.content import recipients
+    from apps.notifications.models import Notification, NotificationStatus, Source
+    from apps.notifications.services import open_follow_up
+
+    out = {}
+    for source in Source.values:
+        follow_up = open_follow_up(app, source)
+        out[source] = {
+            "follow_up": follow_up,
+            "to": recipients(app, getattr(follow_up, "status", "") == "escalated"),
+            "last": Notification.objects.filter(
+                application=app, source=source, status=NotificationStatus.SENT
+            ).first(),
+        }
+    return out
 
 
 @capability_required("applications.manage")

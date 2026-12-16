@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Send batches{% endblock %}
+{% block content %}
+<h1 class="h3 mb-2">Notifications</h1>
+{% include "notifications/_tabs.html" %}
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small tabular">
+      <thead class="table-light"><tr><th>Batch</th><th>Findings</th><th>What</th><th>Status</th><th class="text-end">Emails</th><th class="text-end">Sent</th><th class="text-end">Failed</th><th class="text-end">Not sent</th><th>Queued by</th><th>Queued</th></tr></thead>
+      <tbody>
+      {% for b in page %}
+        <tr>
+          <td><a href="{% url 'notifications:batch' b.pk %}">#{{ b.pk }}</a></td><td>{{ b.get_source_display }}</td><td>{{ b.description|default:"—" }}</td>
+          <td>{% include "notifications/_batch_status.html" with batch=b %}</td>
+          <td class="text-end">{{ b.total }}</td><td class="text-end">{{ b.sent }}</td><td class="text-end">{{ b.failed }}</td><td class="text-end">{{ b.skipped }}</td>
+          <td>{{ b.created_by.email|default:"—" }}</td><td class="text-nowrap">{{ b.created_at|date:"j M Y H:i" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="10" class="text-center text-body-secondary py-4">Nothing sent yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "_pagination.html" %}
+{% endblock %}

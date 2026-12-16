@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Sent emails{% endblock %}
+{% block content %}
+<h1 class="h3 mb-2">Notifications</h1>
+{% include "notifications/_tabs.html" %}
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md"><input class="form-control form-control-sm" type="search" name="app_id" value="{{ app_id }}" placeholder="App ID"></div>
+  <div class="col-md-auto"><select class="form-select form-select-sm" name="status" aria-label="Status"><option value="">Any result</option>{% for value, label in statuses %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="col-md-auto"><select class="form-select form-select-sm" name="kind" aria-label="Kind"><option value="">Any email</option>{% for value, label in kinds %}<option value="{{ value }}" {% if value == kind %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="col-md-auto"><select class="form-select form-select-sm" name="source" aria-label="Findings"><option value="">Cloud and server</option>{% for value, label in sources %}<option value="{{ value }}" {% if value == source %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="col-md-auto d-flex gap-2">{% include "_page_size.html" %}<button class="btn btn-sm btn-outline-secondary" type="submit">Filter</button></div>
+</form>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 small">
+      <thead class="table-light"><tr><th>When</th><th>App ID</th><th>Findings</th><th>Email</th><th>Result</th><th>To</th><th>Subject or reason</th><th>Batch</th></tr></thead>
+      <tbody>
+      {% for n in page %}
+        <tr>
+          <td class="text-nowrap">{{ n.sent_at|default:n.created_at|date:"j M Y H:i" }}</td>
+          <td>{% if n.follow_up_id %}<a href="{% url 'notifications:follow_up' n.follow_up_id %}">{{ n.app_id }}</a>{% else %}{{ n.app_id }}{% endif %}</td>
+          <td>{{ n.get_source_display }}</td>
+          <td>{{ n.get_kind_display|default:n.get_requested_display }}</td>
+          <td>{% include "notifications/_email_status.html" %}</td>
+          <td class="text-break">{{ n.to|join:", " }}{% if n.cc %}<div class="text-body-secondary">copy {{ n.cc|join:", " }}</div>{% endif %}</td>
+          <td class="text-break">{% if n.status == 'sent' %}{{ n.subject }}{% if n.attachment %} <span class="text-body-secondary">· {{ n.attachment }}</span>{% endif %}{% else %}{{ n.reason }}{% endif %}</td>
+          <td><a href="{% url 'notifications:batch' n.batch_id %}">#{{ n.batch_id }}</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="text-center text-body-secondary py-4">No emails here.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "_pagination.html" %}
+{% endblock %}

@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     "apps.findings",
     "apps.ingest",
     "apps.dashboard",
+    "apps.notifications",
 ]
 
 MIDDLEWARE = [

@@ -20,6 +20,19 @@ class SiteSettings(models.Model):
     smtp_password_encrypted = models.TextField(blank=True)
     smtp_sender = models.EmailField("sender address", blank=True)
     smtp_timeout = models.PositiveIntegerField("timeout (seconds)", default=20)
+    emails_per_minute = models.PositiveIntegerField(
+        default=20, help_text="Notifications go out no faster than this, so the mail server isn't flooded."
+    )
+    max_attachment_mb = models.PositiveIntegerField(
+        "largest attachment (MB)",
+        default=10,
+        help_text="A bigger findings CSV is zipped; if still too big, the email links to Herald instead.",
+    )
+    follow_up_overdue_days = models.PositiveIntegerField(
+        "follow-up overdue after (days)",
+        default=7,
+        help_text="A team (or owner) that hasn't answered for this many days is shown as Overdue.",
+    )
     # Findings policy. Salus gives each cloud finding its own SLO date; Qualys gives none, so server findings are due
     # this many days after Qualys first detected them. Info findings have no SLO.
     slo_critical_days = models.PositiveIntegerField("Critical", default=15)

@@ -71,6 +71,7 @@
       <div class="card-body">
         {% if cloud_counts.total %}{% url 'cloud_findings:list' as list_url %}{% with base=list_url|add:"?app_id="|add:app.app_id|add:"&" %}{% include "findings/_open_counts.html" with counts=cloud_counts %}{% endwith %}
         {% else %}<span class="small text-body-secondary">No open cloud findings.</span>{% endif %}
+        {% include "notifications/_app_notify.html" with source="cloud" f=notify.cloud.follow_up to=notify.cloud.to last_email=notify.cloud.last counts=cloud_counts %}
       </div>
     </div>
     <div class="card shadow-sm mb-4">
@@ -81,6 +82,7 @@
       <div class="card-body">
         {% if server_counts.total %}{% url 'server_findings:list' as list_url %}{% with base=list_url|add:"?app_id="|add:app.app_id|add:"&" %}{% include "findings/_open_counts.html" with counts=server_counts %}{% endwith %}
         {% else %}<span class="small text-body-secondary">No open server findings.</span>{% endif %}
+        {% include "notifications/_app_notify.html" with source="server" f=notify.server.follow_up to=notify.server.to last_email=notify.server.last counts=server_counts %}
       </div>
     </div>
     <div class="card shadow-sm mb-4">

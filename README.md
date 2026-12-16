@@ -4,7 +4,7 @@ Application ownership and vulnerability notifications: Herald collects cloud fin
 (Qualys, matched to applications through CMDB), works out which application owns each one, and helps the team notify
 and follow up with the right people.
 
-This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch contains **Phases 0 to 4**.
+This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch contains **Phases 0 to 5**.
 
 | Phase | Status |
 |---|---|
@@ -13,8 +13,8 @@ This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch
 | 2. Cloud findings (Salus): import, lifecycle, pages, CSV export, API | Done |
 | 3. Server findings (Qualys): import, CMDB matching, unmatched queue, pages, CSV export, API | Done |
 | 4. Dashboards: prepared totals, cloud and server dashboards, SLO policy, Not seen, top applications, API | Done |
-| 5. Notifications and follow-ups | Next |
-| 6. API v1 for the End of Life application | Planned |
+| 5. Notifications and follow-ups: per-app and bulk emails, follow-ups, reminders, escalation, rate-limited batches | Done |
+| 6. API v1 for the End of Life application | Next |
 
 ## Stack
 
@@ -110,6 +110,26 @@ most Critical, then High findings. Users see only their applications. Every numb
 - **Prepared totals**: the numbers are counted in the background into small tables after every import, assignment or
   policy change, and again when the day changes, so the dashboard stays fast at millions of findings. The time of the
   last count is shown; administrators can **Recount**.
+
+## Notifications and follow-ups
+
+Staff see **Notifications** (follow-ups, send batches and sent emails) and a follow-ups summary on the dashboard;
+administrators send emails and update follow-ups.
+
+- **Email content**: one email per application (cloud or server findings) in HTML and plain text, listing the counts,
+  the 10 most severe open findings, and every open finding in a formula-safe CSV attachment (zipped if larger than
+  **Settings > Email > largest attachment**, or a link to Herald if still too big). Server findings on servers CMDB
+  marks retired or non-operational are excluded.
+- **Recipients**: sent to **Support team** contacts, falling back to **Technical** contacts, copying **Also notify**.
+  Escalations and later reminders on escalated follow-ups go to the **Application owner**, copying the team.
+- **Follow-ups**: the first email for an application and source opens a follow-up (`Waiting`). Further emails become
+  reminders; staff can record team responses, add internal remarks, escalate to the application owner (a reason is
+  required if the team already responded) or close the follow-up. Follow-ups waiting longer than **Settings > Findings
+  policy > follow-up overdue after** (default 7 days) are flagged **Overdue**.
+- **Bulk sending and rate limits**: **Notifications > Send** reviews candidate applications (not yet notified, overdue,
+  or all with open findings, with a minimum severity filter) and queues a batch. Every send — single or bulk — runs in
+  the background worker at most **Settings > Email > emails per minute** (default 20), in time slices so long batches
+  don't block imports, with live progress and pause, resume and cancel controls.
 
 ## Sign-in and passwords
 

@@ -15,7 +15,24 @@ class EmailSettingsForm(StyledFormMixin, forms.ModelForm):
 
     class Meta:
         model = SiteSettings
-        fields = ["smtp_host", "smtp_port", "smtp_security", "smtp_username", "smtp_sender", "smtp_timeout"]
+        fields = [
+            "smtp_host",
+            "smtp_port",
+            "smtp_security",
+            "smtp_username",
+            "smtp_sender",
+            "smtp_timeout",
+            "emails_per_minute",
+            "max_attachment_mb",
+        ]
+
+    def clean(self):
+        data = super().clean()
+        for field, top in (("emails_per_minute", 600), ("max_attachment_mb", 50)):
+            value = data.get(field)
+            if value is not None and not 1 <= value <= top:
+                self.add_error(field, f"Enter a number from 1 to {top}.")
+        return data
 
     def save(self, commit=True):
         site = super().save(commit=False)
@@ -35,7 +52,14 @@ class TestEmailForm(StyledFormMixin, forms.Form):
 class PolicySettingsForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = SiteSettings
-        fields = ["slo_critical_days", "slo_high_days", "slo_medium_days", "slo_low_days", "not_seen_days"]
+        fields = [
+            "slo_critical_days",
+            "slo_high_days",
+            "slo_medium_days",
+            "slo_low_days",
+            "not_seen_days",
+            "follow_up_overdue_days",
+        ]
         widgets = {f: forms.NumberInput(attrs={"min": 1, "max": 3650}) for f in fields}
 
     def clean(self):

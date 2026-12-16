@@ -19,6 +19,8 @@
           </div>
           <h3 class="h6 mt-2">Not seen</h3>
           {% include "_field.html" with field=form.not_seen_days %}
+          <h3 class="h6 mt-2">Follow-ups</h3>
+          {% include "_field.html" with field=form.follow_up_overdue_days %}
           <button class="btn btn-primary" type="submit">Save</button>
         </form>
       </div>

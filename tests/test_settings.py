@@ -18,6 +18,8 @@ EMAIL_FORM = {
     "smtp_username": "herald",
     "smtp_sender": "herald@example.com",
     "smtp_timeout": 20,
+    "emails_per_minute": 20,
+    "max_attachment_mb": 10,
 }
 
 

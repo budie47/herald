@@ -91,6 +91,20 @@
   </div>
 </div>
 
+{% if follow_ups %}
+<div class="card shadow-sm mb-4">
+  <div class="card-header bg-body d-flex justify-content-between"><h2 class="h6 mb-0">Follow-ups with application teams</h2><a class="small" href="{% url 'notifications:follow_ups' %}?source={{ source }}">All follow-ups</a></div>
+  <div class="card-body">
+    <div class="row row-cols-2 row-cols-md-4 g-3">
+      <div class="col"><a class="stat-tile p-0" href="{% url 'notifications:follow_ups' %}?source={{ source }}&amp;status=waiting"><span class="stat-label">Waiting for the team</span><span class="stat-value">{{ follow_ups.waiting }}</span></a></div>
+      <div class="col"><a class="stat-tile p-0" href="{% url 'notifications:follow_ups' %}?source={{ source }}&amp;status=overdue"><span class="stat-label"><i class="bi bi-hourglass-split me-1"></i>Overdue</span><span class="stat-value">{{ follow_ups.overdue }}</span><span class="stat-note">no answer in {{ overdue_days }}+ days</span></a></div>
+      <div class="col"><a class="stat-tile p-0" href="{% url 'notifications:follow_ups' %}?source={{ source }}&amp;status=responded"><span class="stat-label">Responded</span><span class="stat-value">{{ follow_ups.responded }}</span></a></div>
+      <div class="col"><a class="stat-tile p-0" href="{% url 'notifications:follow_ups' %}?source={{ source }}&amp;status=escalated"><span class="stat-label"><i class="bi bi-arrow-up-circle me-1"></i>Escalated</span><span class="stat-value">{{ follow_ups.escalated }}</span></a></div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 <div class="card shadow-sm">
   <div class="card-header bg-body"><h2 class="h6 mb-0">Top 10 applications <span class="fw-normal text-body-secondary small">by Critical, then High, then all open</span></h2></div>
   <div class="table-responsive">

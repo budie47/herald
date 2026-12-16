@@ -12,6 +12,7 @@ from apps.core.models import SiteSettings
 from apps.core.pagination import PAGE_SIZES, paginate
 
 from . import policy, services
+from .exports import server_rows
 from .models import DetectionType, FindingStatus, MatchMethod, QualysHost, Severity
 from .selectors import open_counts, server_finding_list, unmatched_hosts, visible_server_findings
 
@@ -62,53 +63,9 @@ def server_findings(request):
     return render(request, template, context)
 
 
-EXPORT_COLUMNS = [
-    ("QID", "vulnerability__key"),
-    ("Title", "vulnerability__title"),
-    ("Status", "status"),
-    ("Qualys status", "qualys_status"),
-    ("Severity", "severity"),
-    ("Type", "detection_type"),
-    ("App ID", "host__server__application__app_id"),
-    ("CMDB server", "host__server__name"),
-    ("Qualys host", "host__name"),
-    ("Qualys asset ID", "host__qualys_id"),
-    ("IPv4", "host__ipv4"),
-    ("Operating system", "host__os"),
-    ("Ports", "ports"),
-    ("QDS", "qds"),
-    ("TruRisk", "trurisk"),
-    ("CISA KEV", "vulnerability__kev"),
-    ("Patchable", "vulnerability__patchable"),
-    ("Category", "vulnerability__category"),
-    ("First detected", "first_seen"),
-    ("Last detected", "last_seen"),
-    ("Remediated on", "remediated_on"),
-    ("SLO due", "slo_due"),
-    ("Solution", "vulnerability__solution"),
-    ("Results", "results"),
-]
-
-
 def server_findings_csv(request):
-    findings = policy.with_server_due(server_finding_list(request.user, **_filters(request))).order_by(
-        "-severity", "-qds", "id"
-    )
-    severity = dict(Severity.choices)
-    status = dict(FindingStatus.choices)
-    types = dict(DetectionType.choices)
-
-    def rows():
-        for values in findings.values_list(*[f for _, f in EXPORT_COLUMNS]).iterator(chunk_size=2000):
-            values = list(values)
-            values[2] = status.get(values[2], values[2])
-            values[4] = severity.get(values[4], values[4])
-            values[5] = types.get(values[5], values[5])
-            for i in (15, 16):
-                values[i] = {True: "Yes", False: "No"}.get(values[i], "")
-            yield values
-
-    return csv_response("server-findings.csv", [h for h, _ in EXPORT_COLUMNS], rows())
+    header, rows = server_rows(server_finding_list(request.user, **_filters(request)))
+    return csv_response("server-findings.csv", header, rows)
 
 
 def server_finding_detail(request, pk):

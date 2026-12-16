@@ -144,6 +144,8 @@ def audit_log(request):
         "server.",
         "qualys_host.",
         "import.",
+        "notifications.",
+        "follow_up.",
     ]
     context = {
         "page": page,

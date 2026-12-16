@@ -5,6 +5,7 @@ from apps.core.csvsafe import csv_response
 from apps.core.models import SiteSettings
 from apps.core.pagination import PAGE_SIZES, paginate
 
+from .exports import cloud_rows
 from .models import CloudFinding, FindingStatus, Severity
 from .selectors import cloud_finding_list, open_counts, visible_cloud_findings
 
@@ -40,53 +41,9 @@ def cloud_findings(request):
     return render(request, template, context)
 
 
-EXPORT_COLUMNS = [
-    ("Alert ID", "alert_id"),
-    ("Status", "status"),
-    ("Severity", "severity"),
-    ("CVE", "vulnerability__key"),
-    ("App ID", "application__app_id"),
-    ("App ID from", "app_source"),
-    ("Salus App ID", "salus_app_id"),
-    ("Provider", "account__provider"),
-    ("Account ID", "account__account_id"),
-    ("Account name", "account__name"),
-    ("Asset type", "asset_type"),
-    ("Asset ID", "asset_id"),
-    ("Environment", "environment"),
-    ("Cluster", "cluster"),
-    ("Instance", "instance"),
-    ("Repository", "repository"),
-    ("Registry", "registry"),
-    ("Image", "image"),
-    ("Package", "package"),
-    ("Current version", "current_version"),
-    ("Recommended version", "fixed_version"),
-    ("Package path", "package_path"),
-    ("OS", "os"),
-    ("OS version", "os_version"),
-    ("OS end of life", "os_end_of_life"),
-    ("First seen", "first_seen"),
-    ("Last seen", "last_seen"),
-    ("SLO date", "slo_date"),
-    ("Remediated on", "remediated_on"),
-    ("CVE link", "vulnerability__link"),
-]
-
-
 def cloud_findings_csv(request):
-    findings = cloud_finding_list(request.user, **_filters(request)).order_by("-severity", "slo_date", "id")
-    severity = dict(Severity.choices)
-    status = dict(FindingStatus.choices)
-
-    def rows():
-        for values in findings.values_list(*[f for _, f in EXPORT_COLUMNS]).iterator(chunk_size=2000):
-            values = list(values)
-            values[1] = status.get(values[1], values[1])
-            values[2] = severity.get(values[2], values[2])
-            yield values
-
-    return csv_response("cloud-findings.csv", [h for h, _ in EXPORT_COLUMNS], rows())
+    header, rows = cloud_rows(cloud_finding_list(request.user, **_filters(request)))
+    return csv_response("cloud-findings.csv", header, rows)
 
 
 def cloud_finding_detail(request, alert_id):
