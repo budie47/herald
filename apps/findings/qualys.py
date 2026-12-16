@@ -668,6 +668,8 @@ class QualysAdapter(Adapter):
                 finding.reopened_on = finding.last_reopened or finding.last_seen
                 finding.remediated_on = None
                 finding.remediated_import = None
+                # Fixed and found again: it counts again, whatever was approved before (Phase 9).
+                finding.disposition = None
         ServerFinding.objects.bulk_create(to_create, batch_size=BATCH)
         ServerFinding.objects.bulk_update(
             to_update,
@@ -692,6 +694,7 @@ class QualysAdapter(Adapter):
                 "reopened_on",
                 "remediated_on",
                 "remediated_import",
+                "disposition",
             ],
             batch_size=BATCH,
         )

@@ -31,6 +31,7 @@
         <li class="nav-item"><a class="nav-link {% if ns == 'inventory' %}active{% endif %}" href="{% url 'inventory:list' %}">Servers</a></li>
         <li class="nav-item"><a class="nav-link {% if ns == 'cloud_accounts' %}active{% endif %}" href="{% url 'cloud_accounts:list' %}">Cloud accounts</a></li>
         <li class="nav-item"><a class="nav-link {% if ns == 'teams' %}active{% endif %}" href="{% url 'teams:list' %}">Teams</a></li>
+        <li class="nav-item"><a class="nav-link {% if ns == 'dispositions' %}active{% endif %}" href="{% url 'dispositions:list' %}">False positives{% if dispositions_pending %} <span class="badge text-bg-warning" title="Waiting for approval">{{ dispositions_pending }}</span>{% endif %}</a></li>
         {% if can.notifications_view %}
         <li class="nav-item"><a class="nav-link {% if ns == 'notifications' %}active{% endif %}" href="{% url 'notifications:follow_ups' %}">Notifications</a></li>
         {% endif %}

@@ -16,6 +16,8 @@ from .models import FindingTotal, Owner, Refresh, Source, WeeklyFlow
 log = logging.getLogger(__name__)
 
 WEEKS = 13
+# Open findings an approved false positive or risk acceptance covers don't count (Phase 9).
+COUNTED = Q(disposition__isnull=True)
 _LOCK = 72_431  # pg advisory lock key: one refresh at a time
 
 
@@ -67,9 +69,10 @@ def _count_cloud(site, today, totals, flows):
         .annotate(handed=_handed())
         .values("application_id", "handed", "severity")
         .annotate(
-            open=Count("id"),
-            overdue=Count("id", filter=policy.cloud_overdue_q(today)),
-            not_seen=Count("id", filter=policy.cloud_not_seen_q(site, today)),
+            open=Count("id", filter=COUNTED),
+            overdue=Count("id", filter=policy.cloud_overdue_q(today) & COUNTED),
+            not_seen=Count("id", filter=policy.cloud_not_seen_q(site, today) & COUNTED),
+            excluded=Count("id", filter=~COUNTED),
         )
     )
     for r in open_rows:
@@ -80,7 +83,9 @@ def _count_cloud(site, today, totals, flows):
             r["handed"],
             r["severity"],
         )
-        totals[key].update(open=r["open"], overdue=r["overdue"], not_seen=r["not_seen"])
+        totals[key].update(
+            open=r["open"], overdue=r["overdue"], not_seen=r["not_seen"], excluded=r["excluded"]
+        )
     fixed = (
         CloudFinding.objects.filter(
             status=FindingStatus.REMEDIATED, remediated_on__gte=today - timedelta(days=30)
@@ -119,15 +124,16 @@ def _count_server(site, now, today, totals, flows):
         .annotate(app=F("host__server__application_id"), owner=_server_owner(), handed=_handed())
         .values("app", "owner", "handed", "severity")
         .annotate(
-            open=Count("id"),
-            overdue=Count("id", filter=policy.server_overdue_q(site, now)),
-            not_seen=Count("id", filter=policy.server_not_seen_q(site, now)),
-            kev=Count("id", filter=Q(vulnerability__kev=True)),
+            open=Count("id", filter=COUNTED),
+            overdue=Count("id", filter=policy.server_overdue_q(site, now) & COUNTED),
+            not_seen=Count("id", filter=policy.server_not_seen_q(site, now) & COUNTED),
+            kev=Count("id", filter=Q(vulnerability__kev=True) & COUNTED),
+            excluded=Count("id", filter=~COUNTED),
         )
     )
     for r in open_rows:
         totals[(Source.SERVER, r["app"], r["owner"], r["handed"], r["severity"])].update(
-            open=r["open"], overdue=r["overdue"], not_seen=r["not_seen"], kev=r["kev"]
+            open=r["open"], overdue=r["overdue"], not_seen=r["not_seen"], kev=r["kev"], excluded=r["excluded"]
         )
     fixed = (
         ServerFinding.objects.filter(

@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from apps.core import audit
 from apps.dashboard.services import request_refresh
+from apps.dispositions.services import request_sync as request_disposition_sync
 from apps.teams.routing import request_apply as request_routing
 from apps.webhooks import services as webhooks
 
@@ -162,6 +163,7 @@ def apply_run(run_id):
             audit.record("import.applied", actor=run.finished_by, target=run, **_counts(run.summary))
             request_refresh()
             request_routing()
+            request_disposition_sync()
             webhooks.emit(
                 "import.applied",
                 {

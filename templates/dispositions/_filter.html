@@ -1,0 +1,10 @@
+<div class="col-md-auto">
+  <select class="form-select form-select-sm" name="disposition" aria-label="Counted">
+    <option value="">Counted or not</option>
+    <option value="counted" {% if disposition == 'counted' %}selected{% endif %}>Counted</option>
+    <option value="pending" {% if disposition == 'pending' %}selected{% endif %}>Waiting for approval</option>
+    <option value="excluded" {% if disposition == 'excluded' %}selected{% endif %}>Not counted</option>
+    <option value="false_positive" {% if disposition == 'false_positive' %}selected{% endif %}>False positive</option>
+    <option value="risk_accepted" {% if disposition == 'risk_accepted' %}selected{% endif %}>Risk accepted</option>
+  </select>
+</div>

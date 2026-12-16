@@ -508,7 +508,7 @@ def test_users_see_handed_findings_marked_unless_settings_say_otherwise(operatio
     user = signed_in(make_user(email="app1@example.com"))
     page = user.get(reverse("server_findings:list")).content.decode()
     assert f"/server-findings/{estate['s100'].pk}/" in page and "Security Agents" in page
-    assert 'name="ids"' not in page  # Users can't hand over
+    assert 'name="to"' not in page  # Users can't hand over (they can tick, to ask for a false positive)
     site = SiteSettings.load()
     site.show_handed_over = False
     site.save()

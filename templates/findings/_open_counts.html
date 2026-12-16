@@ -4,5 +4,6 @@
   {% for sev, n in counts.by_severity %}{% if n %}
   <a class="badge text-decoration-none {% if sev == 5 %}sev-critical{% elif sev == 4 %}sev-high{% elif sev == 3 %}sev-medium{% elif sev == 2 %}sev-low{% else %}sev-info{% endif %}" href="{{ base }}status=open&amp;severity={{ sev.value }}">{{ n }} {{ sev.label }}</a>
   {% endif %}{% endfor %}
+  {% if counts.excluded %}<a class="badge text-bg-light border text-decoration-none" href="{{ base }}disposition=excluded" title="Approved false positives and risk acceptances">{{ counts.excluded }} not counted</a>{% endif %}
   {% if counts.overdue %}<a class="badge text-bg-danger text-decoration-none" href="{{ base }}slo=overdue"><i class="bi bi-alarm me-1"></i>{{ counts.overdue }} past SLO</a>{% endif %}
 </div>

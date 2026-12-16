@@ -32,6 +32,19 @@ TEAM_FILTER_DOC = (
 )
 
 
+DISPOSITION_DOC = "The approved false positive or risk acceptance that stops it counting until review_by; null when it counts"
+DISPOSITION_FILTER_DOC = (
+    "'counted', 'excluded' (not counted), 'false_positive', 'risk_accepted', 'pending' (waiting for approval) or "
+    "a request's id"
+)
+
+
+class DispositionRef(Schema):
+    id: int
+    kind: str = Field(description="'false_positive' or 'risk_accepted'")
+    review_by: date
+
+
 def placed_by(finding):
     if finding.team_locked:
         return "person"
@@ -40,7 +53,7 @@ def placed_by(finding):
 
 def _findings(request):
     qs = visible_cloud_findings(caller(request))
-    return qs.select_related("vulnerability", "application", "account", "resolver_team")
+    return qs.select_related("vulnerability", "application", "account", "resolver_team", "disposition")
 
 
 class CloudFindingOut(Schema):
@@ -76,6 +89,7 @@ class CloudFindingOut(Schema):
     reopened_on: date | None
     resolver_team: str | None = Field(description=TEAM_DOC)
     team_placed_by: str | None = Field(description=PLACED_DOC)
+    disposition: DispositionRef | None = Field(description=DISPOSITION_DOC)
     updated_at: datetime
 
     @staticmethod
@@ -89,6 +103,10 @@ class CloudFindingOut(Schema):
     @staticmethod
     def resolve_team_placed_by(obj):
         return placed_by(obj)
+
+    @staticmethod
+    def resolve_disposition(obj):
+        return obj.disposition if obj.disposition_id else None
 
     @staticmethod
     def resolve_cve(obj):
@@ -145,6 +163,7 @@ class CloudFindingFilters(SyncFilter):
     slo: str = Field("", description="'overdue' for open findings past their SLO date")
     seen: str = Field("", description="'not_seen' for open findings the scanner hasn't reported recently")
     team: str = Field("", description=TEAM_FILTER_DOC)
+    disposition: str = Field("", description=DISPOSITION_FILTER_DOC)
 
 
 @router.get(
@@ -210,7 +229,7 @@ server_router = ScopedRouter(tags=["server findings"])
 def _server_findings(request):
     qs = visible_server_findings(caller(request))
     return policy.with_server_due(qs).select_related(
-        "vulnerability", "host__server__application", "resolver_team"
+        "vulnerability", "host__server__application", "resolver_team", "disposition"
     )
 
 
@@ -241,6 +260,7 @@ class ServerFindingOut(Schema):
     slo_due: datetime | None = Field(description="First detected + the SLO days for its severity (Settings)")
     resolver_team: str | None = Field(description=TEAM_DOC)
     team_placed_by: str | None = Field(description=PLACED_DOC)
+    disposition: DispositionRef | None = Field(description=DISPOSITION_DOC)
     updated_at: datetime
 
     @staticmethod
@@ -250,6 +270,10 @@ class ServerFindingOut(Schema):
     @staticmethod
     def resolve_team_placed_by(obj):
         return placed_by(obj)
+
+    @staticmethod
+    def resolve_disposition(obj):
+        return obj.disposition if obj.disposition_id else None
 
     @staticmethod
     def resolve_qid(obj):
@@ -350,6 +374,7 @@ class ServerFindingFilters(SyncFilter):
     slo: str = Field("", description="'overdue' for open findings past their SLO")
     seen: str = Field("", description="'not_seen' for open findings the scanner hasn't reported recently")
     team: str = Field("", description=TEAM_FILTER_DOC)
+    disposition: str = Field("", description=DISPOSITION_FILTER_DOC)
 
 
 @server_router.get(

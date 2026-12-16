@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Mark as false positive or risk accepted{% endblock %}
+{% block content %}
+<div class="small text-body-secondary"><a href="{{ next }}">Back</a></div>
+<h1 class="h3 mb-1">Mark as false positive or risk accepted</h1>
+<p class="text-body-secondary small">{{ count }} open {{ source }} finding{{ count|pluralize }}{% if skipped %} ({{ skipped }} ticked finding{{ skipped|pluralize }} left out: closed, already not counted, or not yours){% endif %}. Nothing changes until another Administrator approves; until then they still count.{% if already_pending %} {{ already_pending }} of them already wait{{ already_pending|pluralize:"s," }} in another request.{% endif %}</p>
+<div class="row g-4">
+  <div class="col-xl-7">
+    <form method="post" enctype="multipart/form-data" class="card shadow-sm" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="source" value="{{ source }}"><input type="hidden" name="next" value="{{ next }}">
+      {% for id in ids %}<input type="hidden" name="ids" value="{{ id }}">{% endfor %}
+      <div class="card-body">
+        {% include "_form_errors.html" %}
+        <fieldset class="mb-3"><legend class="form-label fs-6">{{ form.kind.label }}</legend>
+          {% for choice in form.kind %}<div class="form-check"><input class="form-check-input" type="radio" name="kind" value="{{ choice.data.value }}" id="{{ choice.id_for_label }}" {% if choice.data.selected %}checked{% endif %}><label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }} <span class="small text-body-secondary">{% if choice.data.value == 'false_positive' %}the scanner is wrong; needs evidence{% else %}the business accepts the risk for now; needs an approved exception RITM{% endif %}</span></label></div>{% endfor %}
+          {% for error in form.kind.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </fieldset>
+        <fieldset class="mb-3"><legend class="form-label fs-6">{{ form.scope.label }}</legend>
+          {% for o in options %}<div class="form-check"><input class="form-check-input" type="radio" name="scope" value="{{ o.value }}" id="scope-{{ o.value }}" {% if not o.allowed %}disabled{% endif %} {% if form.scope.value == o.value %}checked{% endif %}><label class="form-check-label" for="scope-{{ o.value }}">{{ o.label }}{% if o.note %} <span class="small text-body-secondary">({{ o.note }})</span>{% endif %}</label></div>{% endfor %}
+          {% for error in form.scope.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </fieldset>
+        {% include "_field.html" with field=form.reason %}
+        {% include "_field.html" with field=form.explanation %}
+        {% include "_field.html" with field=form.evidence_link %}
+        <div class="mb-3"><label class="form-label" for="evidence">Evidence files</label><input class="form-control" type="file" id="evidence" name="evidence" multiple>
+          <div class="form-text">Up to {{ max_files }} files of {{ max_mb }} MB: screenshots, PDF, text, Office, email or zip. A false positive needs a file or a link.</div></div>
+        {% include "_field.html" with field=form.ritm %}
+        <div class="mb-3"><label class="form-label" for="{{ form.review_by.id_for_label }}">{{ form.review_by.label }}</label><input class="form-control" type="date" name="review_by" id="{{ form.review_by.id_for_label }}" value="{{ form.review_by.value|date:'Y-m-d'|default:form.review_by.value }}" min="{{ min_date|date:'Y-m-d' }}" max="{{ max_date|date:'Y-m-d' }}">
+          <div class="form-text">At most {{ max_days }} days ahead. On this date the findings count again unless an Administrator renews it.</div>
+          {% for error in form.review_by.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>
+        <button class="btn btn-primary" type="submit">Send for approval</button>
+        <a class="btn btn-link" href="{{ next }}">Cancel</a>
+      </div>
+    </form>
+  </div>
+  <div class="col-xl-5">
+    <div class="card shadow-sm"><div class="card-header bg-body"><h2 class="h6 mb-0">Findings</h2></div>
+      <ul class="list-group list-group-flush small">
+        {% for f in findings %}<li class="list-group-item">{% include "findings/_severity.html" with value=f.severity %} {{ f.vulnerability.key|cut:"QID-" }} on {% if source == 'server' %}{{ f.host.server.name|default:f.host.name }}{% else %}{{ f.asset_id|truncatechars:40 }}{% endif %}{% if f.pending_request %} <span class="badge text-bg-warning">in request #{{ f.pending_request }}</span>{% endif %}</li>{% endfor %}
+        {% if more %}<li class="list-group-item text-body-secondary">and {{ more }} more</li>{% endif %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

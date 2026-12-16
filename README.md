@@ -4,7 +4,7 @@ Application ownership and vulnerability notifications: Herald collects cloud fin
 (Qualys, matched to applications through CMDB), works out which application owns each one, and helps the team notify
 and follow up with the right people.
 
-This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch contains **Phases 0 to 8**.
+This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch contains **Phases 0 to 9**.
 
 | Phase | Status |
 |---|---|
@@ -17,7 +17,8 @@ This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch
 | 6. API v1 for the End of Life application: service accounts, scoped tokens, rate limits, look-ups by any ID, keyset paging, incremental sync, OpenAPI file | Done |
 | 7. Integration extras: webhooks, single sign-on (OIDC), OAuth2 client credentials for the API. Write endpoints wait for the EoL team | Done |
 | 8. Resolver teams and routing rules: hand findings to other teams by hand or by rule, team emails and follow-ups | Done |
-| 9. False positives and risk acceptance | Next |
+| 9. False positives and risk acceptances: request with evidence or RITM, approval by another Administrator, review dates, reminders, not counted anywhere | Done |
+| 10. Cut-over: deploy to the test host, compare with the old app, retire `legacy-final` | Next |
 
 ## Stack
 
@@ -48,7 +49,7 @@ in **Settings > Email**.
 | `db` | PostgreSQL 16. Data in the `db-data` volume |
 | (volume) `uploads` | Uploaded import files, shared by `web` and `worker` |
 | `web` | Gunicorn on port 8000. Runs migrations and `bootstrap` at start. Health check: `/healthz` |
-| `worker` | Background jobs (`manage.py procrastinate worker`): emails, imports, dashboard totals, webhooks, routing rules |
+| `worker` | Background jobs (`manage.py procrastinate worker`): emails, imports, dashboard totals, webhooks, routing rules, false positives |
 | `mailpit` | Development only (`COMPOSE_PROFILES=dev`) |
 
 ## Roles
@@ -56,7 +57,7 @@ in **Settings > Email**.
 | Role | Can do |
 |---|---|
 | Superadmin | Everything: users and roles, and all an Administrator can do |
-| Administrator | Register and edit applications and contacts, upload imports, email settings, service accounts and API tokens, webhooks, resolver teams and routing rules, audit log, and all Operation can do |
+| Administrator | Register and edit applications and contacts, upload imports, email settings, service accounts and API tokens, webhooks, resolver teams and routing rules, approve false positives and risk acceptances (not their own), audit log, and all Operation can do |
 | Operation | See all applications, servers and cloud accounts; set the App ID of cloud accounts and of servers CMDB gives none; hand findings to resolver teams |
 | User | See only applications where their email is a contact, with their servers and cloud accounts, and the resolver teams their email is on |
 
@@ -166,6 +167,31 @@ by other teams") and the team's own email lists it.
 - **Deleting a team** sends its findings back to their application teams (with history), closes and keeps its
   follow-ups, and deletes its rules; the remaining rules then run again.
 
+## False positives and risk acceptances
+
+When the scanner is wrong, or the business accepts a risk for now, anyone who can see the findings (their own
+application's or resolver team's for Users) ticks them on a findings list, or opens one, and chooses **Mark as false
+positive or risk accepted…**.
+
+- **False positive** needs a reason and evidence: up to 5 files of 10 MB each (screenshots, PDF, text, Office, email,
+  zip; kept in the database) or a link. **Risk accepted** needs the approved exception RITM.
+- **Applies to**: only the ticked findings, or the same QID / CVE on every server or asset of that application (and
+  any found later). Only Administrators can choose "everywhere".
+- An Administrator who didn't ask approves or rejects it on **False positives** (the menu shows how many wait).
+  Rejecting needs a comment. The requester gets an email for approve, reject, revoke and expiry. Until approved, the
+  findings still count, and emails say how many wait for approval.
+- Approved ones stop counting in emails, SLO figures, dashboards, application and team pages and the API summaries.
+  Pages, lists and CSV exports tag them; the lists filter by **Counted or not**.
+- Every approval has a **review date**: 90 days by default, at most 180. The requester gets one reminder 14 days
+  before (**Expiring in 30 days** tab). On that date it expires and the findings count again, unless an
+  Administrator renews it. An Administrator can revoke it at any time, with a comment.
+- A finding that is fixed and later found again counts again (imports clear it). When every finding of an "only
+  these findings" request has come back, the request is **cleared**. Wider scopes keep covering matching findings.
+- Nothing is deleted: every request, decision and expiry stays in its history and the audit log; webhook event
+  `disposition.changed`. **Export approved for the scanner team** downloads what is approved, finding by finding.
+- The worker (`dispositions` queue) keeps findings in line after every import and daily at 03:15 (expiry, new
+  matches of wider scopes, reminders).
+
 ## Sign-in and passwords
 
 **Single sign-on** (optional): set the `HERALD_OIDC_*` variables (see `.env.example`) to add "Sign in with <name>" to
@@ -229,6 +255,7 @@ curl -H "Authorization: Bearer hrd_..." "http://localhost:8000/api/v1/lookup?hos
 | `GET /api/v1/server-findings/summary?app_id=&server=&hostname=&ci_id=` | findings | Open server findings by severity, and how many are past SLO |
 | `GET /api/v1/server-findings/{id}` | findings | One server finding with threat, solution, results and SLO due date |
 | `GET /api/v1/dashboard?source=cloud\|server&app_id=` | findings | Dashboard totals: open, past SLO, Not seen, by severity, top applications, weekly flow |
+| `GET /api/v1/dispositions?status=&kind=&source=&updated_since=`, `/dispositions/{id}` | findings | False positives and risk acceptances. Findings carry `disposition` ({id, kind, review_by}, null when counted) and filter by `disposition=counted\|excluded\|false_positive\|risk_accepted\|pending\|<id>` |
 | `GET /api/v1/resolver-teams` | applications (+ contacts for emails) | Resolver teams and their open findings. Findings carry `resolver_team` and `team_placed_by`; filter them with `team=app\|any\|<id>` |
 
 - **Paging**: lists return `{"items", "next_cursor", "has_more"}`; pass `next_cursor` as `cursor`. `limit` 100 by
@@ -252,6 +279,7 @@ have to poll. Herald POSTs a small JSON event; it carries IDs, and the receiver 
 | `import.applied` | A CMDB, Salus or Qualys import is applied (with its counts). Sync with `updated_since` afterwards |
 | `application.changed` | An application is created, edited (`fields`), deleted, or its contacts change in Herald |
 | `ownership.changed` | Someone gives a cloud account or server an App ID, matches a Qualys host to a server, or hands findings to a resolver team (`object: findings`). Rules moving findings don't send it: follow `import.applied` |
+| `disposition.changed` | A false positive or risk acceptance is approved, rejected, renewed, revoked or expires (`id`, `kind`, `status`, `action`, `source`, `scope`, `key`, `app_ids`, `review_by`, `active_count`) |
 | `ping` | **Send test event** on the webhook's page |
 
 - Each request has `X-Herald-Event`, `X-Herald-Delivery` (the event ID, the same on every retry: dedupe on it),
@@ -294,6 +322,7 @@ apps/
   api/        Django Ninja API v1, service accounts, tokens, scopes, rate limits, OAuth2 client credentials
   webhooks/   outbound webhooks: events, signed delivery, retries
   teams/      resolver teams, routing rules (routing.py), handing findings over
+  dispositions/  false positives and risk acceptances
 herald/settings/  base, dev, prod, test
 docs/api/   API guide for other teams and the published OpenAPI schema
 ```

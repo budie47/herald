@@ -104,6 +104,11 @@ def _all_open(target, source):
 def open_findings(app, source):
     """The open findings this team is asked to fix: an application's own (not those handed to resolver teams), or
     a resolver team's from every application. Server findings on retired servers are left out."""
+    return _scope(app, source).filter(disposition__isnull=True)
+
+
+def _scope(app, source):
+    """The open findings this email is about, counted or not (approved false positives and risk acceptances)."""
     qs = _all_open(app, source)
     if not is_team(app):
         qs = qs.filter(resolver_team__isnull=True)
@@ -124,6 +129,14 @@ def counts(app, source):
         if not is_team(app):
             retired = retired.filter(resolver_team__isnull=True)
         agg["retired"] = retired.count()
+    from apps.dispositions.services import pending_q
+
+    covered = _scope(app, source).filter(disposition__isnull=False)
+    agg["not_counted"] = list(
+        covered.values(kind=F("disposition__kind")).annotate(open=Count("id")).order_by("kind")
+    )
+    agg["not_counted_total"] = sum(row["open"] for row in agg["not_counted"])
+    agg["pending"] = qs.filter(pending_q(source)).count()
     if is_team(app):
         app_field = "application__app_id" if source == Source.CLOUD else "host__server__application__app_id"
         agg["by_app"] = list(
@@ -133,7 +146,7 @@ def counts(app, source):
         )
         agg["apps"] = qs.values(app_field).distinct().count()
     else:
-        handed = _all_open(app, source).filter(resolver_team__isnull=False)
+        handed = _all_open(app, source).filter(resolver_team__isnull=False, disposition__isnull=True)
         if source == Source.SERVER:
             handed = handed.exclude(_retired_q())
         agg["handed"] = list(

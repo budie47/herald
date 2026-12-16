@@ -20,6 +20,10 @@ class Event(models.TextChoices):
         "ownership.changed",
         "Someone gave a server or cloud account an App ID, matched a Qualys host, or handed findings to a team",
     )
+    DISPOSITION_CHANGED = (
+        "disposition.changed",
+        "A false positive or risk acceptance was approved, rejected, renewed, revoked or expired",
+    )
 
 
 # Sent by "Send test" whatever the webhook subscribes to.

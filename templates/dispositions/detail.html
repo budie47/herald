@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}{{ d.get_kind_display }} #{{ d.pk }}{% endblock %}
+{% block content %}
+<div class="small text-body-secondary"><a href="{% url 'dispositions:list' %}">False positives and risk acceptances</a></div>
+<h1 class="h3 mb-1">{{ d.get_kind_display }} #{{ d.pk }} {% include "dispositions/_status.html" %}</h1>
+<p class="text-body-secondary">{{ d.scope_label }}{% if d.title %}: {{ d.title|truncatechars:160 }}{% endif %} · {{ d.get_source_display }}</p>
+<div class="row g-4">
+  <div class="col-xl-7">
+    <div class="card shadow-sm mb-4"><div class="card-body small">
+      <dl class="row mb-0">
+        <dt class="col-4">Requested</dt><dd class="col-8">{{ d.requested_at|date:"j M Y H:i" }} by {{ d.requested_by.email|default:"—" }}</dd>
+        <dt class="col-4">Applies to</dt><dd class="col-8">{{ d.get_scope_display }}{% if d.scope != 'findings' %} (and matching findings found later){% endif %}</dd>
+        <dt class="col-4">App IDs</dt><dd class="col-8">{{ d.app_ids|join:", "|default:"—" }}</dd>
+        {% if d.team %}<dt class="col-4">Resolver team</dt><dd class="col-8"><a href="{% url 'teams:detail' d.team.pk %}">{{ d.team.name }}</a></dd>{% endif %}
+        {% if d.reason %}<dt class="col-4">Reason</dt><dd class="col-8">{{ d.get_reason_display }}</dd>{% endif %}
+        <dt class="col-4">Explanation</dt><dd class="col-8 white-space-pre">{{ d.explanation }}</dd>
+        {% if d.ritm %}<dt class="col-4">Exception RITM</dt><dd class="col-8">{{ d.ritm }}</dd>{% endif %}
+        {% if d.evidence_link %}<dt class="col-4">Evidence link</dt><dd class="col-8 text-break"><a href="{{ d.evidence_link }}" rel="noopener noreferrer" target="_blank">{{ d.evidence_link }}</a></dd>{% endif %}
+        {% if evidence %}<dt class="col-4">Evidence files</dt><dd class="col-8">{% for e in evidence %}<a href="{% url 'dispositions:evidence' e.pk %}">{{ e.name }}</a> <span class="text-body-secondary">({{ e.size|filesizeformat }})</span><br>{% endfor %}</dd>{% endif %}
+        <dt class="col-4">Review by</dt><dd class="col-8">{{ d.review_by|date:"j M Y" }}</dd>
+        <dt class="col-4">Findings</dt><dd class="col-8">{{ d.finding_count }} when asked{% if d.status == 'approved' %}; {{ d.active_count }} not counted now{% endif %}</dd>
+      </dl>
+    </div></div>
+    <div class="card shadow-sm">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">{% if d.status == 'approved' %}Findings it stops counting{% else %}Findings asked about{% endif %}</h2></div>
+      <div class="table-responsive"><table class="table table-sm small mb-0">
+        <thead class="table-light"><tr><th>Severity</th><th>{% if d.source == 'server' %}QID{% else %}CVE{% endif %}</th><th>App ID</th><th>{% if d.source == 'server' %}Server{% else %}Asset{% endif %}</th><th>Status</th></tr></thead>
+        <tbody>{% for f in page %}<tr>
+          <td>{% include "findings/_severity.html" with value=f.severity %}</td>
+          <td>{% if d.source == 'server' %}<a href="{% url 'server_findings:detail' f.pk %}">{{ f.vulnerability.key|cut:"QID-" }}</a>{% else %}<a href="{% url 'cloud_findings:detail' f.alert_id %}">{{ f.vulnerability.key }}</a>{% endif %}</td>
+          <td>{% if d.source == 'server' %}{{ f.host.server.application.app_id|default:"—" }}{% else %}{{ f.application.app_id|default:"—" }}{% endif %}</td>
+          <td>{% if d.source == 'server' %}{{ f.host.server.name|default:f.host.name }}{% else %}{{ f.asset_id|truncatechars:40 }}{% endif %}</td>
+          <td>{{ f.get_status_display }}</td>
+        </tr>{% empty %}<tr><td colspan="5" class="text-center text-body-secondary py-3">None now.</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+    {% include "_pagination.html" %}
+  </div>
+  <div class="col-xl-5">
+    {% if d.status == 'pending' %}
+      {% if can_decide %}
+      <div class="card shadow-sm mb-3"><div class="card-header bg-body"><h2 class="h6 mb-0">Decide</h2></div><div class="card-body">
+        {% if wide %}<p class="small text-warning-emphasis">This covers more than one application{% if d.scope == 'everywhere' %}: the {{ d.key_label }} on every {{ d.source }} finding, now and later{% endif %}.</p>{% endif %}
+        <form method="post" action="{% url 'dispositions:action' d.pk 'approve' %}" class="mb-3" data-confirm="Approve #{{ d.pk }}? Its findings stop counting until {{ d.review_by|date:'j M Y' }}.">{% csrf_token %}
+          <label class="form-label small" for="id_comment">Comment (optional)</label>{{ decision_form.comment }}
+          <button class="btn btn-success btn-sm mt-2" type="submit">Approve</button></form>
+        <form method="post" action="{% url 'dispositions:action' d.pk 'reject' %}">{% csrf_token %}
+          <label class="form-label small" for="reject-comment">Why it's rejected (emailed to the requester)</label><textarea class="form-control" id="reject-comment" name="comment" rows="2" required></textarea>
+          <button class="btn btn-outline-danger btn-sm mt-2" type="submit">Reject</button></form>
+      </div></div>
+      {% elif is_requester %}
+      <div class="card shadow-sm mb-3"><div class="card-body small">
+        <p>Waiting for another Administrator to decide. Nobody decides their own request.</p>
+        <form method="post" action="{% url 'dispositions:action' d.pk 'withdraw' %}" data-confirm="Withdraw request #{{ d.pk }}?">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm" type="submit">Withdraw</button></form>
+      </div></div>
+      {% else %}<div class="alert alert-warning small">Waiting for an Administrator. Until approved, the findings still count.</div>{% endif %}
+    {% elif d.status == 'approved' %}
+      {% if can_decide %}
+      <div class="card shadow-sm mb-3"><div class="card-header bg-body"><h2 class="h6 mb-0">Renew</h2></div><div class="card-body">
+        <form method="post" action="{% url 'dispositions:action' d.pk 'renew' %}">{% csrf_token %}
+          <label class="form-label small" for="renew-date">New review date</label><input class="form-control" type="date" id="renew-date" name="review_by" value="{{ renew_default|date:'Y-m-d' }}" min="{{ min_date|date:'Y-m-d' }}" max="{{ max_date|date:'Y-m-d' }}">
+          <label class="form-label small mt-2" for="renew-comment">Comment (optional)</label><textarea class="form-control" id="renew-comment" name="comment" rows="2"></textarea>
+          <button class="btn btn-outline-primary btn-sm mt-2" type="submit">Renew</button></form>
+      </div></div>
+      {% endif %}
+      {% if can_revoke %}
+      <div class="card shadow-sm mb-3"><div class="card-header bg-body"><h2 class="h6 mb-0">Revoke</h2></div><div class="card-body">
+        <form method="post" action="{% url 'dispositions:action' d.pk 'revoke' %}" data-confirm="Revoke #{{ d.pk }}? Its findings count again at once.">{% csrf_token %}
+          <label class="form-label small" for="revoke-comment">Why (emailed to the requester)</label><textarea class="form-control" id="revoke-comment" name="comment" rows="2" required></textarea>
+          <button class="btn btn-outline-danger btn-sm mt-2" type="submit">Revoke</button></form>
+      </div></div>
+      {% endif %}
+    {% endif %}
+    <div class="card shadow-sm"><div class="card-header bg-body"><h2 class="h6 mb-0">History</h2></div>
+      <ul class="list-group list-group-flush small">{% for e in events %}
+        <li class="list-group-item"><strong>{{ e.get_action_display }}</strong> <span class="text-body-secondary">{{ e.at|date:"j M Y H:i" }}{% if e.user %} · {{ e.user.email }}{% endif %}{% if e.review_by %} · review by {{ e.review_by|date:"j M Y" }}{% endif %}</span>{% if e.comment %}<div class="white-space-pre">{{ e.comment }}</div>{% endif %}</li>
+      {% endfor %}</ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

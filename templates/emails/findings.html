@@ -26,6 +26,8 @@
 </table>
 <p>{% if attached %}All {{ counts.total }} are in the attached file.{% else %}The full list is too large to attach. <a href="{{ list_url }}">Download it from Herald</a>.{% endif %}
 {% if counts.retired %}<br><span style="color: #666;">{{ counts.retired }} open finding{{ counts.retired|pluralize }} on servers CMDB marks retired {{ counts.retired|pluralize:"is,are" }} not included.</span>{% endif %}
+{% if counts.not_counted_total %}<br><span style="color: #666;">Not counted, approved in Herald: {% for row in counts.not_counted %}{{ row.open }} {% if row.kind == "false_positive" %}false positive{{ row.open|pluralize }}{% else %}risk accepted{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}.</span>{% endif %}
+{% if counts.pending %}<br><span style="color: #666;">{{ counts.pending }} of the findings above {{ counts.pending|pluralize:"is,are" }} waiting for approval as a false positive or risk acceptance; {{ counts.pending|pluralize:"it counts,they count" }} until approved.</span>{% endif %}
 {% if counts.handed_total %}<br><span style="color: #666;">Handled by other teams, not included: {% for row in counts.handed %}{{ row.team }} {{ row.open }}{% if not forloop.last %}, {% endif %}{% endfor %}.</span>{% endif %}</p>
 <p><a href="{{ app_url }}" style="background: #257de0; color: #fff; padding: 8px 14px; border-radius: 6px; text-decoration: none;">See {{ label }} in Herald</a> <span style="color: #666; font-size: 12px;">(sign-in needed)</span></p>
 <p>To respond, reply to this email.</p>

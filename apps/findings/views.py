@@ -4,13 +4,16 @@ from django.shortcuts import render
 from apps.core.csvsafe import csv_response
 from apps.core.models import SiteSettings
 from apps.core.pagination import PAGE_SIZES, paginate
+from apps.dispositions.services import mark_pending
 
 from .exports import cloud_rows
 from .models import CloudFinding, FindingStatus, Severity
 from .selectors import cloud_finding_list, open_counts, visible_cloud_findings
 from .team_context import team_context, team_history
 
-FILTERS = ["q", "status", "severity", "app_id", "account", "asset_type", "owner", "slo", "seen", "team"]
+FILTERS = [
+    "q", "status", "severity", "app_id", "account", "asset_type", "owner", "slo", "seen", "team", "disposition",
+]  # fmt: skip
 
 
 def _filters(request):
@@ -24,6 +27,7 @@ def cloud_findings(request):
     filters = _filters(request)
     findings = cloud_finding_list(request.user, **filters)
     page, size = paginate(request, findings)
+    page.object_list = mark_pending("cloud", list(page.object_list))
     context = {
         **filters,
         "not_seen_days": SiteSettings.load().not_seen_days,
@@ -60,6 +64,7 @@ def cloud_finding_detail(request, alert_id):
             "remediated_import",
             "resolver_team",
             "routing_rule",
+            "disposition",
         )
         .filter(alert_id=alert_id)
         .first()
@@ -77,6 +82,7 @@ def cloud_finding_detail(request, alert_id):
         "f": finding,
         "others_on_asset": others,
         "team_history": team_history("cloud", finding.pk),
+        "finding_requests": finding.dispositions.filter(status="pending"),
         **team_context(request),
     }
     return render(request, "findings/cloud_detail.html", context)

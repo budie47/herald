@@ -131,6 +131,11 @@ application's own team. Findings say so in `resolver_team` (the team's name, or 
 or `rule`); filter with `team=app`, `team=any` or `team=<id>` from `GET /resolver-teams`. The App ID still says whose
 application it is.
 
+Findings an Administrator approved as a **false positive** or **risk accepted** are still open but don't count:
+`disposition` is `{"id", "kind", "review_by"}` (null when it counts), the summaries leave them out, and
+`GET /dispositions` lists the requests (`updated_since` works there too). Filter findings with `disposition=counted`,
+`excluded`, `false_positive`, `risk_accepted`, `pending` or a request's id.
+
 ## 4. Paging and incremental sync
 
 Every list returns:
@@ -208,6 +213,7 @@ X-Herald-Signature: sha256=9f2c...
 | `import.applied` | `import_id`, `kind` (`cmdb`, `salus`, `qualys`), `applied_at`, `counts`. Many rows may have changed: run your `updated_since` sync |
 | `application.changed` | `app_id`, `change` (`created`, `updated` with `fields`, `contacts`, `deleted`) |
 | `ownership.changed` | `object`: `cloud_account` (`provider`, `account_id`, `app_id` [old, new], `findings_moved`), `server` (`name`, `ci_id`, `app_id` [old, new]), `qualys_host` (`qualys_asset_id`, `name`, `server` [old, new]) or `findings` handed to a resolver team by a person (`source`, `findings` ids, `team` or null) |
+| `disposition.changed` | `id`, `kind`, `status`, `action` (approved, rejected, renewed, revoked, expired), `source`, `scope`, `key`, `app_ids`, `review_by`, `active_count` |
 | `ping` | A test from the webhook's page |
 
 Check the signature before trusting the body, and refuse old timestamps (say, more than 5 minutes):

@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.webhooks",
     "apps.teams",
+    "apps.dispositions",
 ]
 
 MIDDLEWARE = [
@@ -98,6 +99,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "apps.accounts.context_processors.permissions",
                 "apps.ingest.context_processors.open_imports",
+                "apps.dispositions.context_processors.pending",
             ],
         },
     },

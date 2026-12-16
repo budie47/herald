@@ -23,7 +23,7 @@
 <div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-3 mb-4">
   <div class="col"><a class="card stat-tile h-100 shadow-sm" href="{{ list_url }}?status=open">
     <span class="stat-label">Open findings</span><span class="stat-value">{{ kpis.open|intcomma }}</span>
-    <span class="stat-note">in {{ kpis.apps|intcomma }} application{{ kpis.apps|pluralize }}{% if kpis.handed_over %}; {{ kpis.handed_over|intcomma }} handed to resolver teams{% endif %}</span></a></div>
+    <span class="stat-note">in {{ kpis.apps|intcomma }} application{{ kpis.apps|pluralize }}{% if kpis.handed_over %}; {{ kpis.handed_over|intcomma }} handed to resolver teams{% endif %}{% if kpis.excluded %}; {{ kpis.excluded|intcomma }} not counted (false positive or risk accepted){% endif %}</span></a></div>
   <div class="col"><a class="card stat-tile h-100 shadow-sm" href="{{ list_url }}?status=open">
     <span class="stat-label">Critical and High</span><span class="stat-value">{{ kpis.critical_high|intcomma }}</span>
     <span class="stat-note">{% if source == 'server' %}{{ kpis.kev|intcomma }} CISA known exploited{% else %}{% widthratio kpis.critical_high kpis.open|default:1 100 %}% of open{% endif %}</span></a></div>

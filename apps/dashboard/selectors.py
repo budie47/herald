@@ -42,6 +42,7 @@ def dashboard(user, source, app_id=""):
         n_not_seen=_sum("not_seen"),
         n_kev=_sum("kev"),
         n_fixed_30d=_sum("fixed_30d"),
+        n_excluded=_sum("excluded"),
     )
     kpis = {key.removeprefix("n_"): value for key, value in sums.items()}
     # Open findings handed to resolver teams (staff and tokens only; included in the numbers above).

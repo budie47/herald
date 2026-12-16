@@ -1,0 +1,1 @@
+<span class="badge {% if d.status == 'approved' %}text-bg-success{% elif d.status == 'pending' %}text-bg-warning{% elif d.status == 'rejected' or d.status == 'revoked' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ d.get_status_display }}</span>

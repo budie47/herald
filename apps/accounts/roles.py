@@ -32,6 +32,10 @@ CAPABILITIES = {
     "webhooks.manage": ("Manage webhooks that tell other systems about changes", ADMINS),
     "teams.manage": ("Add and edit resolver teams and their routing rules", ADMINS),
     "findings.hand_over": ("Hand findings to a resolver team, or back to the application team", STAFF),
+    "dispositions.decide": (
+        "Approve, reject, renew and revoke false positives and risk acceptances (not their own)",
+        ADMINS,
+    ),
     "settings.manage": ("Change email and general settings", ADMINS),
     "audit.view": ("View the audit log", ADMINS),
     "applications.view_all": ("See every application (Users see only those where they are a contact)", STAFF),

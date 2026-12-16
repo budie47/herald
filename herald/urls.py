@@ -17,5 +17,6 @@ urlpatterns = [
     path("dashboard/", include("apps.dashboard.urls")),
     path("notifications/", include("apps.notifications.urls")),
     path("teams/", include("apps.teams.urls")),
+    path("false-positives/", include("apps.dispositions.urls")),
     path("api/v1/", api.urls),
 ]

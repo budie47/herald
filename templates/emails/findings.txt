@@ -20,6 +20,8 @@ The {{ findings|length }} most severe:
 {% endif %}{% endfor %}
 {% if attached %}All {{ counts.total }} are in the attached file.{% else %}The full list is too large to attach. Download it from Herald: {{ list_url }}{% endif %}
 {% if counts.retired %}{{ counts.retired }} open finding{{ counts.retired|pluralize }} on servers CMDB marks retired {{ counts.retired|pluralize:"is,are" }} not included.
+{% endif %}{% if counts.not_counted_total %}Not counted, approved in Herald: {% for row in counts.not_counted %}{{ row.open }} {% if row.kind == "false_positive" %}false positive{{ row.open|pluralize }}{% else %}risk accepted{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}.
+{% endif %}{% if counts.pending %}{{ counts.pending }} of the findings above {{ counts.pending|pluralize:"is,are" }} waiting for approval as a false positive or risk acceptance; {{ counts.pending|pluralize:"it counts,they count" }} until approved.
 {% endif %}{% if counts.handed_total %}Handled by other teams, not included: {% for row in counts.handed %}{{ row.team }} {{ row.open }}{% if not forloop.last %}, {% endif %}{% endfor %}.
 {% endif %}
 See them in Herald (sign-in needed): {{ app_url }}

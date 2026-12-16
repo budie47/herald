@@ -14,6 +14,7 @@ from . import errors
 from .auth import TokenAuth, UserSessionAuth, identify
 from .dashboard import router as dashboard_router
 from .directory import router as directory_router
+from .dispositions import router as dispositions_router
 from .findings import router as findings_router
 from .findings import server_router
 
@@ -115,3 +116,4 @@ api.add_router("/", directory_router)
 api.add_router("/", findings_router)
 api.add_router("/", server_router)
 api.add_router("/", dashboard_router)
+api.add_router("/", dispositions_router)

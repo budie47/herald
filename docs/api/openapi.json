@@ -466,6 +466,17 @@
             "title": "Details",
             "type": "object"
           },
+          "disposition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DispositionRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The approved false positive or risk acceptance that stops it counting until review_by; null when it counts"
+          },
           "environment": {
             "title": "Environment",
             "type": "string"
@@ -642,6 +653,7 @@
           "reopened_on",
           "resolver_team",
           "team_placed_by",
+          "disposition",
           "updated_at",
           "package_path",
           "description",
@@ -674,6 +686,12 @@
             "default": "",
             "description": "Deployed Image, Host or Serverless",
             "title": "Asset Type",
+            "type": "string"
+          },
+          "disposition": {
+            "default": "",
+            "description": "'counted', 'excluded' (not counted), 'false_positive', 'risk_accepted', 'pending' (waiting for approval) or a request's id",
+            "title": "Disposition",
             "type": "string"
           },
           "eol_before": {
@@ -809,6 +827,17 @@
           "cve": {
             "title": "Cve",
             "type": "string"
+          },
+          "disposition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DispositionRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The approved false positive or risk acceptance that stops it counting until review_by; null when it counts"
           },
           "environment": {
             "title": "Environment",
@@ -978,6 +1007,7 @@
           "reopened_on",
           "resolver_team",
           "team_placed_by",
+          "disposition",
           "updated_at"
         ],
         "title": "CloudFindingOut",
@@ -1166,6 +1196,228 @@
           "weekly"
         ],
         "title": "DashboardOut",
+        "type": "object"
+      },
+      "DispositionFilters": {
+        "properties": {
+          "kind": {
+            "default": "",
+            "title": "Kind",
+            "type": "string"
+          },
+          "source": {
+            "default": "",
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "default": "",
+            "description": "One status, or empty for all",
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only rows created or changed at or after this time (ISO 8601, e.g. 2026-12-16T00:00:00Z; UTC when no offset is given). Rows then come oldest change first.",
+            "title": "Updated Since"
+          }
+        },
+        "title": "DispositionFilters",
+        "type": "object"
+      },
+      "DispositionOut": {
+        "properties": {
+          "active_count": {
+            "description": "Findings it stops counting now",
+            "title": "Active Count",
+            "type": "integer"
+          },
+          "app_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "App Ids",
+            "type": "array"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "finding_count": {
+            "description": "Findings it covered when asked",
+            "title": "Finding Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "key": {
+            "description": "The QID-<n> or CVE a wider scope matches; empty when the findings differ",
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "description": "'false_positive' or 'risk_accepted'",
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "review_by": {
+            "description": "After this date the findings count again unless it is renewed",
+            "format": "date",
+            "title": "Review By",
+            "type": "string"
+          },
+          "ritm": {
+            "description": "The exception RITM (risk accepted)",
+            "title": "Ritm",
+            "type": "string"
+          },
+          "scope": {
+            "description": "'findings' (only those asked about), 'app' (a QID/CVE on one app) or 'everywhere'",
+            "title": "Scope",
+            "type": "string"
+          },
+          "source": {
+            "description": "'cloud' or 'server'",
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "description": "pending, approved, rejected, withdrawn, revoked, expired or cleared",
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "source",
+          "scope",
+          "key",
+          "title",
+          "app_ids",
+          "reason",
+          "explanation",
+          "ritm",
+          "review_by",
+          "finding_count",
+          "active_count",
+          "requested_at",
+          "decided_at",
+          "closed_at",
+          "updated_at"
+        ],
+        "title": "DispositionOut",
+        "type": "object"
+      },
+      "DispositionPage": {
+        "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DispositionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `cursor` to get the next page; null on the last page",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ],
+        "title": "DispositionPage",
+        "type": "object"
+      },
+      "DispositionRef": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "description": "'false_positive' or 'risk_accepted'",
+            "title": "Kind",
+            "type": "string"
+          },
+          "review_by": {
+            "format": "date",
+            "title": "Review By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "review_by"
+        ],
+        "title": "DispositionRef",
         "type": "object"
       },
       "ErrorBody": {
@@ -1639,6 +1891,17 @@
             "title": "Detection Type",
             "type": "string"
           },
+          "disposition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DispositionRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The approved false positive or risk acceptance that stops it counting until review_by; null when it counts"
+          },
           "first_detected": {
             "format": "date-time",
             "title": "First Detected",
@@ -1852,6 +2115,7 @@
           "slo_due",
           "resolver_team",
           "team_placed_by",
+          "disposition",
           "updated_at",
           "category",
           "threat",
@@ -1879,6 +2143,12 @@
             "default": "",
             "description": "'confirmed', 'potential' or 'information'",
             "title": "Detection Type",
+            "type": "string"
+          },
+          "disposition": {
+            "default": "",
+            "description": "'counted', 'excluded' (not counted), 'false_positive', 'risk_accepted', 'pending' (waiting for approval) or a request's id",
+            "title": "Disposition",
             "type": "string"
           },
           "hostname": {
@@ -1992,6 +2262,17 @@
           "detection_type": {
             "title": "Detection Type",
             "type": "string"
+          },
+          "disposition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DispositionRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The approved false positive or risk acceptance that stops it counting until review_by; null when it counts"
           },
           "first_detected": {
             "format": "date-time",
@@ -2190,6 +2471,7 @@
           "slo_due",
           "resolver_team",
           "team_placed_by",
+          "disposition",
           "updated_at"
         ],
         "title": "ServerFindingOut",
@@ -3475,6 +3757,18 @@
             }
           },
           {
+            "description": "'counted', 'excluded' (not counted), 'false_positive', 'risk_accepted', 'pending' (waiting for approval) or a request's id",
+            "in": "query",
+            "name": "disposition",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "'counted', 'excluded' (not counted), 'false_positive', 'risk_accepted', 'pending' (waiting for approval) or a request's id",
+              "title": "Disposition",
+              "type": "string"
+            }
+          },
+          {
             "description": "Rows per page, at most 1000",
             "in": "query",
             "name": "limit",
@@ -3970,6 +4264,298 @@
         "summary": "Dashboard totals for cloud or server findings",
         "tags": [
           "dashboard"
+        ],
+        "x-required-scope": "findings:read"
+      }
+    },
+    "/api/v1/dispositions": {
+      "get": {
+        "description": "Approved ones stop their findings counting until review_by. Findings name theirs in `disposition`.\n\nScope: `findings:read`.",
+        "operationId": "list_dispositions",
+        "parameters": [
+          {
+            "description": "Only rows created or changed at or after this time (ISO 8601, e.g. 2026-12-16T00:00:00Z; UTC when no offset is given). Rows then come oldest change first.",
+            "in": "query",
+            "name": "updated_since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only rows created or changed at or after this time (ISO 8601, e.g. 2026-12-16T00:00:00Z; UTC when no offset is given). Rows then come oldest change first.",
+              "title": "Updated Since"
+            }
+          },
+          {
+            "description": "One status, or empty for all",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "One status, or empty for all",
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows per page, at most 1000",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "description": "Rows per page, at most 1000",
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` from the previous page; empty for the first page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "`next_cursor` from the previous page; empty for the first page",
+              "title": "Cursor",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispositionPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "TokenAuth": []
+          },
+          {
+            "UserSessionAuth": []
+          }
+        ],
+        "summary": "False positives and risk acceptances",
+        "tags": [
+          "false positives and risk acceptances"
+        ],
+        "x-required-scope": "findings:read"
+      }
+    },
+    "/api/v1/dispositions/{disposition_id}": {
+      "get": {
+        "description": "Scope: `findings:read`.",
+        "operationId": "get_disposition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "disposition_id",
+            "required": true,
+            "schema": {
+              "title": "Disposition Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispositionOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "TokenAuth": []
+          },
+          {
+            "UserSessionAuth": []
+          }
+        ],
+        "summary": "One false positive or risk acceptance",
+        "tags": [
+          "false positives and risk acceptances"
         ],
         "x-required-scope": "findings:read"
       }
@@ -4542,6 +5128,18 @@
               "default": "",
               "description": "'app' (the application team fixes it), 'any' (a resolver team does) or a resolver team's id",
               "title": "Team",
+              "type": "string"
+            }
+          },
+          {
+            "description": "'counted', 'excluded' (not counted), 'false_positive', 'risk_accepted', 'pending' (waiting for approval) or a request's id",
+            "in": "query",
+            "name": "disposition",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "'counted', 'excluded' (not counted), 'false_positive', 'risk_accepted', 'pending' (waiting for approval) or a request's id",
+              "title": "Disposition",
               "type": "string"
             }
           },

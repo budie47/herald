@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}False positives and risk acceptances{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h1 class="h3 mb-0">False positives and risk acceptances</h1>
+  <a class="btn btn-outline-secondary btn-sm" href="{% url 'dispositions:export' %}?{{ request.GET.urlencode }}"><i class="bi bi-download me-1"></i>Export approved for the scanner team</a>
+</div>
+<p class="text-body-secondary small">To ask, tick findings on a findings list (or open one) and choose <strong>Mark as false positive…</strong>. An Administrator other than the requester decides. Approved ones stop counting in emails, SLO figures and dashboards until their review date.</p>
+<ul class="nav nav-tabs mb-3">
+  {% for key, label, n in tabs %}<li class="nav-item"><a class="nav-link {% if tab == key %}active{% endif %}" href="?tab={{ key }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if kind %}&amp;kind={{ kind }}{% endif %}{% if source %}&amp;source={{ source }}{% endif %}{% if scope %}&amp;scope={{ scope }}{% endif %}">{{ label }} <span class="badge text-bg-light border">{{ n }}</span></a></li>{% endfor %}
+</ul>
+<form class="row g-2 mb-3" method="get">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <div class="col-md-4"><input class="form-control form-control-sm" type="search" name="q" value="{{ q }}" placeholder="#, QID, CVE, App ID, RITM, requester or text"></div>
+  <div class="col-md-auto"><select class="form-select form-select-sm" name="kind" aria-label="Type"><option value="">Any type</option>{% for v, l in kinds %}<option value="{{ v }}" {% if kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-auto"><select class="form-select form-select-sm" name="source" aria-label="Findings"><option value="">Cloud and server</option><option value="server" {% if source == 'server' %}selected{% endif %}>Server</option><option value="cloud" {% if source == 'cloud' %}selected{% endif %}>Cloud</option></select></div>
+  <div class="col-md-auto"><select class="form-select form-select-sm" name="scope" aria-label="Scope"><option value="">Any scope</option>{% for v, l in scopes %}<option value="{{ v }}" {% if scope == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-auto">{% include "_page_size.html" %}</div>
+  <div class="col-md-auto"><button class="btn btn-sm btn-outline-secondary" type="submit">Filter</button></div>
+</form>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead class="table-light"><tr><th>#</th><th>Type</th><th>Covers</th><th>App ID</th><th>Requested</th><th>Status</th><th>Review by</th><th class="text-end">Not counted now</th></tr></thead>
+      <tbody>
+      {% for d in page %}
+        <tr>
+          <td><a href="{% url 'dispositions:detail' d.pk %}">#{{ d.pk }}</a></td>
+          <td>{{ d.get_kind_display }}<div class="text-body-secondary">{{ d.get_source_display }}</div></td>
+          <td>{{ d.scope_label }}{% if d.title %}<div class="text-body-secondary text-truncate-30">{{ d.title }}</div>{% endif %}</td>
+          <td>{{ d.app_ids|slice:":3"|join:", "|default:"—" }}{% if d.app_ids|length > 3 %} +{{ d.app_ids|length|add:-3 }}{% endif %}</td>
+          <td class="text-nowrap">{{ d.requested_at|date:"j M Y" }}<div class="text-body-secondary">{{ d.requested_by.email|default:"—" }}</div></td>
+          <td>{% include "dispositions/_status.html" %}</td>
+          <td class="text-nowrap {% if d.status == 'approved' and d.review_by <= soon %}text-danger fw-semibold{% endif %}">{{ d.review_by|date:"j M Y" }}</td>
+          <td class="text-end">{% if d.status == 'approved' %}{{ d.active_count }}{% else %}—{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="text-center text-body-secondary py-4">Nothing here.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "_pagination.html" %}
+{% endblock %}

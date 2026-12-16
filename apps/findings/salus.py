@@ -733,6 +733,8 @@ class SalusAdapter(Adapter):
                 finding.reopened_on = finding.last_seen
                 finding.remediated_on = None
                 finding.remediated_import = None
+                # Fixed and found again: it counts again, whatever was approved before (Phase 9).
+                finding.disposition = None
         CloudFinding.objects.bulk_create(to_create, batch_size=BATCH)
         CloudFinding.objects.bulk_update(
             to_update,
@@ -753,6 +755,7 @@ class SalusAdapter(Adapter):
                 "remediated_on",
                 "remediated_import",
                 "updated_at",
+                "disposition",
             ],
             batch_size=BATCH,
         )

@@ -111,6 +111,15 @@ class CloudFinding(models.Model):
     team_locked = models.BooleanField(
         default=False, help_text="A person chose who fixes it: rules leave it alone."
     )
+    # An approved false positive or risk acceptance (Phase 9): while set, the finding doesn't count.
+    disposition = models.ForeignKey(
+        "dispositions.Disposition",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        db_index=False,
+    )
 
     asset_type = models.CharField(max_length=50)
     asset_id = models.CharField("asset ID", max_length=500)
@@ -167,6 +176,11 @@ class CloudFinding(models.Model):
                 fields=["routing_rule"],
                 condition=models.Q(routing_rule__isnull=False),
                 name="cloudfinding_rule",
+            ),
+            models.Index(
+                fields=["disposition"],
+                condition=models.Q(disposition__isnull=False),
+                name="cloudfinding_disposition",
             ),
         ]
 
@@ -268,6 +282,15 @@ class ServerFinding(models.Model):
     team_locked = models.BooleanField(
         default=False, help_text="A person chose who fixes it: rules leave it alone."
     )
+    # An approved false positive or risk acceptance (Phase 9): while set, the finding doesn't count.
+    disposition = models.ForeignKey(
+        "dispositions.Disposition",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        db_index=False,
+    )
     qds = models.PositiveSmallIntegerField("QDS", null=True, blank=True)
     trurisk = models.PositiveIntegerField("TruRisk score", null=True, blank=True)
     times_detected = models.PositiveIntegerField(null=True, blank=True)
@@ -311,6 +334,11 @@ class ServerFinding(models.Model):
                 fields=["routing_rule"],
                 condition=models.Q(routing_rule__isnull=False),
                 name="serverfinding_rule",
+            ),
+            models.Index(
+                fields=["disposition"],
+                condition=models.Q(disposition__isnull=False),
+                name="serverfinding_disposition",
             ),
         ]
 

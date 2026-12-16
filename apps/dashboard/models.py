@@ -38,6 +38,9 @@ class FindingTotal(models.Model):
     not_seen = models.PositiveIntegerField(default=0)
     kev = models.PositiveIntegerField(default=0)
     fixed_30d = models.PositiveIntegerField("remediated in the last 30 days", default=0)
+    excluded = models.PositiveIntegerField(
+        "open but not counted", default=0, help_text="Approved false positives and risk acceptances."
+    )
 
     class Meta:
         constraints = [

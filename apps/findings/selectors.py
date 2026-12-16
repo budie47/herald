@@ -58,8 +58,13 @@ def filter_cloud_findings(
     os="",
     eol_before=None,
     team="",
+    disposition="",
 ):
     qs = filter_team(qs, team)
+    if disposition:
+        from apps.dispositions.services import filter_findings
+
+        qs = filter_findings(qs, "cloud", disposition)
     if status in FindingStatus.values:
         qs = qs.filter(status=status)
     if severity.isdigit() and int(severity) in Severity.values:
@@ -102,20 +107,24 @@ def filter_cloud_findings(
 
 def cloud_finding_list(user, **filters):
     qs = filter_cloud_findings(visible_cloud_findings(user), **filters)
-    return qs.select_related("vulnerability", "application", "account", "resolver_team")
+    return qs.select_related("vulnerability", "application", "account", "resolver_team", "disposition")
 
 
 def open_counts(qs, kind="cloud"):
-    """{'total': n, 'overdue': n, 'by_severity': [(Severity, n), ...]} for open findings in qs (cloud or server)."""
+    """{'total', 'overdue', 'by_severity': [(Severity, n), ...], 'excluded'} for open findings in qs (cloud or
+    server). Findings an approved false positive or risk acceptance covers don't count; `excluded` says how many."""
     overdue = policy.cloud_overdue_q() if kind == "cloud" else policy.server_overdue_q()
+    counted = Q(disposition__isnull=True)
     agg = qs.filter(status=FindingStatus.OPEN).aggregate(
-        total=Count("id"),
-        overdue=Count("id", filter=overdue),
-        **{f"s{value}": Count("id", filter=Q(severity=value)) for value in Severity.values},
+        total=Count("id", filter=counted),
+        overdue=Count("id", filter=overdue & counted),
+        excluded=Count("id", filter=Q(disposition__isnull=False)),
+        **{f"s{value}": Count("id", filter=Q(severity=value) & counted) for value in Severity.values},
     )
     return {
         "total": agg["total"],
         "overdue": agg["overdue"],
+        "excluded": agg["excluded"],
         "by_severity": [(Severity(v), agg[f"s{v}"]) for v in sorted(Severity.values, reverse=True)],
     }
 
@@ -148,8 +157,13 @@ def filter_server_findings(
     slo="",
     seen="",
     team="",
+    disposition="",
 ):
     qs = filter_team(qs, team)
+    if disposition:
+        from apps.dispositions.services import filter_findings
+
+        qs = filter_findings(qs, "server", disposition)
     if status in FindingStatus.values:
         qs = qs.filter(status=status)
     if severity.isdigit() and int(severity) in Severity.values:
@@ -203,7 +217,7 @@ def filter_server_findings(
 
 def server_finding_list(user, **filters):
     qs = filter_server_findings(visible_server_findings(user), **filters)
-    return qs.select_related("vulnerability", "host__server__application", "resolver_team")
+    return qs.select_related("vulnerability", "host__server__application", "resolver_team", "disposition")
 
 
 def unmatched_hosts():

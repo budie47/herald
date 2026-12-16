@@ -10,6 +10,7 @@ from apps.accounts.decorators import capability_required
 from apps.core.csvsafe import csv_response
 from apps.core.models import SiteSettings
 from apps.core.pagination import PAGE_SIZES, paginate
+from apps.dispositions.services import mark_pending
 
 from . import policy, services
 from .exports import server_rows
@@ -32,6 +33,7 @@ FILTERS = [
     "slo",
     "seen",
     "team",
+    "disposition",
 ]
 
 
@@ -45,6 +47,7 @@ def _filters(request):
 def server_findings(request):
     filters = _filters(request)
     page, size = paginate(request, server_finding_list(request.user, **filters))
+    page.object_list = mark_pending("server", list(page.object_list))
     visible = visible_server_findings(request.user)
     context = {
         **filters,
@@ -82,6 +85,7 @@ def server_finding_detail(request, pk):
             "remediated_import",
             "resolver_team",
             "routing_rule",
+            "disposition",
         )
         .filter(pk=pk)
         .first()
@@ -93,6 +97,7 @@ def server_finding_detail(request, pk):
         "f": finding,
         "overdue": overdue,
         "team_history": team_history("server", finding.pk),
+        "finding_requests": finding.dispositions.filter(status="pending"),
         **team_context(request),
     }
     return render(request, "findings/server_detail.html", context)

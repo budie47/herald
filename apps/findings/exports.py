@@ -34,6 +34,9 @@ CLOUD_COLUMNS = [
     ("SLO date", "slo_date"),
     ("Remediated on", "remediated_on"),
     ("CVE link", "vulnerability__link"),
+    ("Handled by", "resolver_team__name"),
+    ("Not counted", "disposition__kind"),
+    ("False positive / risk request", "disposition_id"),
 ]
 
 SERVER_COLUMNS = [
@@ -61,6 +64,9 @@ SERVER_COLUMNS = [
     ("SLO due", "slo_due"),
     ("Solution", "vulnerability__solution"),
     ("Results", "results"),
+    ("Handled by", "resolver_team__name"),
+    ("Not counted", "disposition__kind"),
+    ("False positive / risk request", "disposition_id"),
 ]
 
 CLOUD_ORDER = ("-severity", "slo_date", "id")
@@ -70,6 +76,14 @@ _SEVERITY = dict(Severity.choices)
 _STATUS = dict(FindingStatus.choices)
 _TYPES = dict(DetectionType.choices)
 _YES_NO = {True: "Yes", False: "No"}
+_KINDS = {"false_positive": "False positive", "risk_accepted": "Risk accepted"}
+
+
+def _tail(values):
+    """The last three columns: Handled by (blank: the application team), Not counted and its request."""
+    values[-3] = values[-3] or ""
+    values[-2] = _KINDS.get(values[-2], "")
+    values[-1] = values[-1] or ""
 
 
 def cloud_rows(qs):
@@ -81,6 +95,7 @@ def cloud_rows(qs):
             values = list(values)
             values[1] = _STATUS.get(values[1], values[1])
             values[2] = _SEVERITY.get(values[2], values[2])
+            _tail(values)
             yield values
 
     return [h for h, _ in CLOUD_COLUMNS], rows()
@@ -98,6 +113,7 @@ def server_rows(qs):
             values[5] = _TYPES.get(values[5], values[5])
             for i in (15, 16):
                 values[i] = _YES_NO.get(values[i], "")
+            _tail(values)
             yield values
 
     return [h for h, _ in SERVER_COLUMNS], rows()
