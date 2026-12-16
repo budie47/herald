@@ -371,3 +371,54 @@ def test_published_openapi_file_is_current():
     from apps.api.management.commands.export_openapi import DEFAULT_PATH, schema_text
 
     assert DEFAULT_PATH.read_text() == schema_text()
+
+
+# Regressions from QA of Phase 6 --------------------------------------------------------------------------------
+
+
+def test_disabled_account_cannot_get_a_token_even_by_direct_post(administrator):
+    """BUG-1: the disabled button was the only guard."""
+    from django.core.exceptions import ValidationError
+
+    from apps.api import services
+
+    account = ServiceAccount.objects.create(name="EoL", is_active=False)
+    response = signed_in(administrator).post(
+        reverse("settings:api_token_create", args=[account.pk]),
+        {"name": "x", "scopes": ["findings:read"], "valid_for": "30"},
+    )
+    assert response.status_code == 400
+    body = response.content.decode()
+    assert "This service account is disabled" in body and 'id="new-key"' not in body
+    assert not ApiToken.objects.exists()
+    assert not AuditEvent.objects.filter(action="api_token.created").exists()
+    with pytest.raises(ValidationError):
+        services.issue_token(actor=administrator, account=account, name="x", scopes=["findings:read"])
+    assert not ApiToken.objects.exists()
+
+
+def test_active_token_count_leaves_out_revoked_expired_and_disabled(superadmin):
+    """BUG-2: expired tokens were counted as active."""
+    account = ServiceAccount.objects.create(name="EoL")
+    for n in range(4):
+        ApiToken.issue(
+            service_account=account, name=f"ok{n}", created_by=superadmin, valid_days=30 if n else None
+        )
+    revoked, _ = ApiToken.issue(service_account=account, name="revoked", created_by=superadmin)
+    expired, _ = ApiToken.issue(service_account=account, name="expired", created_by=superadmin)
+    ApiToken.objects.filter(pk=revoked.pk).update(revoked_at=timezone.now())
+    ApiToken.objects.filter(pk=expired.pk).update(expires_at=timezone.now() - timedelta(minutes=1))
+    disabled = ServiceAccount.objects.create(name="Old", is_active=False)
+    ApiToken.issue(service_account=disabled, name="ok", created_by=superadmin)
+
+    response = signed_in(superadmin).get(reverse("settings:service_accounts"))
+    counts = {a.name: a.active_tokens for a in response.context["accounts"]}
+    assert counts == {"EoL": 4, "Old": 0}
+
+
+def test_anonymous_schema_request_asks_for_a_bearer_token(client):
+    """BUG-3: the schema's 401 lacked WWW-Authenticate, unlike every other API 401."""
+    response = client.get("/api/v1/openapi.json")
+    assert response.status_code == 401 and error(response) == "unauthorized"
+    assert response["WWW-Authenticate"] == 'Bearer realm="herald"'
+    assert client.get("/api/v1/me")["WWW-Authenticate"] == response["WWW-Authenticate"]

@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 
+from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.utils import timezone
 
@@ -58,6 +59,9 @@ def set_service_account_active(*, actor, account, active, request=None):
 @transaction.atomic
 def issue_token(*, actor, account, name, scopes, valid_days=None, request=None):
     """Returns (token, raw key). Show the raw key once; it is never stored."""
+    account = ServiceAccount.objects.select_for_update().get(pk=account.pk)
+    if not account.is_active:
+        raise ValidationError("This service account is disabled. Enable it before creating a token.")
     token, raw = ApiToken.issue(
         service_account=account, name=name, created_by=actor, scopes=scopes, valid_days=valid_days
     )

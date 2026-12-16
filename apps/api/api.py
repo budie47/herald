@@ -49,10 +49,12 @@ def docs_access(view):
         if signed_in or token is not None:
             return view(request, *args, **kwargs)
         if request.path.endswith(".json"):
-            return JsonResponse(
+            response = JsonResponse(
                 {"error": {"code": "unauthorized", "message": "Sign in or send a token.", "details": None}},
                 status=401,
             )
+            response["WWW-Authenticate"] = 'Bearer realm="herald"'
+            return response
         return redirect_to_login(request.get_full_path())
 
     return wrapped
