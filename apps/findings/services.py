@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from apps.core import audit
 from apps.dashboard.services import request_refresh
+from apps.dispositions.services import request_sync as request_disposition_sync
 from apps.inventory.models import Server
 from apps.teams.routing import request_apply as request_routing
 from apps.webhooks import services as webhooks
@@ -54,6 +55,7 @@ def match_host(*, actor, host, server_name, request=None):
         touch_server_findings(host_ids=[host.pk])
     request_refresh()
     request_routing()
+    request_disposition_sync()
     audit.record(
         "qualys_host.matched",
         actor=actor,

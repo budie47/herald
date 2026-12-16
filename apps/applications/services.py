@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from apps.core import audit
 from apps.dashboard.services import request_refresh
+from apps.dispositions.services import request_sync as request_disposition_sync
 from apps.findings.models import AppSource as FindingAppSource
 from apps.findings.models import CloudFinding
 from apps.teams.routing import request_apply as request_routing
@@ -35,6 +36,7 @@ def create_application(*, actor, app_id, request=None, **fields):
     )
     request_refresh()
     request_routing()
+    request_disposition_sync()
     audit.record("application.created", actor=actor, target=app, request=request)
     _changed(app, "created")
     return app
@@ -71,6 +73,7 @@ def delete_application(*, actor, application, request=None):
     )
     request_refresh()
     request_routing()
+    request_disposition_sync()
     audit.record(
         "application.deleted",
         actor=actor,
@@ -158,6 +161,7 @@ def assign_cloud_account(*, actor, account, app_id, request=None):
     )
     request_refresh()
     request_routing()
+    request_disposition_sync()
     audit.record(
         "cloud_account.assigned",
         actor=actor,

@@ -508,3 +508,43 @@ def test_rule_preview_says_matches_for_one(administrator, estate):
          "action": "preview"},
     )  # fmt: skip
     assert "<strong>1</strong> open finding matches" in response.content.decode()
+
+
+@pytest.mark.parametrize(
+    "change", ["assign_server", "assign_cloud_account", "match_host", "delete_application"]
+)
+def test_owner_changes_resync_wider_scopes_promptly(
+    operation, administrator, estate, jobs, django_capture_on_commit_callbacks, change
+):
+    """Phase 9 QA BUG-1: an App ID change by hand ran the sync only at the next import or 03:15."""
+    from apps.applications import services as app_services
+    from apps.findings import services as finding_services
+    from apps.findings.models import QualysHost
+    from apps.inventory import services as server_services
+
+    app = make_app("APP-X")
+    jobs.jobs.clear()
+    with django_capture_on_commit_callbacks(execute=True):
+        if change == "assign_server":
+            server_services.assign_server(actor=operation, server=make_server("loose"), app_id="APP-X")
+        elif change == "assign_cloud_account":
+            app_services.assign_cloud_account(actor=operation, account=make_account("999"), app_id="APP-X")
+        elif change == "match_host":
+            host = QualysHost.objects.create(qualys_id="QX", name="qx")
+            finding_services.match_host(actor=operation, host=host, server_name="srv-1")
+        else:
+            app_services.delete_application(actor=administrator, application=app)
+    assert queued(jobs, "sync_dispositions")
+
+
+def test_moving_a_server_off_the_app_releases_an_app_wide_approval(owner, operation, administrator, estate):
+    from apps.inventory import services as server_services
+
+    server = make_server("srv-m")
+    server_services.assign_server(actor=operation, server=server, app_id="APP-1")
+    moving = server_finding(qualys_host("QM", server=server), qid=100)
+    d = services.approve(actor=administrator, disposition=ask(owner, [estate["s100"]], scope=Scope.APP))
+    assert reload(moving).disposition == d
+    server_services.assign_server(actor=operation, server=server, app_id="APP-2")
+    services.sync("server")  # what the queued job runs
+    assert reload(moving).disposition is None and reload(estate["s100"]).disposition == d
