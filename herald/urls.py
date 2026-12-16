@@ -12,5 +12,6 @@ urlpatterns = [
     path("cloud-findings/", include("apps.findings.urls")),
     path("server-findings/", include("apps.findings.server_urls")),
     path("imports/", include("apps.ingest.urls")),
+    path("dashboard/", include("apps.dashboard.urls")),
     path("api/v1/", api.urls),
 ]

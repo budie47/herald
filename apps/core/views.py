@@ -4,7 +4,7 @@ from datetime import datetime, time
 from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
 from django.core.paginator import Paginator
-from django.db import connection
+from django.db import connection, transaction
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
@@ -18,13 +18,9 @@ from . import audit
 from .crypto import SecretUnreadable
 from .email import EmailNotConfigured, send_email
 from .models import AuditEvent, SiteSettings
-from .settings_forms import EmailSettingsForm, TestEmailForm
+from .settings_forms import EmailSettingsForm, PolicySettingsForm, TestEmailForm
 
 log = logging.getLogger(__name__)
-
-
-def home(request):
-    return render(request, "core/home.html")
 
 
 @login_not_required
@@ -42,7 +38,7 @@ def healthz(request):
 
 def settings_home(request):
     for capability, url in (
-        ("settings.manage", "settings:email"),
+        ("settings.manage", "settings:policy"),
         ("users.manage", "settings:users"),
         ("audit.view", "settings:audit"),
     ):
@@ -65,6 +61,24 @@ def email_settings(request):
         return redirect("settings:email")
     test_form = TestEmailForm(initial={"recipient": request.user.email})
     return render(request, "settings/email.html", {"form": form, "test_form": test_form, "site": site})
+
+
+@capability_required("settings.manage")
+def policy_settings(request):
+    from apps.dashboard.services import request_refresh
+
+    site = SiteSettings.load()
+    form = PolicySettingsForm(request.POST or None, instance=site)
+    if request.method == "POST" and form.is_valid():
+        if form.changed_data:
+            changes = {f: [form.initial[f], form.cleaned_data[f]] for f in form.changed_data}
+            with transaction.atomic():
+                form.save()
+                audit.record("settings.policy_updated", request=request, **changes)
+                request_refresh()
+            messages.success(request, "Findings policy saved. The dashboard is being recounted.")
+        return redirect("settings:policy")
+    return render(request, "settings/policy.html", {"form": form})
 
 
 @require_POST

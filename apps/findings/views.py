@@ -2,12 +2,13 @@ from django.http import Http404
 from django.shortcuts import render
 
 from apps.core.csvsafe import csv_response
+from apps.core.models import SiteSettings
 from apps.core.pagination import PAGE_SIZES, paginate
 
 from .models import CloudFinding, FindingStatus, Severity
 from .selectors import cloud_finding_list, open_counts, visible_cloud_findings
 
-FILTERS = ["q", "status", "severity", "app_id", "account", "asset_type", "owner", "slo"]
+FILTERS = ["q", "status", "severity", "app_id", "account", "asset_type", "owner", "slo", "seen"]
 
 
 def _filters(request):
@@ -23,6 +24,7 @@ def cloud_findings(request):
     page, size = paginate(request, findings)
     context = {
         **filters,
+        "not_seen_days": SiteSettings.load().not_seen_days,
         "page": page,
         "size": size,
         "sizes": PAGE_SIZES,

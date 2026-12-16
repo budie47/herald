@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404
 from ninja import Field, Query, Router, Schema
 from ninja.pagination import paginate
 
+from apps.findings import policy
 from apps.findings.models import FindingStatus, Severity
 from apps.findings.selectors import (
     filter_cloud_findings,
@@ -110,6 +111,7 @@ class CloudFindingFilters(Schema):
     asset_type: str = Field("", description="Deployed Image, Host or Serverless")
     owner: str = Field("", description="'unassigned' or 'assigned'")
     slo: str = Field("", description="'overdue' for open findings past their SLO date")
+    seen: str = Field("", description="'not_seen' for open findings the scanner hasn't reported recently")
 
 
 @router.get("/cloud-findings", response=list[CloudFindingOut], summary="List cloud findings (Salus)")
@@ -152,7 +154,7 @@ server_router = Router(tags=["server findings"])
 
 def _server_findings(request):
     qs = visible_server_findings(None if _is_token(request) else request.auth)
-    return qs.select_related("vulnerability", "host__server__application")
+    return policy.with_server_due(qs).select_related("vulnerability", "host__server__application")
 
 
 class ServerFindingOut(Schema):
@@ -178,6 +180,7 @@ class ServerFindingOut(Schema):
     last_detected: datetime
     remediated_on: datetime | None
     reopened_on: datetime | None
+    slo_due: datetime | None = Field(description="First detected + the SLO days for its severity (Settings)")
 
     @staticmethod
     def resolve_qid(obj):
@@ -269,6 +272,8 @@ class ServerFindingFilters(Schema):
         "", description="'unmatched' (host not matched to CMDB) or 'no_app' (server without App ID)"
     )
     kev: str = Field("", description="'true' for CISA known exploited vulnerabilities only")
+    slo: str = Field("", description="'overdue' for open findings past their SLO")
+    seen: str = Field("", description="'not_seen' for open findings the scanner hasn't reported recently")
 
 
 @server_router.get(
@@ -293,7 +298,7 @@ def server_findings_summary(request, app_id: str = "", server: str = ""):
     qs = filter_server_findings(
         _server_findings(request), status=FindingStatus.OPEN, app_id=app_id, server=server
     )
-    counts = open_counts(qs, slo=False)
+    counts = open_counts(qs, kind="server")
     return {
         "open": counts["total"],
         "by_severity": [{"severity": sev.label, "open": n} for sev, n in counts["by_severity"]],

@@ -49,7 +49,7 @@ def server_detail(request, pk):
         "form": form,
         "history": history,
         "qualys_hosts": server.qualys_hosts.all(),
-        "finding_counts": open_counts(findings, slo=False),
+        "finding_counts": open_counts(findings, kind="server"),
         "top_findings": findings.filter(status="open").select_related("vulnerability")[:20],
     }
     return render(request, "inventory/detail.html", context)

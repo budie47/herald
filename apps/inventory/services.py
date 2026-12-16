@@ -3,6 +3,7 @@ from django.db import transaction
 
 from apps.applications.selectors import find_application
 from apps.core import audit
+from apps.dashboard.services import request_refresh
 
 from .models import AppSource, Server
 
@@ -26,5 +27,6 @@ def assign_server(*, actor, server, app_id, request=None):
     server.app_source = AppSource.MANUAL if application else AppSource.NONE
     server.assigned_by = actor
     server.save(update_fields=["application", "app_source", "assigned_by", "updated_at"])
+    request_refresh()
     audit.record("server.assigned", actor=actor, target=server, request=request, app_id=[old, new])
     return server

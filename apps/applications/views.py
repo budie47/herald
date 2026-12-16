@@ -52,7 +52,9 @@ def app_detail(request, app_id):
         "accounts": accounts,
         "history": history,
         "cloud_counts": open_counts(CloudFinding.objects.filter(application=app)),
-        "server_counts": open_counts(ServerFinding.objects.filter(host__server__application=app), slo=False),
+        "server_counts": open_counts(
+            ServerFinding.objects.filter(host__server__application=app), kind="server"
+        ),
     }
     return render(request, "applications/detail.html", context)
 

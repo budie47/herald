@@ -84,5 +84,5 @@ def test_audit_log_lists_and_filters(administrator, superadmin):
 
 
 def test_settings_menu_goes_to_first_allowed_page(superadmin, administrator):
-    assert signed_in(administrator).get(reverse("settings:home")).url == reverse("settings:email")
+    assert signed_in(administrator).get(reverse("settings:home")).url == reverse("settings:policy")
     assert signed_in(make_user(Role.OPERATION)).get(reverse("settings:home")).url == reverse("core:home")

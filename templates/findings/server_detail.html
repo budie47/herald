@@ -38,6 +38,7 @@
           <dt class="col-5">Qualys status</dt><dd class="col-7">{{ f.qualys_status|default:"—" }}</dd>
           <dt class="col-5">QDS / TruRisk</dt><dd class="col-7">{{ f.qds|default:"—" }} / {{ f.trurisk|default:"—" }}</dd>
           <dt class="col-5">First detected</dt><dd class="col-7">{{ f.first_seen|date:"j M Y H:i" }}</dd>
+          <dt class="col-5">SLO due</dt><dd class="col-7">{% if f.slo_due %}{{ f.slo_due|date:"j M Y" }}{% if overdue %} <span class="badge text-bg-danger"><i class="bi bi-alarm me-1"></i>Past SLO</span>{% endif %}{% else %}None for Info{% endif %}</dd>
           <dt class="col-5">Last detected</dt><dd class="col-7">{{ f.last_seen|date:"j M Y H:i" }}</dd>
           {% if f.last_fixed %}<dt class="col-5">Last fixed</dt><dd class="col-7">{{ f.last_fixed|date:"j M Y H:i" }}</dd>{% endif %}
           {% if f.last_reopened %}<dt class="col-5">Last reopened</dt><dd class="col-7">{{ f.last_reopened|date:"j M Y H:i" }}</dd>{% endif %}

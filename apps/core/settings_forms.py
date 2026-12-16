@@ -30,3 +30,18 @@ class EmailSettingsForm(StyledFormMixin, forms.ModelForm):
 
 class TestEmailForm(StyledFormMixin, forms.Form):
     recipient = forms.EmailField()
+
+
+class PolicySettingsForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = SiteSettings
+        fields = ["slo_critical_days", "slo_high_days", "slo_medium_days", "slo_low_days", "not_seen_days"]
+        widgets = {f: forms.NumberInput(attrs={"min": 1, "max": 3650}) for f in fields}
+
+    def clean(self):
+        data = super().clean()
+        for field in self.Meta.fields:
+            value = data.get(field)
+            if value is not None and not 1 <= value <= 3650:
+                self.add_error(field, "Enter a number of days from 1 to 3650.")
+        return data

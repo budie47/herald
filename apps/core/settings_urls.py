@@ -9,6 +9,7 @@ app_name = "settings"
 
 urlpatterns = [
     path("", views.settings_home, name="home"),
+    path("policy/", views.policy_settings, name="policy"),
     path("email/", views.email_settings, name="email"),
     path("email/test/", views.send_test_email, name="email_test"),
     path("users/", user_views.user_list, name="users"),

@@ -3,13 +3,15 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import capability_required
 from apps.core.csvsafe import csv_response
+from apps.core.models import SiteSettings
 from apps.core.pagination import PAGE_SIZES, paginate
 
-from . import services
+from . import policy, services
 from .models import DetectionType, FindingStatus, MatchMethod, QualysHost, Severity
 from .selectors import open_counts, server_finding_list, unmatched_hosts, visible_server_findings
 
@@ -25,6 +27,8 @@ FILTERS = [
     "kev",
     "patchable",
     "os",
+    "slo",
+    "seen",
 ]
 
 
@@ -41,13 +45,14 @@ def server_findings(request):
     visible = visible_server_findings(request.user)
     context = {
         **filters,
+        "not_seen_days": SiteSettings.load().not_seen_days,
         "page": page,
         "size": size,
         "sizes": PAGE_SIZES,
         "severities": Severity.choices,
         "statuses": FindingStatus.choices,
         "types": DetectionType.choices,
-        "counts": open_counts(visible, slo=False),
+        "counts": open_counts(visible, kind="server"),
         "unmatched_open": visible.filter(status=FindingStatus.OPEN, host__server__isnull=True).count(),
         "query": request.GET.urlencode(),
     }
@@ -79,13 +84,16 @@ EXPORT_COLUMNS = [
     ("First detected", "first_seen"),
     ("Last detected", "last_seen"),
     ("Remediated on", "remediated_on"),
+    ("SLO due", "slo_due"),
     ("Solution", "vulnerability__solution"),
     ("Results", "results"),
 ]
 
 
 def server_findings_csv(request):
-    findings = server_finding_list(request.user, **_filters(request)).order_by("-severity", "-qds", "id")
+    findings = policy.with_server_due(server_finding_list(request.user, **_filters(request))).order_by(
+        "-severity", "-qds", "id"
+    )
     severity = dict(Severity.choices)
     status = dict(FindingStatus.choices)
     types = dict(DetectionType.choices)
@@ -105,7 +113,7 @@ def server_findings_csv(request):
 
 def server_finding_detail(request, pk):
     finding = (
-        visible_server_findings(request.user)
+        policy.with_server_due(visible_server_findings(request.user))
         .select_related(
             "vulnerability", "host__server__application", "first_import", "last_import", "remediated_import"
         )
@@ -114,7 +122,8 @@ def server_finding_detail(request, pk):
     )
     if finding is None:
         raise Http404("No such finding.")
-    return render(request, "findings/server_detail.html", {"f": finding})
+    overdue = finding.is_open and finding.slo_due is not None and finding.slo_due < timezone.now()
+    return render(request, "findings/server_detail.html", {"f": finding, "overdue": overdue})
 
 
 @capability_required("servers.assign")

@@ -46,6 +46,18 @@
       <option value="1" {% if kev == '1' %}selected{% endif %}>CISA known exploited</option>
     </select>
   </div>
+  <div class="col-md-auto">
+    <select class="form-select form-select-sm" name="slo" aria-label="SLO">
+      <option value="">Any SLO</option>
+      <option value="overdue" {% if slo == 'overdue' %}selected{% endif %}>Past SLO</option>
+    </select>
+  </div>
+  <div class="col-md-auto">
+    <select class="form-select form-select-sm" name="seen" aria-label="Last seen">
+      <option value="">Any last scan</option>
+      <option value="not_seen" {% if seen == 'not_seen' %}selected{% endif %}>Not seen in {{ not_seen_days }}+ days</option>
+    </select>
+  </div>
   {% if app_id %}<input type="hidden" name="app_id" value="{{ app_id }}">{% endif %}
   {% if server %}<input type="hidden" name="server" value="{{ server }}">{% endif %}
   {% if host %}<input type="hidden" name="host" value="{{ host }}">{% endif %}

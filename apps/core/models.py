@@ -20,6 +20,18 @@ class SiteSettings(models.Model):
     smtp_password_encrypted = models.TextField(blank=True)
     smtp_sender = models.EmailField("sender address", blank=True)
     smtp_timeout = models.PositiveIntegerField("timeout (seconds)", default=20)
+    # Findings policy. Salus gives each cloud finding its own SLO date; Qualys gives none, so server findings are due
+    # this many days after Qualys first detected them. Info findings have no SLO.
+    slo_critical_days = models.PositiveIntegerField("Critical", default=15)
+    slo_high_days = models.PositiveIntegerField("High", default=30)
+    slo_medium_days = models.PositiveIntegerField("Medium", default=90)
+    slo_low_days = models.PositiveIntegerField("Low", default=180)
+    not_seen_days = models.PositiveIntegerField(
+        "not seen after (days)",
+        default=90,
+        help_text="An open finding the scanner hasn't reported for this many days is counted as Not seen: its asset "
+        "may be gone or no longer scanned.",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -46,6 +58,15 @@ class SiteSettings(models.Model):
         from .crypto import decrypt
 
         return decrypt(self.smtp_password_encrypted) if self.smtp_password_encrypted else ""
+
+    def slo_days(self):
+        """{severity value: days} for severities that have an SLO (Critical 5 to Low 2)."""
+        return {
+            5: self.slo_critical_days,
+            4: self.slo_high_days,
+            3: self.slo_medium_days,
+            2: self.slo_low_days,
+        }
 
     @property
     def email_configured(self):

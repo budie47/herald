@@ -155,7 +155,7 @@ def test_reset_job_for_a_since_deactivated_user_sends_nothing(smtp):
 def test_signed_in_user_sees_dashboard(plain_user):
     response = signed_in(plain_user).get("/")
     assert response.status_code == 200
-    assert "Welcome to Herald" in response.content.decode()
+    assert "Open findings by severity" in response.content.decode()
     assert "Settings" not in response.content.decode()
 
 

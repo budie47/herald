@@ -4,10 +4,9 @@ A vulnerability's text (title, description, link) is stored once in `Vulnerabili
 it, which keeps the finding tables small at millions of rows.
 """
 
-from datetime import date
-
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from apps.applications.models import Application, CloudAccount
 from apps.inventory.models import Server
@@ -150,13 +149,13 @@ class CloudFinding(models.Model):
         end = (
             self.remediated_on
             if self.status == FindingStatus.REMEDIATED and self.remediated_on
-            else date.today()
+            else timezone.localdate()
         )
         return (end - self.first_seen).days
 
     @property
     def slo_overdue(self):
-        return self.is_open and self.slo_date is not None and self.slo_date < date.today()
+        return self.is_open and self.slo_date is not None and self.slo_date < timezone.localdate()
 
 
 class MatchMethod(models.TextChoices):

@@ -1,12 +1,11 @@
 """Who sees which findings, and the filters shared by the pages, the CSV export and the API."""
 
-from datetime import date
-
 from django.db.models import Count, Q
 
 from apps.accounts.roles import has_capability
 from apps.applications.selectors import visible_applications
 
+from . import policy
 from .models import CloudFinding, DetectionType, FindingStatus, QualysHost, ServerFinding, Severity
 
 
@@ -19,7 +18,7 @@ def visible_cloud_findings(user):
 
 
 def filter_cloud_findings(
-    qs, *, q="", status="open", severity="", app_id="", account="", asset_type="", owner="", slo=""
+    qs, *, q="", status="open", severity="", app_id="", account="", asset_type="", owner="", slo="", seen=""
 ):
     if status in FindingStatus.values:
         qs = qs.filter(status=status)
@@ -36,7 +35,9 @@ def filter_cloud_findings(
     elif owner == "assigned":
         qs = qs.filter(application__isnull=False)
     if slo == "overdue":
-        qs = qs.filter(status=FindingStatus.OPEN, slo_date__lt=date.today())
+        qs = qs.filter(policy.cloud_overdue_q())
+    if seen == "not_seen":
+        qs = qs.filter(policy.cloud_not_seen_q())
     if q:
         term = q.strip()
         qs = qs.filter(
@@ -56,17 +57,17 @@ def cloud_finding_list(user, **filters):
     return qs.select_related("vulnerability", "application", "account")
 
 
-def open_counts(qs, slo=True):
-    """{'total': n, 'overdue': n, 'by_severity': [(Severity, n), ...]} for open findings in qs."""
-    extra = {"overdue": Count("id", filter=Q(slo_date__lt=date.today()))} if slo else {}
+def open_counts(qs, kind="cloud"):
+    """{'total': n, 'overdue': n, 'by_severity': [(Severity, n), ...]} for open findings in qs (cloud or server)."""
+    overdue = policy.cloud_overdue_q() if kind == "cloud" else policy.server_overdue_q()
     agg = qs.filter(status=FindingStatus.OPEN).aggregate(
         total=Count("id"),
-        **extra,
+        overdue=Count("id", filter=overdue),
         **{f"s{value}": Count("id", filter=Q(severity=value)) for value in Severity.values},
     )
     return {
         "total": agg["total"],
-        "overdue": agg.get("overdue", 0),
+        "overdue": agg["overdue"],
         "by_severity": [(Severity(v), agg[f"s{v}"]) for v in sorted(Severity.values, reverse=True)],
     }
 
@@ -93,6 +94,8 @@ def filter_server_findings(
     kev="",
     patchable="",
     os="",
+    slo="",
+    seen="",
 ):
     if status in FindingStatus.values:
         qs = qs.filter(status=status)
@@ -116,6 +119,10 @@ def filter_server_findings(
         qs = qs.filter(vulnerability__patchable=True)
     if os:
         qs = qs.filter(Q(host__os__icontains=os) | Q(host__server__os__icontains=os))
+    if slo == "overdue":
+        qs = qs.filter(policy.server_overdue_q())
+    if seen == "not_seen":
+        qs = qs.filter(policy.server_not_seen_q())
     if q:
         term = q.strip()
         qid = term.upper().removeprefix("QID-").removeprefix("QID ").strip()

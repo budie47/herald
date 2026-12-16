@@ -5,6 +5,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.core import audit
+from apps.dashboard.services import request_refresh
 from apps.findings.models import AppSource as FindingAppSource
 from apps.findings.models import CloudFinding
 
@@ -26,6 +27,7 @@ def create_application(*, actor, app_id, request=None, **fields):
     CloudFinding.objects.filter(salus_app_id__iexact=app.app_id, application__isnull=True).update(
         application=app, app_source=FindingAppSource.FINDING
     )
+    request_refresh()
     audit.record("application.created", actor=actor, target=app, request=request)
     return app
 
@@ -52,6 +54,7 @@ def delete_application(*, actor, application, request=None):
     findings = CloudFinding.objects.filter(application=application).update(
         application=None, app_source=FindingAppSource.NONE
     )
+    request_refresh()
     audit.record(
         "application.deleted",
         actor=actor,
@@ -133,6 +136,7 @@ def assign_cloud_account(*, actor, account, app_id, request=None):
             app_source=FindingAppSource.ACCOUNT if application else FindingAppSource.NONE,
         )
     )
+    request_refresh()
     audit.record(
         "cloud_account.assigned",
         actor=actor,

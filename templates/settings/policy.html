@@ -1,0 +1,28 @@
+{% extends "settings/_base.html" %}
+{% block title %}Findings policy{% endblock %}
+{% block settings_content %}
+<div class="row g-4">
+  <div class="col-xl-7">
+    <div class="card shadow-sm">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Findings policy</h2></div>
+      <div class="card-body">
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% include "_form_errors.html" %}
+          <h3 class="h6">Server finding SLO (days after Qualys first detected it)</h3>
+          <p class="small text-body-secondary">Qualys gives no due date, so Herald uses these. Cloud findings keep the SLO date Salus gives them. Info findings have no SLO.</p>
+          <div class="row">
+            <div class="col-sm-6 col-md-3">{% include "_field.html" with field=form.slo_critical_days %}</div>
+            <div class="col-sm-6 col-md-3">{% include "_field.html" with field=form.slo_high_days %}</div>
+            <div class="col-sm-6 col-md-3">{% include "_field.html" with field=form.slo_medium_days %}</div>
+            <div class="col-sm-6 col-md-3">{% include "_field.html" with field=form.slo_low_days %}</div>
+          </div>
+          <h3 class="h6 mt-2">Not seen</h3>
+          {% include "_field.html" with field=form.not_seen_days %}
+          <button class="btn btn-primary" type="submit">Save</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

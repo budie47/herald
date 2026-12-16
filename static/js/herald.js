@@ -21,4 +21,38 @@ document.addEventListener("DOMContentLoaded", () => {
       button.textContent = "Select and copy it by hand";
     }
   });
+
+  // Elements with data-tip show it in a small tooltip on hover and keyboard focus (dashboard charts).
+  const tip = document.createElement("div");
+  tip.className = "viz-tip";
+  tip.hidden = true;
+  document.body.appendChild(tip);
+  const place = (x, y) => {
+    const { width, height } = tip.getBoundingClientRect();
+    tip.style.left = `${Math.min(x + 12, window.innerWidth - width - 8)}px`;
+    tip.style.top = `${Math.max(8, y - height - 10)}px`;
+  };
+  const show = (el) => {
+    tip.textContent = el.dataset.tip;
+    tip.hidden = false;
+  };
+  document.body.addEventListener("pointermove", (event) => {
+    const el = event.target.closest("[data-tip]");
+    if (!el) {
+      tip.hidden = true;
+      return;
+    }
+    show(el);
+    place(event.clientX, event.clientY);
+  });
+  document.body.addEventListener("focusin", (event) => {
+    const el = event.target.closest("[data-tip]");
+    if (!el) return;
+    show(el);
+    const box = el.getBoundingClientRect();
+    place(box.left + box.width / 2, box.top);
+  });
+  document.body.addEventListener("focusout", () => {
+    tip.hidden = true;
+  });
 });

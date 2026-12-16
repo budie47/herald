@@ -42,6 +42,12 @@
       <option value="overdue" {% if slo == 'overdue' %}selected{% endif %}>Past SLO date</option>
     </select>
   </div>
+  <div class="col-md-auto">
+    <select class="form-select form-select-sm" name="seen" aria-label="Last seen">
+      <option value="">Any last scan</option>
+      <option value="not_seen" {% if seen == 'not_seen' %}selected{% endif %}>Not seen in {{ not_seen_days }}+ days</option>
+    </select>
+  </div>
   {% if app_id %}<input type="hidden" name="app_id" value="{{ app_id }}">{% endif %}
   {% if account %}<input type="hidden" name="account" value="{{ account }}">{% endif %}
   <div class="col-md-auto d-flex gap-2">{% include "_page_size.html" %}<button class="btn btn-sm btn-outline-secondary" type="submit">Filter</button></div>

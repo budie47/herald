@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from apps.core import audit
+from apps.dashboard.services import request_refresh
 from apps.inventory.models import Server
 
 from .models import MatchMethod, QualysHost
@@ -31,6 +32,7 @@ def match_host(*, actor, host, server_name, request=None):
         host.server_id, host.match_method, host.match_note, host.matched_by = server_id, method, note, None
     host.save(update_fields=["server", "match_method", "match_note", "matched_by"])
     new = host.server.name if host.server_id else None
+    request_refresh()
     audit.record(
         "qualys_host.matched",
         actor=actor,

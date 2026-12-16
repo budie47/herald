@@ -5,6 +5,7 @@
   <div class="col-lg-2">
     <h1 class="h5 mb-3">Settings</h1>
     <nav class="nav flex-column settings-nav">
+      {% if can.settings_manage %}<a class="nav-link {% if current == 'policy' %}active{% endif %}" href="{% url 'settings:policy' %}"><i class="bi bi-alarm me-2"></i>Findings policy</a>{% endif %}
       {% if can.settings_manage %}<a class="nav-link {% if current == 'email' %}active{% endif %}" href="{% url 'settings:email' %}"><i class="bi bi-envelope me-2"></i>Email</a>{% endif %}
       {% if can.users_manage %}
       <a class="nav-link {% if current == 'users' or current == 'user_create' or current == 'user_edit' %}active{% endif %}" href="{% url 'settings:users' %}"><i class="bi bi-people me-2"></i>Users</a>

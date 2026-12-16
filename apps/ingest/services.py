@@ -8,6 +8,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.core import audit
+from apps.dashboard.services import request_refresh
 
 from .adapters import get_adapter
 from .models import OPEN_STATUSES, ImportRun, ImportStatus, RowAction
@@ -157,6 +158,7 @@ def apply_run(run_id):
             run.rows.filter(action=RowAction.UNCHANGED).delete()
             run.records.all().delete()
             audit.record("import.applied", actor=run.finished_by, target=run, **_counts(run.summary))
+            request_refresh()
     except Exception as exc:
         if not isinstance(exc, ImportRefused):
             log.exception("Applying import %s failed", run_id)
