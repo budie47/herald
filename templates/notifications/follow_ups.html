@@ -21,11 +21,11 @@
 <div class="card shadow-sm">
   <div class="table-responsive">
     <table class="table align-middle mb-0 small tabular">
-      <thead class="table-light"><tr><th>App ID</th><th>Findings</th><th>Status</th><th>First emailed</th><th class="text-end">Waiting (days)</th><th class="text-end">Reminders</th><th class="text-end">Open, first email → latest</th></tr></thead>
+      <thead class="table-light"><tr><th>App ID or team</th><th>Findings</th><th>Status</th><th>First emailed</th><th class="text-end">Waiting (days)</th><th class="text-end">Reminders</th><th class="text-end">Open, first email → latest</th></tr></thead>
       <tbody>
       {% for f in page %}
         <tr>
-          <td><a href="{% url 'notifications:follow_up' f.pk %}">{{ f.application.app_id }}</a></td>
+          <td><a href="{% url 'notifications:follow_up' f.pk %}">{{ f.label }}</a>{% if f.is_team %} <span class="badge text-bg-light border">team</span>{% endif %}</td>
           <td>{{ f.get_source_display }}</td>
           <td>{% include "notifications/_status.html" %}</td>
           <td class="text-nowrap">{{ f.opened_at|date:"j M Y" }}</td>

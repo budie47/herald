@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ team.name }}{% endblock %}
+{% block content %}
+<div class="small text-body-secondary"><a href="{% url 'teams:list' %}">Resolver teams</a></div>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <h1 class="h3 mb-0">{{ team.name }} <span class="badge text-bg-light border fs-6 align-middle">resolver team</span></h1>
+  {% if can.teams_manage %}
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'teams:edit' team.pk %}"><i class="bi bi-pencil me-1"></i>Edit</a>
+    <a class="btn btn-outline-danger btn-sm" href="{% url 'teams:delete' team.pk %}"><i class="bi bi-trash me-1"></i>Delete</a>
+  </div>
+  {% endif %}
+</div>
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item"><a class="nav-link {% if source == 'server' %}active{% endif %}" href="?source=server"><i class="bi bi-hdd-rack me-1"></i>Server findings</a></li>
+  <li class="nav-item"><a class="nav-link {% if source == 'cloud' %}active{% endif %}" href="?source=cloud"><i class="bi bi-cloud me-1"></i>Cloud findings</a></li>
+</ul>
+<div class="row g-4 mb-4">
+  <div class="col-lg-4"><div class="card shadow-sm h-100"><div class="card-body">
+    <h2 class="h6">Contacts</h2>
+    <dl class="row small mb-0">
+      <dt class="col-5">Team email</dt><dd class="col-7">{% if team.has_email %}{{ team.email_list|join:", " }}{% else %}<span class="badge text-bg-warning">Not set</span>{% endif %}</dd>
+      <dt class="col-5">Escalation</dt><dd class="col-7">{{ team.escalation_name|default:"—" }}{% if team.escalation_email %}<br>{{ team.escalation_email }}{% endif %}</dd>
+      <dt class="col-5">Also notify</dt><dd class="col-7">{{ team.extra_email_list|join:", "|default:"—" }}</dd>
+      {% if team.description %}<dt class="col-5">Fixes</dt><dd class="col-7 white-space-pre">{{ team.description }}</dd>{% endif %}
+    </dl>
+  </div></div></div>
+  <div class="col-lg-4"><div class="card shadow-sm h-100"><div class="card-body">
+    <h2 class="h6">Open {{ source }} findings</h2>
+    {% with counts=summary.counts base=findings_url|add:"&" %}{% include "findings/_open_counts.html" %}{% endwith %}
+    <p class="small text-body-secondary mt-2 mb-0">Across {{ summary.apps }} application{{ summary.apps|pluralize }}. {{ summary.manual }} placed by hand, the rest by routing rules. {{ summary.remediated }} remediated.</p>
+    <a class="small" href="{{ findings_url }}">See them all</a>
+  </div></div></div>
+  <div class="col-lg-4"><div class="card shadow-sm h-100"><div class="card-body">
+    <h2 class="h6">Follow-up</h2>
+    {% if follow_up %}
+      <p class="small mb-2"><a href="{% url 'notifications:follow_up' follow_up.pk %}">{% with f=follow_up %}{% include "notifications/_status.html" %}{% endwith %} since {{ follow_up.opened_at|date:"j M Y" }}</a>, {{ follow_up.reminders }} reminder{{ follow_up.reminders|pluralize }}.</p>
+    {% else %}<p class="small text-body-secondary mb-2">Not emailed about {{ source }} findings yet.</p>{% endif %}
+    {% if can.notifications_send %}
+    <form method="post" action="{% url 'teams:notify' team.pk %}">{% csrf_token %}
+      <input type="hidden" name="source" value="{{ source }}">
+      {{ notify_form.remark }}
+      <p class="small text-body-secondary my-2">Goes to {% if next_to.0 %}{{ next_to.0|join:", " }}{% else %}nobody: {% if follow_up.status == 'escalated' %}no escalation email{% else %}no team email{% endif %}{% endif %}{% if next_to.1 %}, copying {{ next_to.1|join:", " }}{% endif %}.</p>
+      <button class="btn btn-primary btn-sm" type="submit" {% if not next_to.0 or not summary.counts.total %}disabled{% endif %}><i class="bi bi-envelope me-1"></i>{% if follow_up %}Send reminder{% else %}Email the team{% endif %}</button>
+      {% if follow_up and follow_up.status != 'escalated' and team.escalation_email %}<button class="btn btn-outline-danger btn-sm" type="submit" name="escalate" value="1" data-confirm="Email {{ team.escalation_email }}, the team's escalation contact?">Escalate</button>{% endif %}
+    </form>
+    {% endif %}
+    {% if emails %}<ul class="small list-unstyled mt-3 mb-0">{% for n in emails %}<li>{{ n.created_at|date:"j M Y H:i" }} · {{ n.get_kind_display|default:n.get_requested_display }} · {% include "notifications/_email_status.html" %}</li>{% endfor %}</ul>{% endif %}
+  </div></div></div>
+</div>
+<div class="row g-4">
+  <div class="col-xl-7"><div class="card shadow-sm h-100">
+    <div class="card-header bg-body"><h2 class="h6 mb-0">By vulnerability <span class="small text-body-secondary fw-normal">(open, most first)</span></h2></div>
+    <div class="table-responsive"><table class="table table-sm small mb-0">
+      <thead class="table-light"><tr><th>{% if source == 'server' %}QID{% else %}CVE{% endif %}</th>{% if source == 'server' %}<th>Title</th>{% endif %}<th class="text-end">Open</th><th class="text-end">Apps</th><th class="text-end">Past SLO</th></tr></thead>
+      <tbody>{% for row in summary.by_vulnerability %}<tr><td><a href="{{ findings_url }}&q={{ row.vulnerability__key|cut:'QID-'|urlencode }}">{{ row.vulnerability__key|cut:"QID-" }}</a></td>{% if source == 'server' %}<td class="text-truncate-30">{{ row.vulnerability__title }}</td>{% endif %}<td class="text-end">{{ row.open }}</td><td class="text-end">{{ row.apps }}</td><td class="text-end">{{ row.overdue }}</td></tr>{% empty %}<tr><td colspan="5" class="text-center text-body-secondary py-3">Nothing open.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div></div>
+  <div class="col-xl-5"><div class="card shadow-sm h-100">
+    <div class="card-header bg-body"><h2 class="h6 mb-0">By application</h2></div>
+    <div class="table-responsive"><table class="table table-sm small mb-0">
+      <thead class="table-light"><tr><th>App ID</th><th class="text-end">Open</th><th class="text-end">Past SLO</th></tr></thead>
+      <tbody>{% for row in summary.by_application %}<tr><td>{% if row.app_id %}<a href="{{ findings_url }}&app_id={{ row.app_id|urlencode }}">{{ row.app_id }}</a>{% else %}<span class="text-body-secondary">No App ID</span>{% endif %}</td><td class="text-end">{{ row.open }}</td><td class="text-end">{{ row.overdue }}</td></tr>{% empty %}<tr><td colspan="3" class="text-center text-body-secondary py-3">Nothing open.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div></div>
+</div>
+{% if rules %}
+<div class="card shadow-sm mt-4"><div class="card-body small">
+  <h2 class="h6">Routing rules handing {{ source }} findings to this team</h2>
+  <ul class="mb-0">{% for r in rules %}<li>{% if can.teams_manage %}<a href="{% url 'teams:rule_edit' r.pk %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}{% if not r.enabled %} <span class="badge text-bg-secondary">Off</span>{% endif %}: {% for label, op, values in r.described %}{{ label }} {{ op }} {{ values|join:", "|truncatechars:80 }}{% if not forloop.last %}; {% endif %}{% endfor %}</li>{% endfor %}</ul>
+</div></div>
+{% endif %}
+{% endblock %}

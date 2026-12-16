@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Routing rules{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h1 class="h3 mb-0">Routing rules</h1>
+  <div class="d-flex gap-2">
+    <a class="btn btn-primary btn-sm" href="{% url 'teams:rule_new' %}?source=server"><i class="bi bi-plus-lg me-1"></i>Server rule</a>
+    <a class="btn btn-primary btn-sm" href="{% url 'teams:rule_new' %}?source=cloud"><i class="bi bi-plus-lg me-1"></i>Cloud rule</a>
+  </div>
+</div>
+<p class="text-body-secondary small">Rules hand matching open findings to a resolver team, for example QIDs about an endpoint agent to the security agents team. They are checked top to bottom and the first match wins; what matches no rule stays with the application team. They run after every import, every night, and whenever a rule or an App ID changes. Findings a person handed over (or back) are never moved by a rule. Turning a rule off or deleting it sends what it handed over back to the application teams, unless a later rule takes it.</p>
+{% with tab="rules" %}{% include "teams/_tabs.html" %}{% endwith %}
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead class="table-light"><tr><th>#</th><th>Rule</th><th>Findings</th><th>Conditions</th><th>Team</th><th class="text-end">Handed over now</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for r in rules %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td><a href="{% url 'teams:rule_edit' r.pk %}">{{ r.name }}</a>{% if r.note %}<div class="text-body-secondary">{{ r.note }}</div>{% endif %}<div class="text-body-secondary">{{ r.updated_at|date:"j M Y" }}{% if r.updated_by %} · {{ r.updated_by.email }}{% endif %}</div></td>
+          <td>{% if r.source == 'server' %}Server{% else %}Cloud{% endif %}</td>
+          <td>{% for label, op, values in r.described %}<div><strong>{{ label }}</strong> {{ op }} {{ values|join:", "|truncatechars:90 }}</div>{% endfor %}</td>
+          <td><a href="{% url 'teams:detail' r.team_id %}?source={{ r.source }}">{{ r.team.name }}</a></td>
+          <td class="text-end">{{ r.handed }}</td>
+          <td>{% if r.enabled %}<span class="badge text-bg-success">On</span>{% else %}<span class="badge text-bg-secondary">Off</span>{% endif %}</td>
+          <td class="text-nowrap text-end">
+            <form class="d-inline" method="post" action="{% url 'teams:rule_action' r.pk 'up' %}">{% csrf_token %}<button class="btn btn-sm btn-link px-1" type="submit" aria-label="Move up" {% if forloop.first %}disabled{% endif %}><i class="bi bi-arrow-up"></i></button></form>
+            <form class="d-inline" method="post" action="{% url 'teams:rule_action' r.pk 'down' %}">{% csrf_token %}<button class="btn btn-sm btn-link px-1" type="submit" aria-label="Move down" {% if forloop.last %}disabled{% endif %}><i class="bi bi-arrow-down"></i></button></form>
+            <form class="d-inline" method="post" action="{% url 'teams:rule_action' r.pk 'toggle' %}" {% if r.enabled %}data-confirm="Turn off '{{ r.name }}'? What it handed over goes back to the application teams unless a later rule takes it."{% endif %}>{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% if r.enabled %}Turn off{% else %}Turn on{% endif %}</button></form>
+            <form class="d-inline" method="post" action="{% url 'teams:rule_action' r.pk 'delete' %}" data-confirm="Delete '{{ r.name }}'? What it handed over goes back to the application teams unless a later rule takes it.">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Delete</button></form>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="text-center text-body-secondary py-4">No routing rules yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

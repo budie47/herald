@@ -90,6 +90,27 @@ class CloudFinding(models.Model):
         max_length=10, choices=AppSource.choices, blank=True, default=AppSource.NONE
     )
     salus_app_id = models.CharField("Salus App ID", max_length=64, blank=True)
+    # Who fixes it, when not the application's own team (Phase 8). Imports never change these.
+    resolver_team = models.ForeignKey(
+        "teams.ResolverTeam",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        db_index=False,
+    )
+    routing_rule = models.ForeignKey(
+        "teams.RoutingRule",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        db_index=False,
+        help_text="The rule that handed it over; empty when a person did.",
+    )
+    team_locked = models.BooleanField(
+        default=False, help_text="A person chose who fixes it: rules leave it alone."
+    )
 
     asset_type = models.CharField(max_length=50)
     asset_id = models.CharField("asset ID", max_length=500)
@@ -137,6 +158,16 @@ class CloudFinding(models.Model):
             models.Index(fields=["status", "slo_date"], name="cloudfinding_status_slo"),
             # API v1 incremental sync: ?updated_since= pages in (updated_at, id) order.
             models.Index(fields=["updated_at", "id"], name="cloudfinding_updated"),
+            models.Index(
+                fields=["resolver_team", "status"],
+                condition=models.Q(resolver_team__isnull=False),
+                name="cloudfinding_team",
+            ),
+            models.Index(
+                fields=["routing_rule"],
+                condition=models.Q(routing_rule__isnull=False),
+                name="cloudfinding_rule",
+            ),
         ]
 
     def __str__(self):
@@ -216,6 +247,27 @@ class ServerFinding(models.Model):
     qualys_status = models.CharField(max_length=20, blank=True, help_text="NEW, ACTIVE, FIXED or REOPENED.")
     detection_type = models.CharField(max_length=12, choices=DetectionType.choices)
     ports = models.CharField(max_length=500, blank=True, help_text="e.g. 443/TCP, 3389/TCP")
+    # Who fixes it, when not the application's own team (Phase 8). Imports never change these.
+    resolver_team = models.ForeignKey(
+        "teams.ResolverTeam",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        db_index=False,
+    )
+    routing_rule = models.ForeignKey(
+        "teams.RoutingRule",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        db_index=False,
+        help_text="The rule that handed it over; empty when a person did.",
+    )
+    team_locked = models.BooleanField(
+        default=False, help_text="A person chose who fixes it: rules leave it alone."
+    )
     qds = models.PositiveSmallIntegerField("QDS", null=True, blank=True)
     trurisk = models.PositiveIntegerField("TruRisk score", null=True, blank=True)
     times_detected = models.PositiveIntegerField(null=True, blank=True)
@@ -250,6 +302,16 @@ class ServerFinding(models.Model):
             models.Index(fields=["status", "severity"], name="serverfinding_status_sev"),
             models.Index(fields=["host", "status"], name="serverfinding_host_status"),
             models.Index(fields=["updated_at", "id"], name="serverfinding_updated"),
+            models.Index(
+                fields=["resolver_team", "status"],
+                condition=models.Q(resolver_team__isnull=False),
+                name="serverfinding_team",
+            ),
+            models.Index(
+                fields=["routing_rule"],
+                condition=models.Q(routing_rule__isnull=False),
+                name="serverfinding_rule",
+            ),
         ]
 
     def __str__(self):

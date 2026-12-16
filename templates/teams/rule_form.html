@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{% if rule %}Edit {{ rule.name }}{% else %}New routing rule{% endif %}{% endblock %}
+{% block content %}
+<div class="small text-body-secondary"><a href="{% url 'teams:rules' %}">Routing rules</a></div>
+<h1 class="h3 mb-3">{% if rule %}Edit {{ rule.name }}{% else %}New {{ source }} routing rule{% endif %}</h1>
+{% if not rule %}
+<ul class="nav nav-pills mb-3 small">
+  {% for value, label in sources %}<li class="nav-item"><a class="nav-link {% if value == source %}active{% endif %}" href="?source={{ value }}">{{ label }}</a></li>{% endfor %}
+</ul>
+{% endif %}
+{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+<div class="row g-4">
+  <div class="col-xl-7">
+    <form method="post" class="card shadow-sm" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="source" value="{{ source }}">
+      <div class="card-body">
+        <div class="row">
+          <div class="col-md-7 mb-3"><label class="form-label" for="name">Name</label><input class="form-control" id="name" name="name" value="{{ data.name }}" maxlength="150" placeholder="e.g. Endpoint agent QIDs to Security Agents"></div>
+          <div class="col-md-5 mb-3"><label class="form-label" for="team">Hand to team</label>
+            <select class="form-select" id="team" name="team"><option value="">Choose…</option>{% for t in teams %}<option value="{{ t.pk }}" {% if data.team == t.pk|stringformat:"d" %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select>
+            {% if not teams %}<div class="form-text"><a href="{% url 'teams:new' %}">Add a team</a> first.</div>{% endif %}</div>
+        </div>
+        <fieldset class="mb-3">
+          <legend class="form-label fs-6">Conditions <span class="small text-body-secondary fw-normal">(all must match; within one, any value; one value per line or comma separated; capitals ignored)</span></legend>
+          {% for row in rows %}
+          <div class="row g-2 mb-2">
+            <div class="col-md-3"><select class="form-select form-select-sm" name="field" aria-label="Field"><option value="">Field…</option>{% for value, label in fields %}<option value="{{ value }}" {% if row.field == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+            <div class="col-md-3"><select class="form-select form-select-sm" name="op" aria-label="How it matches">{% for value, label in ops %}<option value="{{ value }}" {% if row.op == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+            <div class="col-md-6"><textarea class="form-control form-control-sm" name="values" rows="2" aria-label="Values">{{ row.text }}</textarea></div>
+          </div>
+          {% endfor %}
+          <div class="form-text">Leave a row empty to drop it. Save, then edit again for more rows (up to 10).</div>
+        </fieldset>
+        <div class="row">
+          <div class="col-md-6 mb-3"><label class="form-label" for="after">Position</label>
+            <select class="form-select" id="after" name="after">
+              <option value="">{% if rule %}Keep where it is{% else %}Last{% endif %}</option>
+              <option value="first" {% if data.after == 'first' %}selected{% endif %}>First</option>
+              {% for o in others %}<option value="{{ o.pk }}" {% if data.after == o.pk|stringformat:"d" %}selected{% endif %}>After: {{ o.name }}</option>{% endfor %}
+            </select></div>
+          <div class="col-md-6 mb-3"><label class="form-label" for="note">Note</label><input class="form-control" id="note" name="note" value="{{ data.note }}" maxlength="500"></div>
+        </div>
+        <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="enabled" name="enabled" {% if data.enabled %}checked{% endif %}><label class="form-check-label" for="enabled">On</label></div>
+        <button class="btn btn-outline-primary" type="submit" name="action" value="preview">Preview</button>
+        <button class="btn btn-primary" type="submit" name="action" value="save">Save</button>
+        <a class="btn btn-link" href="{% url 'teams:rules' %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+  <div class="col-xl-5">
+    {% if preview %}
+    <div class="card shadow-sm" id="preview">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">If saved now</h2></div>
+      <div class="card-body small">
+        <p><strong>{{ preview.match }}</strong> open finding{{ preview.match|pluralize }} match, on {{ preview.apps }} application{{ preview.apps|pluralize }}.</p>
+        <ul>
+          <li>{{ preview.from_app }} move from their application teams</li>
+          <li>{{ preview.from_other }} move from another resolver team</li>
+          <li>{{ preview.already }} are with this team already</li>
+          <li>{{ preview.earlier }} stay with an earlier rule</li>
+          <li>{{ preview.manual }} were placed by hand and stay where they are</li>
+        </ul>
+        {% if preview.sample %}<table class="table table-sm small mb-0"><thead><tr><th>Finding</th><th>App ID</th><th>Now with</th></tr></thead><tbody>
+          {% for f in preview.sample %}<tr><td>{{ f.vulnerability.key }}{% if source == 'cloud' %} on {{ f.asset_id|truncatechars:30 }}{% else %} on {{ f.host.server.name|default:f.host.name }}{% endif %}</td><td>{% if source == 'cloud' %}{{ f.application.app_id|default:"—" }}{% else %}{{ f.host.server.application.app_id|default:"—" }}{% endif %}</td><td>{{ f.resolver_team.name|default:"Application team" }}</td></tr>{% endfor %}
+        </tbody></table>{% if preview.more %}<p class="mt-2 mb-0 text-body-secondary">and {{ preview.more }} more.</p>{% endif %}{% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="card shadow-sm"><div class="card-body small text-body-secondary">Choose <strong>Preview</strong> to see how many open findings the rule would move before anything changes.</div></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

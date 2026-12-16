@@ -36,7 +36,7 @@ def _source(value):
 def follow_ups(request):
     filters = {k: request.GET.get(k, "").strip() for k in ("status", "source", "q")}
     filters["status"] = filters["status"] or "open"
-    qs = filter_follow_ups(FollowUp.objects.select_related("application"), **filters).order_by(
+    qs = filter_follow_ups(FollowUp.objects.select_related("application", "team"), **filters).order_by(
         "waiting_since"
     )
     page, size = paginate(request, qs)
@@ -58,16 +58,17 @@ def follow_ups(request):
 
 def _follow_up_context(request, follow_up, **forms):
     site = SiteSettings.load()
-    app = follow_up.application
+    target = follow_up.target
     to_owner = follow_up.status == FollowUpStatus.ESCALATED
     return {
         "f": follow_up,
-        "app": app,
+        "app": follow_up.application,
+        "team": follow_up.team,
         "events": follow_up.events.select_related("actor", "notification"),
         "overdue": follow_up.is_overdue(site.follow_up_overdue_days),
         "overdue_days": site.follow_up_overdue_days,
-        "next_to": content.recipients(app, to_owner),
-        "owner_to": content.recipients(app, True)[0],
+        "next_to": content.recipients(target, to_owner) if target else ([], []),
+        "owner_to": content.recipients(target, True)[0] if target else [],
         "escalation_problem": services.escalation_problem(follow_up, "reason") if follow_up.is_open else None,
         "notify_form": forms.get("notify_form") or NotifyForm(initial={"source": follow_up.source}),
         "escalate_form": forms.get("escalate_form") or EscalateForm(),
@@ -80,12 +81,12 @@ def _follow_up_context(request, follow_up, **forms):
 
 @capability_required("notifications.view")
 def follow_up_detail(request, pk):
-    follow_up = get_object_or_404(FollowUp.objects.select_related("application"), pk=pk)
+    follow_up = get_object_or_404(FollowUp.objects.select_related("application", "team"), pk=pk)
     return render(request, "notifications/follow_up.html", _follow_up_context(request, follow_up))
 
 
 def _follow_up_action(request, pk, form_class, form_name, action, success):
-    follow_up = get_object_or_404(FollowUp.objects.select_related("application"), pk=pk)
+    follow_up = get_object_or_404(FollowUp.objects.select_related("application", "team"), pk=pk)
     form = form_class(request.POST)
     if form.is_valid():
         try:
@@ -106,12 +107,41 @@ def _follow_up_action(request, pk, form_class, form_name, action, success):
 def _queue_reminder(request, follow_up, data):
     if not follow_up.is_open:
         raise ValidationError("This follow-up is closed.")
+    if follow_up.is_team:
+        return services.queue_team(
+            actor=request.user,
+            source=follow_up.source,
+            team=follow_up.team,
+            remark=data["remark"],
+            request=request,
+        )
     return services.queue(
         actor=request.user,
         source=follow_up.source,
         app_ids=[follow_up.application.app_id],
         remark=data["remark"],
         description=f"Reminder from the follow-up page of {follow_up.application.app_id}",
+        request=request,
+    )
+
+
+def _queue_escalation(request, follow_up, data):
+    if follow_up.is_team:
+        return services.queue_team(
+            actor=request.user,
+            source=follow_up.source,
+            team=follow_up.team,
+            remark=data["remark"],
+            escalate=True,
+            request=request,
+        )
+    return services.queue(
+        actor=request.user,
+        source=follow_up.source,
+        app_ids=[follow_up.application.app_id],
+        remark=data["remark"],
+        escalate=True,
+        description=f"Escalation of {follow_up.application.app_id}",
         request=request,
     )
 
@@ -137,15 +167,7 @@ def follow_up_escalate(request, pk):
         pk,
         EscalateForm,
         "escalate_form",
-        lambda f, d: services.queue(
-            actor=request.user,
-            source=f.source,
-            app_ids=[f.application.app_id],
-            remark=d["remark"],
-            escalate=True,
-            description=f"Escalation of {f.application.app_id}",
-            request=request,
-        ),
+        lambda f, d: _queue_escalation(request, f, d),
         "Escalation queued.",
     )
 
@@ -360,7 +382,7 @@ def email_log(request):
         "batch", "created_by"
     )
     if filters["app_id"]:
-        qs = qs.filter(app_id__iexact=filters["app_id"])
+        qs = qs.filter(Q(app_id__iexact=filters["app_id"]) | Q(team_name__iexact=filters["app_id"]))
     if filters["status"] in NotificationStatus.values:
         qs = qs.filter(status=filters["status"])
     if filters["kind"] in NotificationKind.values:

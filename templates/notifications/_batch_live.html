@@ -12,7 +12,7 @@
         {% for n in page %}
           <tr>
             <td class="text-body-secondary">{{ n.position }}</td>
-            <td>{% if n.follow_up %}<a href="{% url 'notifications:follow_up' n.follow_up.pk %}">{{ n.app_id }}</a>{% else %}{{ n.app_id }}{% endif %}</td>
+            <td>{% if n.follow_up %}<a href="{% url 'notifications:follow_up' n.follow_up.pk %}">{{ n.label }}</a>{% else %}{{ n.label }}{% endif %}</td>
             <td>{{ n.get_kind_display|default:n.get_requested_display }}</td>
             <td>{% include "notifications/_email_status.html" %}</td>
             <td class="text-break">{{ n.to|join:", " }}{% if n.cc %}<div class="text-body-secondary">copy {{ n.cc|join:", " }}</div>{% endif %}</td>

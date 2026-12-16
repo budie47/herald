@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     "apps.dashboard",
     "apps.notifications",
     "apps.webhooks",
+    "apps.teams",
 ]
 
 MIDDLEWARE = [

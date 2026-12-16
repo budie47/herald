@@ -30,6 +30,8 @@ CAPABILITIES = {
     "users.manage": ("Create users, assign roles and reset passwords", frozenset({Role.SUPERADMIN})),
     "service_accounts.manage": ("Manage service accounts and their API tokens", ADMINS),
     "webhooks.manage": ("Manage webhooks that tell other systems about changes", ADMINS),
+    "teams.manage": ("Add and edit resolver teams and their routing rules", ADMINS),
+    "findings.hand_over": ("Hand findings to a resolver team, or back to the application team", STAFF),
     "settings.manage": ("Change email and general settings", ADMINS),
     "audit.view": ("View the audit log", ADMINS),
     "applications.view_all": ("See every application (Users see only those where they are a contact)", STAFF),

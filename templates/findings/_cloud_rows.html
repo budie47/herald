@@ -1,16 +1,19 @@
 <div class="d-flex justify-content-end mb-2">
   <a class="small" href="{% url 'cloud_findings:export' %}?{{ query }}"><i class="bi bi-download me-1"></i>Download these as CSV</a>
 </div>
+{% if can.findings_hand_over %}<form method="post" action="{% url 'teams:hand_over' %}">{% csrf_token %}
+<input type="hidden" name="source" value="cloud"><input type="hidden" name="next" value="{{ request.get_full_path }}">{% endif %}
 <div class="card shadow-sm">
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0 small">
-      <thead class="table-light"><tr><th>Severity</th><th>CVE</th><th>App ID</th><th>Asset</th><th>Package</th><th>Fix</th><th class="text-nowrap">Last seen</th><th>SLO</th><th>Status</th></tr></thead>
+      <thead class="table-light"><tr>{% if can.findings_hand_over %}<th><input class="form-check-input" type="checkbox" data-check-all="ids" aria-label="Tick all on this page"></th>{% endif %}<th>Severity</th><th>CVE</th><th>App ID</th><th>Asset</th><th>Package</th><th>Fix</th><th class="text-nowrap">Last seen</th><th>SLO</th><th>Status</th></tr></thead>
       <tbody>
       {% for f in page %}
         <tr>
+          {% if can.findings_hand_over %}<td><input class="form-check-input" type="checkbox" name="ids" value="{{ f.pk }}" aria-label="Tick"></td>{% endif %}
           <td>{% include "findings/_severity.html" with value=f.severity %}</td>
           <td class="text-nowrap"><a href="{% url 'cloud_findings:detail' f.alert_id %}">{{ f.vulnerability.key }}</a></td>
-          <td>{% if f.application %}<a href="{% url 'applications:detail' f.application.app_id %}">{{ f.application.app_id }}</a>{% if f.app_source == 'account' %} <i class="bi bi-diagram-2 text-body-secondary" title="From its cloud account"></i>{% endif %}{% else %}<span class="badge text-bg-warning">Unassigned</span>{% endif %}</td>
+          <td>{% if f.application %}<a href="{% url 'applications:detail' f.application.app_id %}">{{ f.application.app_id }}</a>{% if f.app_source == 'account' %} <i class="bi bi-diagram-2 text-body-secondary" title="From its cloud account"></i>{% endif %}{% else %}<span class="badge text-bg-warning">Unassigned</span>{% endif %}{% include "teams/_handled_by.html" %}</td>
           <td><span class="text-body-secondary">{{ f.asset_type }}</span><br><span class="text-truncate-30" title="{{ f.asset_id }}">{{ f.repository|default:f.asset_id }}{% if f.image %}:{{ f.image }}{% endif %}</span></td>
           <td>{{ f.package }}<br><span class="text-body-secondary text-truncate-30" title="{{ f.current_version }}">{{ f.current_version }}</span></td>
           <td><span class="text-truncate-30" title="{{ f.fixed_version }}">{{ f.fixed_version|default:"—" }}</span></td>
@@ -19,10 +22,11 @@
           <td>{% if f.is_open %}<span class="badge text-bg-light">Open</span>{% if f.reopened_on %} <span class="badge text-bg-warning">Reopened</span>{% endif %}{% else %}<span class="badge text-bg-success">Remediated</span>{% endif %}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="9" class="text-center text-body-secondary py-4">No findings match.</td></tr>
+        <tr><td colspan="10" class="text-center text-body-secondary py-4">No findings match.</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
 </div>
+{% if can.findings_hand_over %}{% if page.object_list %}{% include "teams/_hand_over_bar.html" with source="cloud" %}{% endif %}</form>{% endif %}
 {% include "_pagination.html" %}

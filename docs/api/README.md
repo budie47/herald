@@ -126,6 +126,11 @@ h "$HERALD/dashboard?source=server&app_id=APP-0001"
 
 Findings lists return **open** findings unless you pass `status=remediated` or `status=all`.
 
+Some findings are fixed by a **resolver team** (security agents, network, a cloud platform team) rather than the
+application's own team. Findings say so in `resolver_team` (the team's name, or null) and `team_placed_by` (`person`
+or `rule`); filter with `team=app`, `team=any` or `team=<id>` from `GET /resolver-teams`. The App ID still says whose
+application it is.
+
 ## 4. Paging and incremental sync
 
 Every list returns:
@@ -202,7 +207,7 @@ X-Herald-Signature: sha256=9f2c...
 |---|---|
 | `import.applied` | `import_id`, `kind` (`cmdb`, `salus`, `qualys`), `applied_at`, `counts`. Many rows may have changed: run your `updated_since` sync |
 | `application.changed` | `app_id`, `change` (`created`, `updated` with `fields`, `contacts`, `deleted`) |
-| `ownership.changed` | `object`: `cloud_account` (`provider`, `account_id`, `app_id` [old, new], `findings_moved`), `server` (`name`, `ci_id`, `app_id` [old, new]) or `qualys_host` (`qualys_asset_id`, `name`, `server` [old, new]) |
+| `ownership.changed` | `object`: `cloud_account` (`provider`, `account_id`, `app_id` [old, new], `findings_moved`), `server` (`name`, `ci_id`, `app_id` [old, new]), `qualys_host` (`qualys_asset_id`, `name`, `server` [old, new]) or `findings` handed to a resolver team by a person (`source`, `findings` ids, `team` or null) |
 | `ping` | A test from the webhook's page |
 
 Check the signature before trusting the body, and refuse old timestamps (say, more than 5 minutes):

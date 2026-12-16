@@ -30,7 +30,17 @@ OPEN_STATUSES = [FollowUpStatus.WAITING, FollowUpStatus.RESPONDED, FollowUpStatu
 
 
 class FollowUp(models.Model):
-    application = models.ForeignKey(Application, on_delete=models.CASCADE, related_name="follow_ups")
+    """One conversation with an application's team, or with a resolver team (Phase 8).
+
+    A deleted team's follow-ups are closed first and kept, with the team's name, as history."""
+
+    application = models.ForeignKey(
+        Application, null=True, blank=True, on_delete=models.CASCADE, related_name="follow_ups"
+    )
+    team = models.ForeignKey(
+        "teams.ResolverTeam", null=True, blank=True, on_delete=models.SET_NULL, related_name="follow_ups"
+    )
+    team_name = models.CharField(max_length=100, blank=True)
     source = models.CharField(max_length=10, choices=Source.choices)
     status = models.CharField(max_length=12, choices=FollowUpStatus.choices, default=FollowUpStatus.WAITING)
     opened_at = models.DateTimeField(default=timezone.now)
@@ -60,14 +70,34 @@ class FollowUp(models.Model):
                 fields=["application", "source"],
                 condition=~Q(status="closed"),
                 name="followup_one_open_per_app_source",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["team", "source"],
+                condition=~Q(status="closed"),
+                name="followup_one_open_per_team_source",
+            ),
+            models.CheckConstraint(
+                condition=Q(application__isnull=True) | Q(team__isnull=True, team_name=""),
+                name="followup_app_or_team",
+            ),
         ]
         indexes = [models.Index(fields=["status", "waiting_since"])]
 
     def __str__(self):
-        return (
-            f"{self.application.app_id} {self.get_source_display()} follow-up ({self.get_status_display()})"
-        )
+        return f"{self.label} {self.get_source_display()} follow-up ({self.get_status_display()})"
+
+    @property
+    def is_team(self):
+        return bool(self.team_name)
+
+    @property
+    def target(self):
+        """The application or resolver team this conversation is with (None once the team is deleted)."""
+        return self.team if self.is_team else self.application
+
+    @property
+    def label(self):
+        return self.team_name or self.application.app_id
 
     @property
     def is_open(self):
@@ -176,8 +206,13 @@ class Notification(models.Model):
         Application, null=True, on_delete=models.SET_NULL, related_name="notifications"
     )
     app_id = models.CharField(
-        "App ID", max_length=64, help_text="Kept as text if the application is deleted."
+        "App ID", max_length=64, blank=True, help_text="Kept as text if the application is deleted."
     )
+    # Or an email to a resolver team (Phase 8).
+    team = models.ForeignKey(
+        "teams.ResolverTeam", null=True, blank=True, on_delete=models.SET_NULL, related_name="notifications"
+    )
+    team_name = models.CharField(max_length=100, blank=True, help_text="Kept as text if the team is deleted.")
     source = models.CharField(max_length=10, choices=Source.choices)
     requested = models.CharField(
         max_length=12,
@@ -219,4 +254,8 @@ class Notification(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.get_kind_display() or self.get_requested_display()} to {self.app_id} ({self.status})"
+        return f"{self.get_kind_display() or self.get_requested_display()} to {self.label} ({self.status})"
+
+    @property
+    def label(self):
+        return self.team_name or self.app_id

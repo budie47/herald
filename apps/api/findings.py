@@ -21,10 +21,26 @@ from .models import Scope
 
 router = ScopedRouter(tags=["cloud findings"])
 
+TEAM_DOC = (
+    "The resolver team that fixes it instead of the application team; null when the application team does"
+)
+PLACED_DOC = (
+    "'person' or 'rule' (a routing rule) when a resolver team has it or a person placed it; else null"
+)
+TEAM_FILTER_DOC = (
+    "'app' (the application team fixes it), 'any' (a resolver team does) or a resolver team's id"
+)
+
+
+def placed_by(finding):
+    if finding.team_locked:
+        return "person"
+    return "rule" if finding.resolver_team_id else None
+
 
 def _findings(request):
     qs = visible_cloud_findings(caller(request))
-    return qs.select_related("vulnerability", "application", "account")
+    return qs.select_related("vulnerability", "application", "account", "resolver_team")
 
 
 class CloudFindingOut(Schema):
@@ -58,11 +74,21 @@ class CloudFindingOut(Schema):
     slo_date: date | None
     remediated_on: date | None
     reopened_on: date | None
+    resolver_team: str | None = Field(description=TEAM_DOC)
+    team_placed_by: str | None = Field(description=PLACED_DOC)
     updated_at: datetime
 
     @staticmethod
     def resolve_severity(obj):
         return Severity(obj.severity).label
+
+    @staticmethod
+    def resolve_resolver_team(obj):
+        return obj.resolver_team.name if obj.resolver_team_id else None
+
+    @staticmethod
+    def resolve_team_placed_by(obj):
+        return placed_by(obj)
 
     @staticmethod
     def resolve_cve(obj):
@@ -118,6 +144,7 @@ class CloudFindingFilters(SyncFilter):
     owner: str = Field("", description="'unassigned' or 'assigned'")
     slo: str = Field("", description="'overdue' for open findings past their SLO date")
     seen: str = Field("", description="'not_seen' for open findings the scanner hasn't reported recently")
+    team: str = Field("", description=TEAM_FILTER_DOC)
 
 
 @router.get(
@@ -182,7 +209,9 @@ server_router = ScopedRouter(tags=["server findings"])
 
 def _server_findings(request):
     qs = visible_server_findings(caller(request))
-    return policy.with_server_due(qs).select_related("vulnerability", "host__server__application")
+    return policy.with_server_due(qs).select_related(
+        "vulnerability", "host__server__application", "resolver_team"
+    )
 
 
 class ServerFindingOut(Schema):
@@ -210,7 +239,17 @@ class ServerFindingOut(Schema):
     remediated_on: datetime | None
     reopened_on: datetime | None
     slo_due: datetime | None = Field(description="First detected + the SLO days for its severity (Settings)")
+    resolver_team: str | None = Field(description=TEAM_DOC)
+    team_placed_by: str | None = Field(description=PLACED_DOC)
     updated_at: datetime
+
+    @staticmethod
+    def resolve_resolver_team(obj):
+        return obj.resolver_team.name if obj.resolver_team_id else None
+
+    @staticmethod
+    def resolve_team_placed_by(obj):
+        return placed_by(obj)
 
     @staticmethod
     def resolve_qid(obj):
@@ -310,6 +349,7 @@ class ServerFindingFilters(SyncFilter):
     kev: str = Field("", description="'true' for CISA known exploited vulnerabilities only")
     slo: str = Field("", description="'overdue' for open findings past their SLO")
     seen: str = Field("", description="'not_seen' for open findings the scanner hasn't reported recently")
+    team: str = Field("", description=TEAM_FILTER_DOC)
 
 
 @server_router.get(

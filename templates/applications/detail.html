@@ -71,7 +71,8 @@
       <div class="card-body">
         {% if cloud_counts.total %}{% url 'cloud_findings:list' as list_url %}{% with base=list_url|add:"?app_id="|add:app.app_id|add:"&" %}{% include "findings/_open_counts.html" with counts=cloud_counts %}{% endwith %}
         {% else %}<span class="small text-body-secondary">No open cloud findings.</span>{% endif %}
-        {% include "notifications/_app_notify.html" with source="cloud" f=notify.cloud.follow_up to=notify.cloud.to last_email=notify.cloud.last counts=cloud_counts %}
+        {% if cloud_handed %}<p class="small text-body-secondary mt-2 mb-0">Handled by other teams: {% for row in cloud_handed %}<a href="{% url 'cloud_findings:list' %}?app_id={{ app.app_id|urlencode }}&amp;team={{ row.resolver_team }}">{{ row.resolver_team__name }} {{ row.n }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}. The application team's email only counts these.</p>{% endif %}
+        {% include "notifications/_app_notify.html" with source="cloud" f=notify.cloud.follow_up to=notify.cloud.to last_email=notify.cloud.last counts=cloud_own %}
       </div>
     </div>
     <div class="card shadow-sm mb-4">
@@ -82,7 +83,8 @@
       <div class="card-body">
         {% if server_counts.total %}{% url 'server_findings:list' as list_url %}{% with base=list_url|add:"?app_id="|add:app.app_id|add:"&" %}{% include "findings/_open_counts.html" with counts=server_counts %}{% endwith %}
         {% else %}<span class="small text-body-secondary">No open server findings.</span>{% endif %}
-        {% include "notifications/_app_notify.html" with source="server" f=notify.server.follow_up to=notify.server.to last_email=notify.server.last counts=server_counts %}
+        {% if server_handed %}<p class="small text-body-secondary mt-2 mb-0">Handled by other teams: {% for row in server_handed %}<a href="{% url 'server_findings:list' %}?app_id={{ app.app_id|urlencode }}&amp;team={{ row.resolver_team }}">{{ row.resolver_team__name }} {{ row.n }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}. The application team's email only counts these.</p>{% endif %}
+        {% include "notifications/_app_notify.html" with source="server" f=notify.server.follow_up to=notify.server.to last_email=notify.server.last counts=server_own %}
       </div>
     </div>
     <div class="card shadow-sm mb-4">

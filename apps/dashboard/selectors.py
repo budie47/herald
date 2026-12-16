@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from apps.accounts.roles import has_capability
 from apps.applications.selectors import visible_applications
+from apps.core.models import SiteSettings
 from apps.findings.models import Severity
 
 from .models import FindingTotal, Owner, Refresh, WeeklyFlow
@@ -26,6 +27,9 @@ def dashboard(user, source, app_id=""):
     if scoped:
         apps = visible_applications(user)
         totals, flows = totals.filter(application__in=apps), flows.filter(application__in=apps)
+        if not SiteSettings.load().show_handed_over:
+            # Settings > Findings policy: Users see only what their own team must fix.
+            totals = totals.filter(handed_over=False)
     if app_id:
         totals = totals.filter(application__app_id__iexact=app_id)
         flows = flows.filter(application__app_id__iexact=app_id)
@@ -40,6 +44,8 @@ def dashboard(user, source, app_id=""):
         n_fixed_30d=_sum("fixed_30d"),
     )
     kpis = {key.removeprefix("n_"): value for key, value in sums.items()}
+    # Open findings handed to resolver teams (staff and tokens only; included in the numbers above).
+    kpis["handed_over"] = 0 if scoped else totals.filter(handed_over=True).aggregate(n=_sum("open"))["n"]
     kpis["apps"] = (
         totals.filter(application__isnull=False, open__gt=0).values("application").distinct().count()
     )

@@ -33,6 +33,7 @@
       {% for value, label in types %}<option value="{{ value }}" {% if value == detection_type %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
   </div>
+  {% include "teams/_team_filter.html" %}
   <div class="col-md-auto">
     <select class="form-select form-select-sm" name="owner" aria-label="Owner">
       <option value="">Any owner</option>

@@ -16,5 +16,6 @@ urlpatterns = [
     path("imports/", include("apps.ingest.urls")),
     path("dashboard/", include("apps.dashboard.urls")),
     path("notifications/", include("apps.notifications.urls")),
+    path("teams/", include("apps.teams.urls")),
     path("api/v1/", api.urls),
 ]

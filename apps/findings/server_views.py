@@ -15,6 +15,7 @@ from . import policy, services
 from .exports import server_rows
 from .models import DetectionType, FindingStatus, MatchMethod, QualysHost, Severity
 from .selectors import open_counts, server_finding_list, unmatched_hosts, visible_server_findings
+from .team_context import team_context, team_history
 
 FILTERS = [
     "q",
@@ -30,6 +31,7 @@ FILTERS = [
     "os",
     "slo",
     "seen",
+    "team",
 ]
 
 
@@ -56,6 +58,7 @@ def server_findings(request):
         "counts": open_counts(visible, kind="server"),
         "unmatched_open": visible.filter(status=FindingStatus.OPEN, host__server__isnull=True).count(),
         "query": request.GET.urlencode(),
+        **team_context(request),
     }
     template = (
         "findings/_server_rows.html" if request.headers.get("HX-Request") else "findings/server_list.html"
@@ -72,7 +75,13 @@ def server_finding_detail(request, pk):
     finding = (
         policy.with_server_due(visible_server_findings(request.user))
         .select_related(
-            "vulnerability", "host__server__application", "first_import", "last_import", "remediated_import"
+            "vulnerability",
+            "host__server__application",
+            "first_import",
+            "last_import",
+            "remediated_import",
+            "resolver_team",
+            "routing_rule",
         )
         .filter(pk=pk)
         .first()
@@ -80,7 +89,13 @@ def server_finding_detail(request, pk):
     if finding is None:
         raise Http404("No such finding.")
     overdue = finding.is_open and finding.slo_due is not None and finding.slo_due < timezone.now()
-    return render(request, "findings/server_detail.html", {"f": finding, "overdue": overdue})
+    context = {
+        "f": finding,
+        "overdue": overdue,
+        "team_history": team_history("server", finding.pk),
+        **team_context(request),
+    }
+    return render(request, "findings/server_detail.html", context)
 
 
 @capability_required("servers.assign")

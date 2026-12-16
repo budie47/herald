@@ -4,7 +4,7 @@ Application ownership and vulnerability notifications: Herald collects cloud fin
 (Qualys, matched to applications through CMDB), works out which application owns each one, and helps the team notify
 and follow up with the right people.
 
-This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch contains **Phases 0 to 7**.
+This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch contains **Phases 0 to 8**.
 
 | Phase | Status |
 |---|---|
@@ -16,7 +16,8 @@ This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch
 | 5. Notifications and follow-ups: per-app and bulk emails, follow-ups, reminders, escalation, rate-limited batches | Done |
 | 6. API v1 for the End of Life application: service accounts, scoped tokens, rate limits, look-ups by any ID, keyset paging, incremental sync, OpenAPI file | Done |
 | 7. Integration extras: webhooks, single sign-on (OIDC), OAuth2 client credentials for the API. Write endpoints wait for the EoL team | Done |
-| 8. Resolver teams and routing rules | Next |
+| 8. Resolver teams and routing rules: hand findings to other teams by hand or by rule, team emails and follow-ups | Done |
+| 9. False positives and risk acceptance | Next |
 
 ## Stack
 
@@ -47,7 +48,7 @@ in **Settings > Email**.
 | `db` | PostgreSQL 16. Data in the `db-data` volume |
 | (volume) `uploads` | Uploaded import files, shared by `web` and `worker` |
 | `web` | Gunicorn on port 8000. Runs migrations and `bootstrap` at start. Health check: `/healthz` |
-| `worker` | Background jobs (`manage.py procrastinate worker`): emails, imports, dashboard totals, webhooks |
+| `worker` | Background jobs (`manage.py procrastinate worker`): emails, imports, dashboard totals, webhooks, routing rules |
 | `mailpit` | Development only (`COMPOSE_PROFILES=dev`) |
 
 ## Roles
@@ -55,9 +56,9 @@ in **Settings > Email**.
 | Role | Can do |
 |---|---|
 | Superadmin | Everything: users and roles, and all an Administrator can do |
-| Administrator | Register and edit applications and contacts, upload imports, email settings, service accounts and API tokens, webhooks, audit log, and all Operation can do |
-| Operation | See all applications, servers and cloud accounts; set the App ID of cloud accounts and of servers CMDB gives none |
-| User | See only applications where their email is a contact, with their servers and cloud accounts |
+| Administrator | Register and edit applications and contacts, upload imports, email settings, service accounts and API tokens, webhooks, resolver teams and routing rules, audit log, and all Operation can do |
+| Operation | See all applications, servers and cloud accounts; set the App ID of cloud accounts and of servers CMDB gives none; hand findings to resolver teams |
+| User | See only applications where their email is a contact, with their servers and cloud accounts, and the resolver teams their email is on |
 
 All permission checks go through [`apps/accounts/roles.py`](apps/accounts/roles.py). **Settings > Roles** shows the
 same table.
@@ -133,6 +134,38 @@ administrators send emails and update follow-ups.
   the background worker at most **Settings > Email > emails per minute** (default 20), in time slices so long batches
   don't block imports, with live progress and pause, resume and cancel controls.
 
+## Resolver teams and routing rules
+
+Some findings on an application are fixed by another team: security agents, network, a cloud platform team.
+Administrators add these **resolver teams** under **Teams** (team email, escalation contact, also notify, what they
+fix). A finding handed to a team stays on its application, but the application team's email only counts it ("Handled
+by other teams") and the team's own email lists it.
+
+- **By hand** (Administrator and Operation): tick findings on the cloud or server findings list, or open one, choose a
+  team (or back to the application team), give a reason. At most 500 at a time. Every change is kept in the finding's
+  **Who fixes it** history. Imports never undo it, and routing rules never move a finding a person placed; **Let the
+  routing rules decide** gives it back to them. **and make a routing rule** opens the rule editor filled in with the
+  ticked QIDs or CVEs.
+- **Routing rules** (**Teams > Routing rules**, Administrators) hand matching open findings over automatically. A rule
+  is for server or cloud findings, has up to 10 conditions (all must match; any value in a condition may match; "is
+  one of" or "contains any of"; capitals ignored) and a team. Server fields: QID, title, port, solution, server (CMDB
+  or Qualys name), environment, operating system, App ID. Cloud fields: provider, cloud account (ID or name),
+  environment, asset type, cluster, registry, repository, image, package, CVE, App ID. Rules are checked top to
+  bottom; the first match wins; what matches none stays with the application team. **Preview** shows how many open
+  findings would move, and from where, before anything changes.
+- Rules run in the worker (`routing` queue) after every import, every night at 02:30, and whenever a rule, an App ID,
+  a server match or a team changes. Turning a rule off or deleting it sends what it handed over back, unless a later
+  rule takes it. Every move is in the history with the rule's name.
+- **Team emails** (**Teams > team > Email the team**, Administrators): the team's open findings from every
+  application, by application, with a CSV that includes the App ID; their own follow-up, reminders and escalation to
+  the escalation contact, on the same Notifications pages as applications.
+- **Who sees what**: people whose email is on a team see its page and its findings. **Settings > Findings policy >
+  application teams see findings handed to resolver teams** (on by default) decides whether Users still see them on
+  their own pages (marked with the team) or only what their team must fix (lists, pages, counts, exports, API,
+  dashboard). Administrators and Operation always see everything; the dashboard tells them how many are handed over.
+- **Deleting a team** sends its findings back to their application teams (with history), closes and keeps its
+  follow-ups, and deletes its rules; the remaining rules then run again.
+
 ## Sign-in and passwords
 
 **Single sign-on** (optional): set the `HERALD_OIDC_*` variables (see `.env.example`) to add "Sign in with <name>" to
@@ -196,6 +229,7 @@ curl -H "Authorization: Bearer hrd_..." "http://localhost:8000/api/v1/lookup?hos
 | `GET /api/v1/server-findings/summary?app_id=&server=&hostname=&ci_id=` | findings | Open server findings by severity, and how many are past SLO |
 | `GET /api/v1/server-findings/{id}` | findings | One server finding with threat, solution, results and SLO due date |
 | `GET /api/v1/dashboard?source=cloud\|server&app_id=` | findings | Dashboard totals: open, past SLO, Not seen, by severity, top applications, weekly flow |
+| `GET /api/v1/resolver-teams` | applications (+ contacts for emails) | Resolver teams and their open findings. Findings carry `resolver_team` and `team_placed_by`; filter them with `team=app\|any\|<id>` |
 
 - **Paging**: lists return `{"items", "next_cursor", "has_more"}`; pass `next_cursor` as `cursor`. `limit` 100 by
   default, 1000 at most. Keyset paging (by `id`, or by `updated_at, id`), so every page costs the same at millions of
@@ -217,7 +251,7 @@ have to poll. Herald POSTs a small JSON event; it carries IDs, and the receiver 
 |---|---|
 | `import.applied` | A CMDB, Salus or Qualys import is applied (with its counts). Sync with `updated_since` afterwards |
 | `application.changed` | An application is created, edited (`fields`), deleted, or its contacts change in Herald |
-| `ownership.changed` | Someone gives a cloud account or server an App ID, or matches a Qualys host to a server |
+| `ownership.changed` | Someone gives a cloud account or server an App ID, matches a Qualys host to a server, or hands findings to a resolver team (`object: findings`). Rules moving findings don't send it: follow `import.applied` |
 | `ping` | **Send test event** on the webhook's page |
 
 - Each request has `X-Herald-Event`, `X-Herald-Delivery` (the event ID, the same on every retry: dedupe on it),
@@ -259,6 +293,7 @@ apps/
   core/       settings, email, audit log, health check
   api/        Django Ninja API v1, service accounts, tokens, scopes, rate limits, OAuth2 client credentials
   webhooks/   outbound webhooks: events, signed delivery, retries
+  teams/      resolver teams, routing rules (routing.py), handing findings over
 herald/settings/  base, dev, prod, test
 docs/api/   API guide for other teams and the published OpenAPI schema
 ```

@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Count
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.html import format_html_join
@@ -9,7 +10,6 @@ from apps.accounts.decorators import capability_required
 from apps.core.forms import apply_errors
 from apps.core.models import AuditEvent
 from apps.core.pagination import PAGE_SIZES, paginate
-from apps.findings.models import CloudFinding, ServerFinding
 from apps.findings.selectors import open_counts
 
 from . import services
@@ -51,13 +51,31 @@ def app_detail(request, app_id):
         "servers": servers[:50],
         "accounts": accounts,
         "history": history,
-        "cloud_counts": open_counts(CloudFinding.objects.filter(application=app)),
-        "server_counts": open_counts(
-            ServerFinding.objects.filter(host__server__application=app), kind="server"
-        ),
+        **_finding_counts(request, app),
         "notify": _notify_context(request, app),
     }
     return render(request, "applications/detail.html", context)
+
+
+def _finding_counts(request, app):
+    """Open findings per source: all the user may see, those its own team must fix (what its email covers), and
+    those handed to resolver teams, per team."""
+    from apps.findings.selectors import visible_cloud_findings, visible_server_findings
+
+    out = {}
+    for source, qs, kind in (
+        ("cloud", visible_cloud_findings(request.user).filter(application=app), "cloud"),
+        ("server", visible_server_findings(request.user).filter(host__server__application=app), "server"),
+    ):
+        out[f"{source}_counts"] = open_counts(qs, kind=kind)
+        out[f"{source}_own"] = open_counts(qs.filter(resolver_team__isnull=True), kind=kind)
+        out[f"{source}_handed"] = list(
+            qs.filter(status="open", resolver_team__isnull=False)
+            .values("resolver_team", "resolver_team__name")
+            .annotate(n=Count("id"))
+            .order_by("-n", "resolver_team__name")
+        )
+    return out
 
 
 def _notify_context(request, app):

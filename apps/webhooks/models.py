@@ -18,7 +18,7 @@ class Event(models.TextChoices):
     )
     OWNERSHIP_CHANGED = (
         "ownership.changed",
-        "Someone gave a server or cloud account an App ID, or matched a Qualys host",
+        "Someone gave a server or cloud account an App ID, matched a Qualys host, or handed findings to a team",
     )
 
 

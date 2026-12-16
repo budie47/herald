@@ -36,7 +36,7 @@ def filter_follow_ups(qs, *, status="open", source="", q=""):
     if source:
         qs = qs.filter(source=source)
     if q:
-        qs = qs.filter(application__app_id__icontains=q.strip())
+        qs = qs.filter(Q(application__app_id__icontains=q.strip()) | Q(team_name__icontains=q.strip()))
     return qs
 
 
@@ -59,7 +59,8 @@ def _s(field, **filters):
 def candidates(source, scope="new", min_severity=0):
     """Applications that could be emailed now, from the dashboard's prepared totals, with who would get the email or
     why it can't be sent. Each row: app, open, critical, high, overdue, follow_up, to, reason."""
-    totals = FindingTotal.objects.filter(source=source, application__isnull=False)
+    # Findings handed to resolver teams go in the teams' emails, not the application's.
+    totals = FindingTotal.objects.filter(source=source, application__isnull=False, handed_over=False)
     rows = (
         totals.values("application_id")
         .annotate(

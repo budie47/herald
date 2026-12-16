@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.core import audit
 from apps.dashboard.services import request_refresh
 from apps.inventory.models import Server
+from apps.teams.routing import request_apply as request_routing
 from apps.webhooks import services as webhooks
 
 from .models import MatchMethod, QualysHost, ServerFinding
@@ -52,6 +53,7 @@ def match_host(*, actor, host, server_name, request=None):
     if old != new:
         touch_server_findings(host_ids=[host.pk])
     request_refresh()
+    request_routing()
     audit.record(
         "qualys_host.matched",
         actor=actor,

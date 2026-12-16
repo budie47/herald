@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Resolver teams{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h1 class="h3 mb-0">Resolver teams</h1>
+  {% if can.teams_manage %}<a class="btn btn-primary btn-sm" href="{% url 'teams:new' %}"><i class="bi bi-plus-lg me-1"></i>Add team</a>{% endif %}
+</div>
+<p class="text-body-secondary small">Teams that fix findings for many applications, such as security agents, network or a cloud platform team. A finding handed to a team, by a person or a routing rule, stays on its application but goes in the team's email instead of the application team's.</p>
+{% with tab="teams" %}{% include "teams/_tabs.html" %}{% endwith %}
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md-6"><input class="form-control form-control-sm" type="search" name="q" value="{{ q }}" placeholder="Search name, description or email"></div>
+  <div class="col-md-auto"><button class="btn btn-sm btn-outline-secondary" type="submit">Search</button></div>
+</form>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead class="table-light"><tr><th>Team</th><th>Team email</th><th class="text-end">Open server</th><th class="text-end">Open cloud</th><th class="text-end">Placed by hand</th><th class="text-end">Rules on</th><th>Follow-ups</th></tr></thead>
+      <tbody>
+      {% for team in teams %}
+        <tr>
+          <td><a href="{% url 'teams:detail' team.pk %}">{{ team.name }}</a>{% if team.description %}<div class="text-body-secondary text-truncate-30">{{ team.description }}</div>{% endif %}</td>
+          <td>{% if team.has_email %}{{ team.email_list|join:", " }}{% else %}<span class="badge text-bg-warning">Not set</span>{% endif %}</td>
+          <td class="text-end"><a href="{% url 'server_findings:list' %}?team={{ team.pk }}">{{ team.counts.server }}</a></td>
+          <td class="text-end"><a href="{% url 'cloud_findings:list' %}?team={{ team.pk }}">{{ team.counts.cloud }}</a></td>
+          <td class="text-end">{{ team.counts.manual }}</td>
+          <td class="text-end">{{ team.rules }}</td>
+          <td>{% for f in team.open_follow_ups %}<a href="{% url 'notifications:follow_up' f.pk %}">{% include "notifications/_status.html" %}</a> {% empty %}<span class="text-body-secondary">—</span>{% endfor %}{% if team.overdue %} <span class="badge text-bg-danger">Overdue</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="text-center text-body-secondary py-4">{% if q %}No team matches.{% elif can.teams_manage %}No resolver teams yet. <a href="{% url 'teams:new' %}">Add one</a>.{% else %}You aren't on any resolver team.{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -45,6 +45,12 @@ class SiteSettings(models.Model):
         help_text="An open finding the scanner hasn't reported for this many days is counted as Not seen: its asset "
         "may be gone or no longer scanned.",
     )
+    show_handed_over = models.BooleanField(
+        "application teams see findings handed to resolver teams",
+        default=True,
+        help_text="On: Users still see them on their pages, marked with the team that fixes them. Off: Users see only "
+        "what their own team must fix. Administrators and Operation always see everything.",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

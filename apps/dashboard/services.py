@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 
 from django.db import connection, transaction
-from django.db.models import Case, CharField, Count, F, Q, Value, When
+from django.db.models import BooleanField, Case, CharField, Count, ExpressionWrapper, F, Q, Value, When
 from django.db.models.functions import TruncWeek
 from django.utils import timezone
 
@@ -49,6 +49,10 @@ def _server_owner():
     )
 
 
+def _handed():
+    return ExpressionWrapper(Q(resolver_team__isnull=False), output_field=BooleanField())
+
+
 def _cloud_owner():
     return Case(
         When(application__isnull=True, then=Value(Owner.UNASSIGNED)),
@@ -60,7 +64,8 @@ def _cloud_owner():
 def _count_cloud(site, today, totals, flows):
     open_rows = (
         CloudFinding.objects.filter(status=FindingStatus.OPEN)
-        .values("application_id", "severity")
+        .annotate(handed=_handed())
+        .values("application_id", "handed", "severity")
         .annotate(
             open=Count("id"),
             overdue=Count("id", filter=policy.cloud_overdue_q(today)),
@@ -72,6 +77,7 @@ def _count_cloud(site, today, totals, flows):
             Source.CLOUD,
             r["application_id"],
             "" if r["application_id"] else Owner.UNASSIGNED,
+            r["handed"],
             r["severity"],
         )
         totals[key].update(open=r["open"], overdue=r["overdue"], not_seen=r["not_seen"])
@@ -79,7 +85,8 @@ def _count_cloud(site, today, totals, flows):
         CloudFinding.objects.filter(
             status=FindingStatus.REMEDIATED, remediated_on__gte=today - timedelta(days=30)
         )
-        .values("application_id", "severity")
+        .annotate(handed=_handed())
+        .values("application_id", "handed", "severity")
         .annotate(n=Count("id"))
     )
     for r in fixed:
@@ -87,6 +94,7 @@ def _count_cloud(site, today, totals, flows):
             Source.CLOUD,
             r["application_id"],
             "" if r["application_id"] else Owner.UNASSIGNED,
+            r["handed"],
             r["severity"],
         )
         totals[key]["fixed_30d"] = r["n"]
@@ -108,8 +116,8 @@ def _count_cloud(site, today, totals, flows):
 def _count_server(site, now, today, totals, flows):
     open_rows = (
         ServerFinding.objects.filter(status=FindingStatus.OPEN)
-        .annotate(app=F("host__server__application_id"), owner=_server_owner())
-        .values("app", "owner", "severity")
+        .annotate(app=F("host__server__application_id"), owner=_server_owner(), handed=_handed())
+        .values("app", "owner", "handed", "severity")
         .annotate(
             open=Count("id"),
             overdue=Count("id", filter=policy.server_overdue_q(site, now)),
@@ -118,19 +126,19 @@ def _count_server(site, now, today, totals, flows):
         )
     )
     for r in open_rows:
-        totals[(Source.SERVER, r["app"], r["owner"], r["severity"])].update(
+        totals[(Source.SERVER, r["app"], r["owner"], r["handed"], r["severity"])].update(
             open=r["open"], overdue=r["overdue"], not_seen=r["not_seen"], kev=r["kev"]
         )
     fixed = (
         ServerFinding.objects.filter(
             status=FindingStatus.REMEDIATED, remediated_on__gte=now - timedelta(days=30)
         )
-        .annotate(app=F("host__server__application_id"), owner=_server_owner())
-        .values("app", "owner", "severity")
+        .annotate(app=F("host__server__application_id"), owner=_server_owner(), handed=_handed())
+        .values("app", "owner", "handed", "severity")
         .annotate(n=Count("id"))
     )
     for r in fixed:
-        totals[(Source.SERVER, r["app"], r["owner"], r["severity"])]["fixed_30d"] = r["n"]
+        totals[(Source.SERVER, r["app"], r["owner"], r["handed"], r["severity"])]["fixed_30d"] = r["n"]
     tz = timezone.get_current_timezone()
     start = datetime.combine(first_week(today), datetime.min.time(), tzinfo=tz)
     for field, date_field, extra in (
@@ -168,8 +176,15 @@ def refresh():
         FindingTotal.objects.all().delete()
         WeeklyFlow.objects.all().delete()
         FindingTotal.objects.bulk_create(
-            FindingTotal(source=source, application_id=app, owner=owner, severity=severity, **counts)
-            for (source, app, owner, severity), counts in totals.items()
+            FindingTotal(
+                source=source,
+                application_id=app,
+                owner=owner,
+                handed_over=handed,
+                severity=severity,
+                **counts,
+            )
+            for (source, app, owner, handed, severity), counts in totals.items()
         )
         WeeklyFlow.objects.bulk_create(
             WeeklyFlow(source=source, application_id=app, owner=owner, week=week, **counts)

@@ -10,19 +10,22 @@ from django.utils import timezone
 from apps.applications import services as app_services
 from apps.applications.models import Application, CloudAccount
 from apps.findings import services as finding_services
-from apps.findings.models import CloudFinding, QualysHost, ServerFinding, Vulnerability
+from apps.findings.models import CloudFinding, QualysHost, ServerFinding
 from apps.inventory import services as server_services
 from apps.inventory.models import Server
 
 from .conftest import make_user, signed_in
 from .factories import (
+    cloud_finding,
     import_salus,
     make_account,
     make_app,
     make_contact,
     make_server,
     make_token,
+    qualys_host,
     salus_row,
+    server_finding,
 )
 
 pytestmark = pytest.mark.django_db
@@ -39,45 +42,6 @@ def api(client, token):
         return client.get(f"/api/v1{path}", params, headers={"Authorization": f"Bearer {token}"})
 
     return get
-
-
-def cloud_finding(alert_id, account, app=None, **fields):
-    vuln, _ = Vulnerability.objects.get_or_create(key=fields.pop("cve", "CVE-2026-0001"))
-    defaults = dict(
-        severity=4,
-        asset_type="Host",
-        asset_id=f"i-{alert_id}",
-        first_seen=date(2026, 12, 1),
-        last_seen=date(2026, 12, 14),
-    )
-    return CloudFinding.objects.create(
-        alert_id=alert_id,
-        account=account,
-        vulnerability=vuln,
-        application=app,
-        app_source="finding" if app else "",
-        **{**defaults, **fields},
-    )
-
-
-def qualys_host(qualys_id, server=None, **fields):
-    return QualysHost.objects.create(
-        qualys_id=qualys_id, name=fields.pop("name", f"QH-{qualys_id}"), server=server, **fields
-    )
-
-
-def server_finding(host, qid=100, **fields):
-    vuln, _ = Vulnerability.objects.get_or_create(key=f"QID-{qid}", defaults={"title": f"Vuln {qid}"})
-    now = timezone.now()
-    return ServerFinding.objects.create(
-        host=host,
-        vulnerability=vuln,
-        severity=fields.pop("severity", 4),
-        detection_type="confirmed",
-        first_seen=now - timedelta(days=3),
-        last_seen=now,
-        **fields,
-    )
 
 
 def all_pages(api, path, cursor="", **params):

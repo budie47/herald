@@ -8,8 +8,9 @@ from apps.core.pagination import PAGE_SIZES, paginate
 from .exports import cloud_rows
 from .models import CloudFinding, FindingStatus, Severity
 from .selectors import cloud_finding_list, open_counts, visible_cloud_findings
+from .team_context import team_context, team_history
 
-FILTERS = ["q", "status", "severity", "app_id", "account", "asset_type", "owner", "slo", "seen"]
+FILTERS = ["q", "status", "severity", "app_id", "account", "asset_type", "owner", "slo", "seen", "team"]
 
 
 def _filters(request):
@@ -34,6 +35,7 @@ def cloud_findings(request):
         "asset_types": ["Deployed Image", "Host", "Serverless"],
         "counts": open_counts(visible_cloud_findings(request.user)),
         "query": request.GET.urlencode(),
+        **team_context(request),
     }
     template = (
         "findings/_cloud_rows.html" if request.headers.get("HX-Request") else "findings/cloud_list.html"
@@ -50,7 +52,14 @@ def cloud_finding_detail(request, alert_id):
     finding = (
         visible_cloud_findings(request.user)
         .select_related(
-            "vulnerability", "application", "account", "first_import", "last_import", "remediated_import"
+            "vulnerability",
+            "application",
+            "account",
+            "first_import",
+            "last_import",
+            "remediated_import",
+            "resolver_team",
+            "routing_rule",
         )
         .filter(alert_id=alert_id)
         .first()
@@ -64,4 +73,10 @@ def cloud_finding_detail(request, alert_id):
         .exclude(pk=finding.pk)
         .count()
     )
-    return render(request, "findings/cloud_detail.html", {"f": finding, "others_on_asset": others})
+    context = {
+        "f": finding,
+        "others_on_asset": others,
+        "team_history": team_history("cloud", finding.pk),
+        **team_context(request),
+    }
+    return render(request, "findings/cloud_detail.html", context)

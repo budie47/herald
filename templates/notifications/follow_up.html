@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}{{ app.app_id }} follow-up{% endblock %}
+{% block title %}{{ f.label }} follow-up{% endblock %}
 {% block content %}
 <div class="small text-body-secondary"><a href="{% url 'notifications:follow_ups' %}">Follow-ups</a></div>
-<h1 class="h3 mb-1"><a class="text-reset" href="{% url 'applications:detail' app.app_id %}">{{ app.app_id }}</a> <span class="fw-normal text-body-secondary">{{ f.get_source_display|lower }}</span></h1>
+<h1 class="h3 mb-1">{% if team %}<a class="text-reset" href="{% url 'teams:detail' team.pk %}">{{ team.name }}</a> <span class="badge text-bg-light border fs-6 align-middle">resolver team</span>{% elif app %}<a class="text-reset" href="{% url 'applications:detail' app.app_id %}">{{ app.app_id }}</a>{% else %}{{ f.label }}{% endif %} <span class="fw-normal text-body-secondary">{{ f.get_source_display|lower }}</span></h1>
 <div class="mb-3 d-flex flex-wrap gap-2 align-items-center small">
   {% include "notifications/_status.html" %}
   <span class="text-body-secondary">First emailed {{ f.opened_at|date:"j M Y H:i" }}{% if f.opened_by %} by {{ f.opened_by.email }}{% endif %} · {{ f.reminders }} reminder{{ f.reminders|pluralize }}{% if f.is_open %} · waiting {{ f.days_waiting }} day{{ f.days_waiting|pluralize }}{% endif %} · open findings {{ f.first_open }} → {{ f.last_open }}</span>
@@ -27,7 +27,7 @@
     </div>
     {% if emails %}
     <div class="card shadow-sm">
-      <div class="card-header bg-body d-flex justify-content-between"><h2 class="h6 mb-0">Emails</h2><a class="small" href="{% url 'notifications:log' %}?app_id={{ app.app_id|urlencode }}">All emails to {{ app.app_id }}</a></div>
+      <div class="card-header bg-body d-flex justify-content-between"><h2 class="h6 mb-0">Emails</h2><a class="small" href="{% url 'notifications:log' %}?app_id={{ f.label|urlencode }}">All emails to {{ f.label }}</a></div>
       <div class="table-responsive"><table class="table table-sm small mb-0">
         <tbody>{% for n in emails %}<tr><td class="text-nowrap">{{ n.created_at|date:"j M Y H:i" }}</td><td>{{ n.get_kind_display|default:n.get_requested_display }}</td><td>{% include "notifications/_email_status.html" %}</td><td class="text-break">{{ n.reason }}</td></tr>{% endfor %}</tbody>
       </table></div>
@@ -45,12 +45,12 @@
     </div>
     {% if f.status != 'escalated' %}
     <div class="card shadow-sm mb-3">
-      <div class="card-header bg-body"><h2 class="h6 mb-0">Escalate to the application owner</h2></div>
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Escalate to {% if f.is_team %}the team's escalation contact{% else %}the application owner{% endif %}</h2></div>
       <div class="card-body">
         {% if escalation_problem %}<p class="small text-body-secondary mb-0">{{ escalation_problem }}</p>
         {% else %}
         <p class="small text-body-secondary">Goes to {{ owner_to|join:", " }}, copying the team. Later reminders go to the owner too.</p>
-        <form method="post" action="{% url 'notifications:escalate' f.pk %}" data-confirm="Email the owner of {{ app.app_id }}?">{% csrf_token %}{% include "_form_errors.html" with form=escalate_form %}{% include "_field.html" with field=escalate_form.remark %}<button class="btn btn-outline-danger btn-sm" type="submit"><i class="bi bi-arrow-up-circle me-1"></i>Escalate</button></form>
+        <form method="post" action="{% url 'notifications:escalate' f.pk %}" data-confirm="Email the {% if f.is_team %}escalation contact of {% else %}owner of {% endif %}{{ f.label }}?">{% csrf_token %}{% include "_form_errors.html" with form=escalate_form %}{% include "_field.html" with field=escalate_form.remark %}<button class="btn btn-outline-danger btn-sm" type="submit"><i class="bi bi-arrow-up-circle me-1"></i>Escalate</button></form>
         {% endif %}
       </div>
     </div>
@@ -71,7 +71,7 @@
       </div>
     </div>
     {% elif not f.is_open %}
-    <div class="alert alert-secondary small">Closed {{ f.closed_at|date:"j M Y" }}{% if f.closed_by %} by {{ f.closed_by.email }}{% endif %}. The next email to {{ app.app_id }} starts a new follow-up.</div>
+    <div class="alert alert-secondary small">Closed {{ f.closed_at|date:"j M Y" }}{% if f.closed_by %} by {{ f.closed_by.email }}{% endif %}. The next email to {{ f.label }} starts a new follow-up.</div>
     {% endif %}
   </div>
 </div>

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{% if team %}Edit {{ team.name }}{% else %}Add resolver team{% endif %}{% endblock %}
+{% block content %}
+<div class="small text-body-secondary"><a href="{% url 'teams:list' %}">Resolver teams</a>{% if team %} / <a href="{% url 'teams:detail' team.pk %}">{{ team.name }}</a>{% endif %}</div>
+<h1 class="h3 mb-3">{% if team %}Edit {{ team.name }}{% else %}Add resolver team{% endif %}</h1>
+<div class="card shadow-sm col-xl-7">
+  <div class="card-body">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include "_form_errors.html" %}
+      {% include "_field.html" with field=form.name %}
+      {% include "_field.html" with field=form.emails %}
+      <div class="row"><div class="col-md-6">{% include "_field.html" with field=form.escalation_name %}</div><div class="col-md-6">{% include "_field.html" with field=form.escalation_email %}</div></div>
+      {% include "_field.html" with field=form.extra_emails %}
+      {% include "_field.html" with field=form.description %}
+      <p class="small text-body-secondary">People whose email is in any of these boxes see this team's page and the findings handed to it.</p>
+      <button class="btn btn-primary" type="submit">Save</button>
+      <a class="btn btn-link" href="{% if team %}{% url 'teams:detail' team.pk %}{% else %}{% url 'teams:list' %}{% endif %}">Cancel</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

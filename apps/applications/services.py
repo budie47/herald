@@ -8,6 +8,7 @@ from apps.core import audit
 from apps.dashboard.services import request_refresh
 from apps.findings.models import AppSource as FindingAppSource
 from apps.findings.models import CloudFinding
+from apps.teams.routing import request_apply as request_routing
 from apps.webhooks import services as webhooks
 
 from .models import Application, CloudAccount, Contact, Source
@@ -33,6 +34,7 @@ def create_application(*, actor, app_id, request=None, **fields):
         application=app, app_source=FindingAppSource.FINDING, updated_at=timezone.now()
     )
     request_refresh()
+    request_routing()
     audit.record("application.created", actor=actor, target=app, request=request)
     _changed(app, "created")
     return app
@@ -68,6 +70,7 @@ def delete_application(*, actor, application, request=None):
         application=None, app_source=FindingAppSource.NONE, updated_at=now
     )
     request_refresh()
+    request_routing()
     audit.record(
         "application.deleted",
         actor=actor,
@@ -154,6 +157,7 @@ def assign_cloud_account(*, actor, account, app_id, request=None):
         )
     )
     request_refresh()
+    request_routing()
     audit.record(
         "cloud_account.assigned",
         actor=actor,

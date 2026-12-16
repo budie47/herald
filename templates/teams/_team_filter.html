@@ -1,0 +1,8 @@
+<div class="col-md-auto">
+  <select class="form-select form-select-sm" name="team" aria-label="Handled by">
+    <option value="">Anyone handles it</option>
+    <option value="app" {% if team == 'app' %}selected{% endif %}>Application team</option>
+    <option value="any" {% if team == 'any' %}selected{% endif %}>Any resolver team</option>
+    {% for t in team_choices %}<option value="{{ t.pk }}" {% if team == t.pk|stringformat:"d" %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+  </select>
+</div>

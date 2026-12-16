@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ team.name }}{% endblock %}
+{% block content %}
+<div class="small text-body-secondary"><a href="{% url 'teams:list' %}">Resolver teams</a> / <a href="{% url 'teams:detail' team.pk %}">{{ team.name }}</a></div>
+<h1 class="h3 mb-3">Delete {{ team.name }}?</h1>
+<div class="card shadow-sm col-xl-7"><div class="card-body">
+  <ul>
+    <li>{{ counts.server }} open server and {{ counts.cloud }} open cloud finding{{ counts.cloud|pluralize }} go back to their application teams (every finding the team has, open or not, gets a history entry).</li>
+    <li>Its open follow-ups are closed and kept, with its name, as history.</li>
+    <li>{% if rules %}Its {{ rules|length }} routing rule{{ rules|length|pluralize }} {{ rules|length|pluralize:"is,are" }} deleted: {% for r in rules %}{{ r.name }}{% if not forloop.last %}, {% endif %}{% endfor %}. The other rules then run again.{% else %}It has no routing rules.{% endif %}</li>
+  </ul>
+  <form method="post">{% csrf_token %}
+    <button class="btn btn-danger" type="submit">Delete team</button>
+    <a class="btn btn-link" href="{% url 'teams:detail' team.pk %}">Cancel</a>
+  </form>
+</div></div>
+{% endblock %}

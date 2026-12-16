@@ -29,6 +29,7 @@
       {% for t in asset_types %}<option value="{{ t }}" {% if t == asset_type %}selected{% endif %}>{{ t }}</option>{% endfor %}
     </select>
   </div>
+  {% include "teams/_team_filter.html" %}
   <div class="col-md-auto">
     <select class="form-select form-select-sm" name="owner" aria-label="App ID">
       <option value="">Assigned or not</option>

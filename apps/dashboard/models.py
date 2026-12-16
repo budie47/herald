@@ -30,6 +30,8 @@ class FindingTotal(models.Model):
         Application, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
     )
     owner = models.CharField(max_length=12, choices=Owner.choices, blank=True)
+    # Handed to a resolver team: still the application's, but another team fixes it (Phase 8).
+    handed_over = models.BooleanField(default=False)
     severity = models.PositiveSmallIntegerField()
     open = models.PositiveIntegerField(default=0)
     overdue = models.PositiveIntegerField(default=0)
@@ -40,7 +42,7 @@ class FindingTotal(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["source", "application", "owner", "severity"],
+                fields=["source", "application", "owner", "handed_over", "severity"],
                 nulls_distinct=False,
                 name="findingtotal_unique",
             )

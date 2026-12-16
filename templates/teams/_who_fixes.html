@@ -1,0 +1,33 @@
+{# Needs f (the finding), source, team_history, teams (all, staff only). #}
+<div class="card shadow-sm mb-4">
+  <div class="card-header bg-body"><h2 class="h6 mb-0">Who fixes it</h2></div>
+  <div class="card-body small">
+    {% if f.resolver_team %}
+      <p class="mb-1">Resolver team <a href="{% url 'teams:detail' f.resolver_team.pk %}?source={{ source }}">{{ f.resolver_team.name }}</a></p>
+      <p class="text-body-secondary">{% if f.team_locked %}Handed over by a person; routing rules leave it alone.{% elif f.routing_rule %}Handed over by routing rule "{{ f.routing_rule.name }}".{% endif %} The application team's email only counts it.</p>
+    {% else %}
+      <p class="mb-1">The application team.</p>
+      {% if f.team_locked %}<p class="text-body-secondary">Placed by a person; routing rules leave it alone.</p>{% endif %}
+    {% endif %}
+    {% if can.findings_hand_over %}
+    <form method="post" action="{% url 'teams:hand_over' %}" class="row g-2 mb-2">{% csrf_token %}
+      <input type="hidden" name="source" value="{{ source }}"><input type="hidden" name="ids" value="{{ f.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <div class="col-12"><select class="form-select form-select-sm" name="to" aria-label="Hand to" required>
+        <option value="">Hand to…</option>
+        {% for t in teams %}{% if t.pk != f.resolver_team_id %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endif %}{% endfor %}
+        {% if f.resolver_team %}<option value="app">Back to the application team</option>{% endif %}
+        {% if f.team_locked %}<option value="rules">Let the routing rules decide</option>{% endif %}
+      </select></div>
+      <div class="col-12"><input class="form-control form-control-sm" name="reason" maxlength="1000" placeholder="Reason" required></div>
+      <div class="col-12"><button class="btn btn-sm btn-outline-primary" type="submit">Apply</button></div>
+    </form>
+    {% endif %}
+    {% if team_history %}
+    <h3 class="h6 mt-3">History</h3>
+    <ul class="list-unstyled mb-0">{% for c in team_history %}
+      <li class="mb-2"><span class="text-body-secondary">{{ c.changed_at|date:"j M Y H:i" }} · {% if c.rule_name %}rule {{ c.rule_name }}{% elif c.changed_by %}{{ c.changed_by.email }}{% else %}Herald{% endif %}</span><br>
+      {{ c.old_team_name|default:"Application team" }} → {{ c.new_team_name|default:"Application team" }}<br><span class="text-body-secondary">{{ c.reason }}</span></li>
+    {% endfor %}</ul>
+    {% endif %}
+  </div>
+</div>

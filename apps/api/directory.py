@@ -12,6 +12,7 @@ from apps.applications.models import Application, CloudAccount, Contact
 from apps.applications.selectors import visible_applications, visible_cloud_accounts
 from apps.inventory.models import Server
 from apps.inventory.selectors import filter_servers, servers_by_hostname, visible_servers
+from apps.teams.models import ResolverTeam
 
 from .common import (
     PageParams,
@@ -398,3 +399,44 @@ def lookup(
     if owner is not None:
         result["application"] = _with_contacts(request, Application.objects.filter(pk=owner.pk)).get()
     return result
+
+
+# Resolver teams -------------------------------------------------------------------------------------------------
+
+
+class ResolverTeamOut(Schema):
+    id: int
+    name: str
+    description: str
+    open_cloud: int = Field(description="Open cloud findings handed to it")
+    open_server: int = Field(description="Open server findings handed to it")
+    emails: list[str] | None = Field(description="Team email; null without the contacts:read scope")
+    escalation_email: str | None = Field(description="null without the contacts:read scope")
+    updated_at: datetime
+
+    @staticmethod
+    def resolve_emails(obj, context):
+        return obj.email_list() if has_scope(context["request"], Scope.CONTACTS) else None
+
+    @staticmethod
+    def resolve_escalation_email(obj, context):
+        return obj.escalation_email if has_scope(context["request"], Scope.CONTACTS) else None
+
+
+@router.get(
+    "/resolver-teams",
+    response={200: list[ResolverTeamOut], **ERRORS},
+    tags=["resolver teams"],
+    summary="Resolver teams and how many open findings each fixes",
+    description="Teams that fix findings for many applications. Findings name their team in `resolver_team`; filter "
+    "findings with `team=<id>`.",
+)
+@requires(Scope.APPLICATIONS)
+def list_resolver_teams(request):
+    from apps.teams.selectors import open_counts, visible_teams
+
+    teams = list(visible_teams(request.auth) if not is_token(request) else ResolverTeam.objects.all())
+    counts = open_counts(teams)
+    for team in teams:
+        team.open_cloud, team.open_server = counts[team.pk]["cloud"], counts[team.pk]["server"]
+    return teams

@@ -561,6 +561,18 @@
             "title": "Repository",
             "type": "string"
           },
+          "resolver_team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The resolver team that fixes it instead of the application team; null when the application team does",
+            "title": "Resolver Team"
+          },
           "severity": {
             "title": "Severity",
             "type": "string"
@@ -580,6 +592,18 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "team_placed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'person' or 'rule' (a routing rule) when a resolver team has it or a person placed it; else null",
+            "title": "Team Placed By"
           },
           "updated_at": {
             "format": "date-time",
@@ -616,6 +640,8 @@
           "slo_date",
           "remediated_on",
           "reopened_on",
+          "resolver_team",
+          "team_placed_by",
           "updated_at",
           "package_path",
           "description",
@@ -709,6 +735,12 @@
             "default": "open",
             "description": "'open', 'remediated' or 'all'",
             "title": "Status",
+            "type": "string"
+          },
+          "team": {
+            "default": "",
+            "description": "'app' (the application team fixes it), 'any' (a resolver team does) or a resolver team's id",
+            "title": "Team",
             "type": "string"
           },
           "updated_since": {
@@ -865,6 +897,18 @@
             "title": "Repository",
             "type": "string"
           },
+          "resolver_team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The resolver team that fixes it instead of the application team; null when the application team does",
+            "title": "Resolver Team"
+          },
           "severity": {
             "title": "Severity",
             "type": "string"
@@ -884,6 +928,18 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "team_placed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'person' or 'rule' (a routing rule) when a resolver team has it or a person placed it; else null",
+            "title": "Team Placed By"
           },
           "updated_at": {
             "format": "date-time",
@@ -920,6 +976,8 @@
           "slo_date",
           "remediated_on",
           "reopened_on",
+          "resolver_team",
+          "team_placed_by",
           "updated_at"
         ],
         "title": "CloudFindingOut",
@@ -1279,6 +1337,76 @@
         "title": "QualysHostOut",
         "type": "object"
       },
+      "ResolverTeamOut": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "emails": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Team email; null without the contacts:read scope",
+            "title": "Emails"
+          },
+          "escalation_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null without the contacts:read scope",
+            "title": "Escalation Email"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open_cloud": {
+            "description": "Open cloud findings handed to it",
+            "title": "Open Cloud",
+            "type": "integer"
+          },
+          "open_server": {
+            "description": "Open server findings handed to it",
+            "title": "Open Server",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "open_cloud",
+          "open_server",
+          "emails",
+          "escalation_email",
+          "updated_at"
+        ],
+        "title": "ResolverTeamOut",
+        "type": "object"
+      },
       "ServerDetailOut": {
         "properties": {
           "app_id": {
@@ -1603,6 +1731,18 @@
             ],
             "title": "Reopened On"
           },
+          "resolver_team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The resolver team that fixes it instead of the application team; null when the application team does",
+            "title": "Resolver Team"
+          },
           "results": {
             "title": "Results",
             "type": "string"
@@ -1643,6 +1783,18 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "team_placed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'person' or 'rule' (a routing rule) when a resolver team has it or a person placed it; else null",
+            "title": "Team Placed By"
           },
           "threat": {
             "title": "Threat",
@@ -1698,6 +1850,8 @@
           "remediated_on",
           "reopened_on",
           "slo_due",
+          "resolver_team",
+          "team_placed_by",
           "updated_at",
           "category",
           "threat",
@@ -1785,6 +1939,12 @@
             "default": "open",
             "description": "'open', 'remediated' or 'all'",
             "title": "Status",
+            "type": "string"
+          },
+          "team": {
+            "default": "",
+            "description": "'app' (the application team fixes it), 'any' (a resolver team does) or a resolver team's id",
+            "title": "Team",
             "type": "string"
           },
           "updated_since": {
@@ -1925,6 +2085,18 @@
             ],
             "title": "Reopened On"
           },
+          "resolver_team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The resolver team that fixes it instead of the application team; null when the application team does",
+            "title": "Resolver Team"
+          },
           "server": {
             "anyOf": [
               {
@@ -1957,6 +2129,18 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "team_placed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'person' or 'rule' (a routing rule) when a resolver team has it or a person placed it; else null",
+            "title": "Team Placed By"
           },
           "title": {
             "title": "Title",
@@ -2004,6 +2188,8 @@
           "remediated_on",
           "reopened_on",
           "slo_due",
+          "resolver_team",
+          "team_placed_by",
           "updated_at"
         ],
         "title": "ServerFindingOut",
@@ -3277,6 +3463,18 @@
             }
           },
           {
+            "description": "'app' (the application team fixes it), 'any' (a resolver team does) or a resolver team's id",
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "'app' (the application team fixes it), 'any' (a resolver team does) or a resolver team's id",
+              "title": "Team",
+              "type": "string"
+            }
+          },
+          {
             "description": "Rows per page, at most 1000",
             "in": "query",
             "name": "limit",
@@ -4051,6 +4249,112 @@
         ]
       }
     },
+    "/api/v1/resolver-teams": {
+      "get": {
+        "description": "Teams that fix findings for many applications. Findings name their team in `resolver_team`; filter findings with `team=<id>`.\n\nScope: `applications:read`.",
+        "operationId": "list_resolver_teams",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ResolverTeamOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "TokenAuth": []
+          },
+          {
+            "UserSessionAuth": []
+          }
+        ],
+        "summary": "Resolver teams and how many open findings each fixes",
+        "tags": [
+          "resolver teams"
+        ],
+        "x-required-scope": "applications:read"
+      }
+    },
     "/api/v1/server-findings": {
       "get": {
         "description": "Open findings unless `status` says otherwise. For a sync, use `status=all` with `updated_since`: a finding that is fixed, reopened or moves to another server or App ID gets a new `updated_at`.\n\nScope: `findings:read`.",
@@ -4226,6 +4530,18 @@
               "default": "",
               "description": "'not_seen' for open findings the scanner hasn't reported recently",
               "title": "Seen",
+              "type": "string"
+            }
+          },
+          {
+            "description": "'app' (the application team fixes it), 'any' (a resolver team does) or a resolver team's id",
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "'app' (the application team fixes it), 'any' (a resolver team does) or a resolver team's id",
+              "title": "Team",
               "type": "string"
             }
           },

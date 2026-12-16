@@ -59,12 +59,13 @@ class PolicySettingsForm(StyledFormMixin, forms.ModelForm):
             "slo_low_days",
             "not_seen_days",
             "follow_up_overdue_days",
+            "show_handed_over",
         ]
-        widgets = {f: forms.NumberInput(attrs={"min": 1, "max": 3650}) for f in fields}
+        widgets = {f: forms.NumberInput(attrs={"min": 1, "max": 3650}) for f in fields if f.endswith("_days")}
 
     def clean(self):
         data = super().clean()
-        for field in self.Meta.fields:
+        for field in (f for f in self.Meta.fields if f.endswith("_days")):
             value = data.get(field)
             if value is not None and not 1 <= value <= 3650:
                 self.add_error(field, "Enter a number of days from 1 to 3650.")

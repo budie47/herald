@@ -4,6 +4,7 @@ from django.db import transaction
 from apps.applications.selectors import find_application
 from apps.core import audit
 from apps.dashboard.services import request_refresh
+from apps.teams.routing import request_apply as request_routing
 from apps.webhooks import services as webhooks
 
 from .models import AppSource, Server
@@ -32,6 +33,7 @@ def assign_server(*, actor, server, app_id, request=None):
 
     touch_server_findings(server_ids=[server.pk])
     request_refresh()
+    request_routing()
     audit.record("server.assigned", actor=actor, target=server, request=request, app_id=[old, new])
     webhooks.emit(
         "ownership.changed",

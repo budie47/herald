@@ -40,8 +40,14 @@ INTERRUPTED = (
 )
 
 
+def _of(target):
+    """Filter arguments for an application's or a resolver team's follow-ups and emails."""
+    return {"team": target} if content.is_team(target) else {"application": target}
+
+
 def open_follow_up(app, source, lock=False):
-    qs = FollowUp.objects.filter(application=app, source=source).exclude(status=FollowUpStatus.CLOSED)
+    """The open follow-up with an application, or with a resolver team."""
+    qs = FollowUp.objects.filter(source=source, **_of(app)).exclude(status=FollowUpStatus.CLOSED)
     return (qs.select_for_update() if lock else qs).first()
 
 
@@ -53,9 +59,9 @@ def escalation_problem(follow_up, remark=""):
         return "This follow-up is already escalated. Send a reminder instead; it goes to the owner."
     if follow_up.status == FollowUpStatus.RESPONDED and not remark.strip():
         return "The team has responded, so give a reason to escalate."
-    to, _ = content.recipients(follow_up.application, to_owner=True)
+    to, _ = content.recipients(follow_up.target, to_owner=True)
     if not to:
-        return content.missing_recipient_reason(follow_up.application, to_owner=True)
+        return content.missing_recipient_reason(follow_up.target, to_owner=True)
     return None
 
 
@@ -120,6 +126,52 @@ def queue(*, actor, source, app_ids, remark="", description="", escalate=False, 
         )
         transaction.on_commit(lambda: _defer(batch.pk))
     return batch
+
+
+def queue_team(*, actor, source, team, remark="", escalate=False, request=None):
+    """One email to a resolver team: its open findings from every application (Phase 8)."""
+    if escalate:
+        problem = escalation_problem(open_follow_up(team, source), remark)
+        if problem:
+            raise ValidationError(problem)
+    with transaction.atomic():
+        batch = SendBatch.objects.create(
+            source=source,
+            remark=remark.strip(),
+            description=f"{'Escalation' if escalate else 'Email'} to team {team.name}"[:255],
+            total=1,
+            created_by=actor,
+        )
+        Notification.objects.create(
+            batch=batch,
+            position=1,
+            team=team,
+            team_name=team.name,
+            source=source,
+            requested=NotificationKind.ESCALATION if escalate else NotificationKind.NOTICE,
+            remark=batch.remark,
+            created_by=actor,
+        )
+        audit.record(
+            "notifications.queued",
+            actor=actor,
+            target=batch,
+            request=request,
+            source=source,
+            team=team.name,
+            escalation=escalate,
+        )
+        transaction.on_commit(lambda: _defer(batch.pk))
+    return batch
+
+
+def _lock_target(item):
+    """The application or team an email is for, locked; None if it was deleted."""
+    from apps.teams.models import ResolverTeam
+
+    if item.team_id or item.team_name:
+        return ResolverTeam.objects.select_for_update().filter(pk=item.team_id).first()
+    return Application.objects.select_for_update().filter(pk=item.application_id).first()
 
 
 def _defer(batch_id):
@@ -216,8 +268,10 @@ def _skip(item, reason):
 def send_one(item, connection, throttle, site):
     """Decide who gets the email, send it, then record it on the follow-up."""
     with transaction.atomic():
-        app = Application.objects.select_for_update().filter(pk=item.application_id).first()
+        app = _lock_target(item)
         if app is None:
+            if item.team_name:
+                return _skip(item, f"Team {item.team_name} was deleted.")
             return _skip(item, f"{item.app_id} isn't a registered App ID any more.")
         follow_up = open_follow_up(app, item.source)
         if item.requested == NotificationKind.ESCALATION:
@@ -251,7 +305,7 @@ def send_one(item, connection, throttle, site):
     except content.NotSent as exc:
         return _skip(item, str(exc))
     except Exception as exc:
-        log.exception("Building the email for %s failed", item.app_id)
+        log.exception("Building the email for %s failed", item.label)
         item.status, item.reason = (
             NotificationStatus.FAILED,
             f"Herald couldn't build this email ({type(exc).__name__}).",
@@ -265,7 +319,7 @@ def send_one(item, connection, throttle, site):
     try:
         message.send()
     except Exception as exc:
-        log.warning("Email to %s failed: %s", item.app_id, exc)
+        log.warning("Email to %s failed: %s", item.label, exc)
         item.status, item.reason = NotificationStatus.FAILED, f"{type(exc).__name__}: {exc}"[:1000]
         item.save(update_fields=["status", "reason", *meta])
         return
@@ -278,13 +332,16 @@ def send_one(item, connection, throttle, site):
 def _record_sent(item):
     """Open the follow-up, or count a reminder or the escalation on the open one. Re-read under the lock, because
     another send may have opened a follow-up while this email went out."""
-    app = Application.objects.select_for_update().get(pk=item.application_id)
+    app = _lock_target(item)
+    if app is None:  # deleted while the email went out
+        return
     follow_up = open_follow_up(app, item.source, lock=True)
     now = timezone.now()
     actor = item.created_by
     if follow_up is None:
         follow_up = FollowUp.objects.create(
-            application=app,
+            **_of(app),
+            team_name=app.name if content.is_team(app) else "",
             source=item.source,
             opened_at=now,
             opened_by=actor,
@@ -409,6 +466,14 @@ def _close(follow_up, actor, text, request):
     follow_up.save(update_fields=["status", "closed_at", "closed_by"])
     FollowUpEvent.objects.create(follow_up=follow_up, kind=EventKind.CLOSED, actor=actor, text=text.strip())
     audit.record("follow_up.closed", actor=actor, target=follow_up, request=request)
+
+
+def close_for_deleted_team(*, actor, team, request=None):
+    """Before a team is deleted: close its open follow-ups. They stay, with its name, as history."""
+    for follow_up in (
+        FollowUp.objects.select_for_update().filter(team=team).exclude(status=FollowUpStatus.CLOSED)
+    ):
+        _close(follow_up, actor, f"Team {team.name} was deleted.", request)
 
 
 @transaction.atomic

@@ -18,7 +18,7 @@
       {% for n in page %}
         <tr>
           <td class="text-nowrap">{{ n.sent_at|default:n.created_at|date:"j M Y H:i" }}</td>
-          <td>{% if n.follow_up_id %}<a href="{% url 'notifications:follow_up' n.follow_up_id %}">{{ n.app_id }}</a>{% else %}{{ n.app_id }}{% endif %}</td>
+          <td>{% if n.follow_up_id %}<a href="{% url 'notifications:follow_up' n.follow_up_id %}">{{ n.label }}</a>{% else %}{{ n.label }}{% endif %}</td>
           <td>{{ n.get_source_display }}</td>
           <td>{{ n.get_kind_display|default:n.get_requested_display }}</td>
           <td>{% include "notifications/_email_status.html" %}</td>

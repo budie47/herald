@@ -1,0 +1,1 @@
+{% if f.resolver_team %}<br><a class="badge text-bg-info text-decoration-none" href="{% url 'teams:detail' f.resolver_team.pk %}" title="{% if f.team_locked %}Handed over by a person{% else %}Handed over by a routing rule{% endif %}"><i class="bi bi-arrow-right-short"></i>{{ f.resolver_team.name }}{% if f.team_locked %} <i class="bi bi-person-fill"></i>{% endif %}</a>{% endif %}

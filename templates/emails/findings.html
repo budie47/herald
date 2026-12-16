@@ -1,6 +1,6 @@
 {% load tz %}<!DOCTYPE html>
 <html lang="en"><body style="font-family: Arial, Helvetica, sans-serif; color: #191919; line-height: 1.5; font-size: 14px;">
-<p>Hello {% if to_owner %}application owner{% else %}support team{% endif %} of <strong>{{ app.app_id }}</strong>{% if app.name %} ({{ app.name }}){% endif %},</p>
+<p>Hello {{ greeting }},</p>
 {% if kind == "escalation" %}<p style="background: #fdecec; border-left: 4px solid #dc3c3d; padding: 8px 12px;"><strong>Escalation.</strong> {% include "emails/_findings_intro.txt" %}</p>
 {% else %}<p>{% include "emails/_findings_intro.txt" %}</p>{% endif %}
 {% if remark %}<div style="border-left: 4px solid #c2c2c2; padding: 4px 12px; margin: 12px 0; white-space: pre-line;"><strong>Message from Herald:</strong><br>{{ remark }}</div>{% endif %}
@@ -9,19 +9,25 @@
   <td style="border: 1px solid #e7e7e7; text-align: center;"><div style="font-size: 12px; color: #666;">Past SLO</div><div style="font-size: 20px; font-weight: bold;">{{ counts.overdue }}</div></td></tr>
 </table>
 <p style="font-size: 12px; color: #666;">{{ slo_note }}</p>
+{% if is_team and counts.by_app %}<p><strong>By application</strong></p>
+<table cellpadding="6" cellspacing="0" style="border-collapse: collapse; font-size: 13px; margin-bottom: 12px;">
+  <tr style="background: #f3f3f3; text-align: left;"><th>App ID</th><th>Open</th><th>Past SLO</th></tr>
+  {% for row in counts.by_app %}<tr style="border-top: 1px solid #e7e7e7;"><td>{{ row.app_id|default:"(no App ID)" }}</td><td>{{ row.open }}</td><td>{{ row.overdue }}</td></tr>{% endfor %}
+</table>{% if counts.apps > counts.by_app|length %}<p style="font-size: 12px; color: #666;">and {{ counts.apps|add:-10 }} more application{{ counts.apps|add:-10|pluralize }}: see the attached file.</p>{% endif %}{% endif %}
 <p><strong>The {{ findings|length }} most severe of {{ counts.total }}</strong></p>
 <table cellpadding="6" cellspacing="0" style="border-collapse: collapse; font-size: 13px;">
   {% if source == "cloud" %}
-  <tr style="background: #f3f3f3; text-align: left;"><th>Severity</th><th>CVE</th><th>Asset</th><th>Package</th><th>Fix</th><th>SLO date</th></tr>
-  {% for f in findings %}<tr style="border-top: 1px solid #e7e7e7;"><td>{{ f.get_severity_display }}</td><td>{{ f.vulnerability.key }}</td><td>{{ f.asset_id|truncatechars:40 }}</td><td>{{ f.package }} {{ f.current_version }}</td><td>{{ f.fixed_version|default:"—" }}</td><td>{{ f.slo_date|date:"j M Y"|default:"—" }}</td></tr>{% endfor %}
+  <tr style="background: #f3f3f3; text-align: left;"><th>Severity</th>{% if is_team %}<th>App ID</th>{% endif %}<th>CVE</th><th>Asset</th><th>Package</th><th>Fix</th><th>SLO date</th></tr>
+  {% for f in findings %}<tr style="border-top: 1px solid #e7e7e7;"><td>{{ f.get_severity_display }}</td>{% if is_team %}<td>{{ f.application.app_id|default:"—" }}</td>{% endif %}<td>{{ f.vulnerability.key }}</td><td>{{ f.asset_id|truncatechars:40 }}</td><td>{{ f.package }} {{ f.current_version }}</td><td>{{ f.fixed_version|default:"—" }}</td><td>{{ f.slo_date|date:"j M Y"|default:"—" }}</td></tr>{% endfor %}
   {% else %}
-  <tr style="background: #f3f3f3; text-align: left;"><th>Severity</th><th>QID</th><th>Title</th><th>Server</th><th>Ports</th><th>SLO due</th></tr>
-  {% for f in findings %}<tr style="border-top: 1px solid #e7e7e7;"><td>{{ f.get_severity_display }}</td><td>{{ f.vulnerability.key|cut:"QID-" }}</td><td>{{ f.vulnerability.title|truncatechars:70 }}</td><td>{{ f.host.server.name }}</td><td>{{ f.ports|default:"—" }}</td><td>{{ f.slo_due|localtime|date:"j M Y"|default:"—" }}</td></tr>{% endfor %}
+  <tr style="background: #f3f3f3; text-align: left;"><th>Severity</th>{% if is_team %}<th>App ID</th>{% endif %}<th>QID</th><th>Title</th><th>Server</th><th>Ports</th><th>SLO due</th></tr>
+  {% for f in findings %}<tr style="border-top: 1px solid #e7e7e7;"><td>{{ f.get_severity_display }}</td>{% if is_team %}<td>{{ f.host.server.application.app_id|default:"—" }}</td>{% endif %}<td>{{ f.vulnerability.key|cut:"QID-" }}</td><td>{{ f.vulnerability.title|truncatechars:70 }}</td><td>{{ f.host.server.name }}</td><td>{{ f.ports|default:"—" }}</td><td>{{ f.slo_due|localtime|date:"j M Y"|default:"—" }}</td></tr>{% endfor %}
   {% endif %}
 </table>
 <p>{% if attached %}All {{ counts.total }} are in the attached file.{% else %}The full list is too large to attach. <a href="{{ list_url }}">Download it from Herald</a>.{% endif %}
-{% if counts.retired %}<br><span style="color: #666;">{{ counts.retired }} open finding{{ counts.retired|pluralize }} on servers CMDB marks retired {{ counts.retired|pluralize:"is,are" }} not included.</span>{% endif %}</p>
-<p><a href="{{ app_url }}" style="background: #257de0; color: #fff; padding: 8px 14px; border-radius: 6px; text-decoration: none;">See {{ app.app_id }} in Herald</a> <span style="color: #666; font-size: 12px;">(sign-in needed)</span></p>
+{% if counts.retired %}<br><span style="color: #666;">{{ counts.retired }} open finding{{ counts.retired|pluralize }} on servers CMDB marks retired {{ counts.retired|pluralize:"is,are" }} not included.</span>{% endif %}
+{% if counts.handed_total %}<br><span style="color: #666;">Handled by other teams, not included: {% for row in counts.handed %}{{ row.team }} {{ row.open }}{% if not forloop.last %}, {% endif %}{% endfor %}.</span>{% endif %}</p>
+<p><a href="{{ app_url }}" style="background: #257de0; color: #fff; padding: 8px 14px; border-radius: 6px; text-decoration: none;">See {{ label }} in Herald</a> <span style="color: #666; font-size: 12px;">(sign-in needed)</span></p>
 <p>To respond, reply to this email.</p>
 <p style="color: #666; font-size: 12px;">Herald, {{ now|localtime|date:"j M Y H:i" }}</p>
 </body></html>

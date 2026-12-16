@@ -4,17 +4,41 @@ from django.db.models import Count, Q
 
 from apps.accounts.roles import has_capability
 from apps.applications.selectors import visible_applications
+from apps.core.models import SiteSettings
 
 from . import policy
 from .models import CloudFinding, DetectionType, FindingStatus, QualysHost, ServerFinding, Severity
 
 
+def _scope(user, app_path):
+    """What a User sees: their applications' findings (without those handed to resolver teams when Settings says
+    so), and the findings handed to the resolver teams they are on."""
+    from apps.teams.selectors import teams_of
+
+    mine = Q(**{f"{app_path}__in": visible_applications(user)})
+    if not SiteSettings.load().show_handed_over:
+        mine &= Q(resolver_team__isnull=True)
+    teams = teams_of(user)
+    return mine | Q(resolver_team__in=teams) if teams else mine
+
+
 def visible_cloud_findings(user):
-    """Staff see every finding, Unassigned ones included. Users see those of their applications."""
+    """Staff see every finding, Unassigned ones included. Users see those of their applications and teams."""
     qs = CloudFinding.objects.all()
     if user is None or has_capability(user, "applications.view_all"):
         return qs
-    return qs.filter(application__in=visible_applications(user))
+    return qs.filter(_scope(user, "application"))
+
+
+def filter_team(qs, team):
+    """'app': the application team fixes it; 'any': a resolver team does; a team's id: that team does."""
+    if team == "app":
+        return qs.filter(resolver_team__isnull=True)
+    if team == "any":
+        return qs.filter(resolver_team__isnull=False)
+    if team.isdigit():
+        return qs.filter(resolver_team_id=int(team))
+    return qs
 
 
 def filter_cloud_findings(
@@ -33,7 +57,9 @@ def filter_cloud_findings(
     seen="",
     os="",
     eol_before=None,
+    team="",
 ):
+    qs = filter_team(qs, team)
     if status in FindingStatus.values:
         qs = qs.filter(status=status)
     if severity.isdigit() and int(severity) in Severity.values:
@@ -76,7 +102,7 @@ def filter_cloud_findings(
 
 def cloud_finding_list(user, **filters):
     qs = filter_cloud_findings(visible_cloud_findings(user), **filters)
-    return qs.select_related("vulnerability", "application", "account")
+    return qs.select_related("vulnerability", "application", "account", "resolver_team")
 
 
 def open_counts(qs, kind="cloud"):
@@ -95,11 +121,12 @@ def open_counts(qs, kind="cloud"):
 
 
 def visible_server_findings(user):
-    """Staff see every server finding, unmatched hosts included. Users see those on their applications' servers."""
+    """Staff see every server finding, unmatched hosts included. Users see those on their applications' servers, and
+    those handed to their resolver teams."""
     qs = ServerFinding.objects.all()
     if user is None or has_capability(user, "applications.view_all"):
         return qs
-    return qs.filter(host__server__application__in=visible_applications(user))
+    return qs.filter(_scope(user, "host__server__application"))
 
 
 def filter_server_findings(
@@ -120,7 +147,9 @@ def filter_server_findings(
     os="",
     slo="",
     seen="",
+    team="",
 ):
+    qs = filter_team(qs, team)
     if status in FindingStatus.values:
         qs = qs.filter(status=status)
     if severity.isdigit() and int(severity) in Severity.values:
@@ -174,7 +203,7 @@ def filter_server_findings(
 
 def server_finding_list(user, **filters):
     qs = filter_server_findings(visible_server_findings(user), **filters)
-    return qs.select_related("vulnerability", "host__server__application")
+    return qs.select_related("vulnerability", "host__server__application", "resolver_team")
 
 
 def unmatched_hosts():
