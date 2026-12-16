@@ -1,27 +1,37 @@
+name: ${COMPOSE_PROJECT_NAME:-herald}
+
+x-app-env: &app-env
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env (see .env.example)}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+  DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
+  HERALD_SITE_URL: ${HERALD_SITE_URL:-http://localhost:8000}
+  HERALD_ENCRYPTION_KEY: ${HERALD_ENCRYPTION_KEY:-}
+  HERALD_TIME_ZONE: ${HERALD_TIME_ZONE:-Asia/Kuala_Lumpur}
+  HERALD_TRUST_X_REAL_IP: ${HERALD_TRUST_X_REAL_IP:-0}
+  # Switch these on behind an HTTPS reverse proxy (see README).
+  DJANGO_SECURE_PROXY_SSL_HEADER: ${DJANGO_SECURE_PROXY_SSL_HEADER:-0}
+  DJANGO_SESSION_COOKIE_SECURE: ${DJANGO_SESSION_COOKIE_SECURE:-0}
+  DJANGO_CSRF_COOKIE_SECURE: ${DJANGO_CSRF_COOKIE_SECURE:-0}
+  DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-0}
+  DJANGO_SECURE_HSTS_SECONDS: ${DJANGO_SECURE_HSTS_SECONDS:-0}
+  POSTGRES_HOST: db
+  POSTGRES_PORT: 5432
+  POSTGRES_DB: ${POSTGRES_DB:-herald}
+  POSTGRES_USER: ${POSTGRES_USER:-herald}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
+  SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-admin@herald.local}
+  # Only read while no Superadmin exists.
+  SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
+  # Pre-fill Settings > Email on first start only.
+  HERALD_SMTP_HOST: ${HERALD_SMTP_HOST:-}
+  HERALD_SMTP_PORT: ${HERALD_SMTP_PORT:-25}
+  HERALD_SMTP_SECURITY: ${HERALD_SMTP_SECURITY:-none}
+  HERALD_SMTP_SENDER: ${HERALD_SMTP_SENDER:-}
+
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
-    command:
-      - postgres
-      - -c
-      - shared_buffers=${PG_SHARED_BUFFERS:-256MB}
-      - -c
-      - effective_cache_size=${PG_CACHE_SIZE:-768MB}
-      - -c
-      - work_mem=${PG_WORK_MEM:-16MB}
-      - -c
-      - maintenance_work_mem=${PG_MAINTENANCE_MEM:-128MB}
-      - -c
-      - max_wal_size=2GB
-      - -c
-      - checkpoint_timeout=15min
-      - -c
-      - random_page_cost=1.1
-      - -c
-      - max_parallel_workers_per_gather=0
-      - -c
-      - jit=off
     mem_limit: ${DB_MEMORY:-1g}
     shm_size: 256m
     environment:
@@ -29,70 +39,56 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-herald}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - db-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-herald} -d ${POSTGRES_DB:-herald}"]
       interval: 5s
       timeout: 3s
       retries: 20
 
-  web: &app
-    build: .
+  web:
+    image: ${COMPOSE_PROJECT_NAME:-herald}-app
+    build:
+      context: .
+      args:
+        DEV: ${HERALD_DEV_IMAGE:-0}
     restart: unless-stopped
-    mem_limit: ${WEB_MEMORY:-384m}
+    mem_limit: ${WEB_MEMORY:-512m}
     depends_on:
       db:
         condition: service_healthy
-    volumes:
-      - uploads:/data/uploads
-    environment: &app-env
-      HERALD_UPLOAD_DIR: /data/uploads
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env (see .env.example)}
-      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
-      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
-      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
-      HERALD_SITE_URL: ${HERALD_SITE_URL:-http://localhost:8000}
-      # Switch these on when Herald runs behind an HTTPS reverse proxy.
-      DJANGO_SECURE_PROXY_SSL_HEADER: ${DJANGO_SECURE_PROXY_SSL_HEADER:-0}
-      DJANGO_SESSION_COOKIE_SECURE: ${DJANGO_SESSION_COOKIE_SECURE:-0}
-      DJANGO_CSRF_COOKIE_SECURE: ${DJANGO_CSRF_COOKIE_SECURE:-0}
-      DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-0}
-      DJANGO_SECURE_HSTS_SECONDS: ${DJANGO_SECURE_HSTS_SECONDS:-0}
-      DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: ${DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS:-0}
-      DJANGO_SECURE_HSTS_PRELOAD: ${DJANGO_SECURE_HSTS_PRELOAD:-0}
-      POSTGRES_HOST: db
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: ${POSTGRES_DB:-herald}
-      POSTGRES_USER: ${POSTGRES_USER:-herald}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
-      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-admin@herald.local}
-      # Only read while no superadmin exists, so an existing install can leave it empty.
-      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
-      # Pre-fills Settings > Email on first start only (points at the bundled Mailpit).
-      HERALD_SMTP_HOST: ${HERALD_SMTP_HOST:-mailpit}
-      HERALD_SMTP_PORT: ${HERALD_SMTP_PORT:-1025}
-      HERALD_SMTP_SECURITY: ${HERALD_SMTP_SECURITY:-none}
-      HERALD_SMTP_SENDER: ${HERALD_SMTP_SENDER:-herald@herald.local}
+    environment: *app-env
     ports:
       - "${HERALD_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "docker/healthcheck.py"]
+      interval: 10s
+      timeout: 6s
+      retries: 30
+      start_period: 20s
 
-  # Reads uploads, applies imports and refreshes dashboard numbers in the background.
+  # Runs background jobs: emails now, imports in later phases.
   worker:
-    <<: *app
-    mem_limit: ${WORKER_MEMORY:-384m}
-    command: ["python", "manage.py", "run_worker"]
-    ports: []
+    # Same image as web, built once.
+    image: ${COMPOSE_PROJECT_NAME:-herald}-app
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: ${WORKER_MEMORY:-512m}
+    command: ["python", "manage.py", "procrastinate", "worker"]
+    depends_on:
+      web:
+        condition: service_healthy
     environment:
       <<: *app-env
       HERALD_RUN_MIGRATIONS: "0"
 
-  # Development mail catcher: every email Herald sends shows up at http://localhost:8025
+  # Development only (COMPOSE_PROFILES=dev): catches every email at http://localhost:8025
   mailpit:
     image: axllent/mailpit:v1.21
+    profiles: ["dev"]
     restart: unless-stopped
     ports:
       - "${MAILPIT_UI_PORT:-8025}:8025"
 
 volumes:
-  pgdata:
-  uploads:
+  db-data:

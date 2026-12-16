@@ -1,64 +1,51 @@
 {% extends "settings/_base.html" %}
-{% load humanize %}
-{% block title %}{{ target.email }}{% endblock %}
-{% block settings %}
-<a class="small" href="{% url 'settings_users' %}">&larr; Users</a>
-
-<div class="settings-form">
-  <div class="d-flex align-items-center gap-3 mt-2 mb-3">
-    <span class="avatar avatar-lg" aria-hidden="true">{{ target.display_name|make_list|first|upper }}</span>
-    <div>
-      <h2 class="h5 mb-1">{{ target.full_name|default:target.email }}{% if target == user %} <span class="badge text-bg-light border">You</span>{% endif %}</h2>
-      <div class="small text-muted">
-        {% if target.full_name %}{{ target.email }} · {% endif %}
-        {% if target.is_superuser %}<span class="badge text-bg-dark"><i class="bi bi-shield-lock"></i> Superadmin</span> {% endif %}
-        {% if not target.is_active %}<span class="status-dot bg-secondary"></span>Disabled{% elif target.must_change_password %}<span class="status-dot bg-warning"></span>Must change password{% else %}<span class="status-dot bg-success"></span>Active{% endif %}
+{% block title %}{{ subject.email }}{% endblock %}
+{% block settings_content %}
+<h2 class="h5 mb-3">{{ subject.email }}</h2>
+<div class="row g-4">
+  <div class="col-xl-6">
+    <div class="card shadow-sm">
+      <div class="card-header bg-body"><h3 class="h6 mb-0">Details and role</h3></div>
+      <div class="card-body">
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% include "_form_errors.html" %}
+          {% include "_field.html" with field=form.full_name %}
+          {% include "_field.html" with field=form.role %}
+          {% include "_field.html" with field=form.is_active %}
+          {% if is_self %}<p class="small text-body-secondary">You can't change your own role or deactivate yourself.</p>{% endif %}
+          <button class="btn btn-primary" type="submit">Save</button>
+          <a class="btn btn-link" href="{% url 'settings:users' %}">Back to users</a>
+        </form>
       </div>
-      <div class="small text-muted">
-        Added {{ target.date_joined|date:"j M Y" }}{% if target.created_by %} by {{ target.created_by.display_name }}{% endif %}
-        · Last sign-in {% if target.last_login %}<span title="{{ target.last_login|date:'Y-m-d H:i' }}">{{ target.last_login|naturaltime }}</span>{% else %}never{% endif %}
+    </div>
+    <p class="small text-body-secondary mt-3">
+      Added {{ subject.date_joined|date:"j M Y" }}{% if subject.created_by %} by {{ subject.created_by.email }}{% endif %}.
+      Last sign-in: {{ subject.last_login|date:"j M Y H:i"|default:"never" }}.
+    </p>
+  </div>
+  <div class="col-xl-6">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-body"><h3 class="h6 mb-0">Email a reset link</h3></div>
+      <div class="card-body">
+        <p class="small text-body-secondary">They choose their own password from a link that works for one hour.</p>
+        <form method="post" action="{% url 'settings:user_send_reset_link' subject.pk %}">{% csrf_token %}
+          <button class="btn btn-outline-primary" type="submit" {% if not subject.is_active %}disabled{% endif %}><i class="bi bi-envelope me-1"></i>Send reset link</button>
+        </form>
+      </div>
+    </div>
+    <div class="card shadow-sm">
+      <div class="card-header bg-body"><h3 class="h6 mb-0">Set a temporary password</h3></div>
+      <div class="card-body">
+        <form method="post" action="{% url 'settings:user_set_password' subject.pk %}" novalidate autocomplete="off"
+              data-confirm="Set a new temporary password for {{ subject.email }}? Their current password stops working.">
+          {% csrf_token %}
+          {% with form=password_form %}{% include "_form_errors.html" %}{% endwith %}
+          {% include "_field.html" with field=password_form.temporary_password %}
+          <button class="btn btn-outline-danger" type="submit">Set temporary password</button>
+        </form>
       </div>
     </div>
   </div>
 </div>
-
-<form method="post" class="settings-form mb-4" id="user-edit">{% csrf_token %}
-  {% for error in form.non_field_errors %}<div class="alert alert-danger py-2">{{ error }}</div>{% endfor %}
-  <section class="card settings-section mb-3" aria-labelledby="sec-profile">
-    <div class="card-header"><h2 id="sec-profile"><i class="bi bi-person"></i> Profile and access</h2></div>
-    <div class="card-body">
-      {% include "settings/_row.html" with field=form.full_name wide=True label="Full name" hint="Shown in the user list and on who did what." %}
-      {% include "settings/_role_picker.html" %}
-      {% if target == user %}
-      {% include "settings/_row.html" with field=form.is_active switch=True label="Can sign in" hint="You can't turn off your own account." %}
-      {% else %}
-      {% include "settings/_row.html" with field=form.is_active switch=True label="Can sign in" hint="Turn off to block sign-in. Their history stays, and you can turn it back on any time." %}
-      {% endif %}
-    </div>
-  </section>
-  {% url 'settings_user_edit' target.pk as discard_url %}{% include "settings/_save_bar.html" with form_id="user-edit" %}
-</form>
-
-<section class="card settings-section mb-3 settings-form" aria-labelledby="sec-password">
-  <div class="card-header">
-    <h2 id="sec-password"><i class="bi bi-key"></i> Password</h2>
-    <p class="section-note">These take effect straight away. They don't wait for Save changes.</p>
-  </div>
-  <div class="card-body">
-    <div class="setting-row">
-      <div class="setting-text">
-        <div class="fw-semibold">Email a reset link</div>
-        <div class="small text-muted">Best option. They get a link at {{ target.email }} to choose a new password themselves.</div>
-      </div>
-      <div class="setting-control">
-        <form method="post" action="{% url 'settings_user_send_reset' target.pk %}">{% csrf_token %}
-          <button class="btn btn-outline-primary btn-sm"><i class="bi bi-envelope"></i> Send reset link</button>
-        </form>
-      </div>
-    </div>
-    <form method="post" action="{% url 'settings_user_set_password' target.pk %}" autocomplete="off">{% csrf_token %}
-      {% include "settings/_password_row.html" with field=password_form.temporary_password submit_label="Set temporary password" hint="If email isn't working. Give it to them yourself. They must change it at their next sign-in." %}
-    </form>
-  </div>
-</section>
 {% endblock %}

@@ -9,3 +9,5 @@ db.sqlite3
 herald-*.tar.gz
 # Fake scan files from manage.py sample_data
 sample_data/
+.pytest_cache/
+.ruff_cache/

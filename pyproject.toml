@@ -1,0 +1,22 @@
+[project]
+name = "herald"
+version = "2.0.0.dev0"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "DJ", "S"]
+# Long lines are left to the formatter; text in strings may run longer.
+ignore = ["S101", "E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "herald.settings.test"
+python_files = ["test_*.py"]
+addopts = "-q --strict-markers"

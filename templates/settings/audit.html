@@ -1,0 +1,39 @@
+{% extends "settings/_base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block settings_content %}
+<h2 class="h5 mb-3">Audit log</h2>
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md-4"><input class="form-control form-control-sm" type="search" name="q" value="{{ q }}" placeholder="Who or what (email, name)"></div>
+  <div class="col-md-2">
+    <select class="form-select form-select-sm" name="action" aria-label="Kind">
+      <option value="">All events</option>
+      {% for prefix in prefixes %}<option value="{{ prefix }}" {% if prefix == action %}selected{% endif %}>{{ prefix|cut:"." }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2"><input class="form-control form-control-sm" type="date" name="from" value="{{ from }}" aria-label="From"></div>
+  <div class="col-md-2"><input class="form-control form-control-sm" type="date" name="to" value="{{ to }}" aria-label="To"></div>
+  <div class="col-md-2"><button class="btn btn-sm btn-outline-secondary w-100" type="submit">Filter</button></div>
+</form>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light"><tr><th>When</th><th>Who</th><th>What</th><th>On</th><th>Details</th><th>From</th></tr></thead>
+      <tbody>
+      {% for event in page %}
+        <tr>
+          <td class="small text-nowrap">{{ event.created_at|date:"j M Y H:i:s" }}</td>
+          <td class="small">{{ event.actor_label|default:"—" }}</td>
+          <td><code>{{ event.action }}</code></td>
+          <td class="small">{{ event.target_label|default:"" }}</td>
+          <td class="small text-body-secondary">{% for key, value in event.details.items %}{{ key }}: {{ value }}{% if not forloop.last %}; {% endif %}{% endfor %}</td>
+          <td class="small text-body-secondary">{{ event.ip_address|default:"" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-center text-body-secondary py-4">Nothing recorded yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "_pagination.html" %}
+{% endblock %}

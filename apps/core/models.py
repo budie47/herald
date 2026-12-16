@@ -1,0 +1,76 @@
+from django.conf import settings
+from django.db import models
+
+
+class SmtpSecurity(models.TextChoices):
+    NONE = "none", "None"
+    STARTTLS = "starttls", "STARTTLS"
+    SSL = "ssl", "SSL/TLS"
+
+
+class SiteSettings(models.Model):
+    """Install-wide settings changed in the UI. There is exactly one row (pk=1)."""
+
+    smtp_host = models.CharField("SMTP server", max_length=255, blank=True)
+    smtp_port = models.PositiveIntegerField("port", default=25)
+    smtp_security = models.CharField(
+        "security", max_length=10, choices=SmtpSecurity.choices, default=SmtpSecurity.NONE
+    )
+    smtp_username = models.CharField("username", max_length=255, blank=True)
+    smtp_password_encrypted = models.TextField(blank=True)
+    smtp_sender = models.EmailField("sender address", blank=True)
+    smtp_timeout = models.PositiveIntegerField("timeout (seconds)", default=20)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "site settings"
+
+    def __str__(self):
+        return "Site settings"
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    @property
+    def has_smtp_password(self):
+        return bool(self.smtp_password_encrypted)
+
+    def set_smtp_password(self, raw):
+        from .crypto import encrypt
+
+        self.smtp_password_encrypted = encrypt(raw) if raw else ""
+
+    def get_smtp_password(self):
+        from .crypto import decrypt
+
+        return decrypt(self.smtp_password_encrypted) if self.smtp_password_encrypted else ""
+
+    @property
+    def email_configured(self):
+        return bool(self.smtp_host and self.smtp_sender)
+
+
+class AuditEvent(models.Model):
+    """Append-only record of who did what. Never edited or deleted by the application."""
+
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    # Kept as text so the record still reads correctly if the user is later renamed or removed.
+    actor_label = models.CharField(max_length=254, blank=True)
+    action = models.CharField(max_length=64, db_index=True)
+    target_type = models.CharField(max_length=64, blank=True)
+    target_id = models.CharField(max_length=64, blank=True)
+    target_label = models.CharField(max_length=255, blank=True)
+    details = models.JSONField(default=dict, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["target_type", "target_id"])]
+
+    def __str__(self):
+        return f"{self.created_at:%Y-%m-%d %H:%M} {self.actor_label} {self.action}"

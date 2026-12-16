@@ -1,0 +1,7 @@
+.auth-card { max-width: 420px; }
+.settings-nav .nav-link { color: var(--bs-body-color); border-radius: .375rem; }
+.settings-nav .nav-link.active { background: var(--bs-primary); color: #fff; }
+.token-key { word-break: break-all; }
+.table-nowrap td, .table-nowrap th { white-space: nowrap; }
+.htmx-request .htmx-indicator { display: inline-block; }
+.htmx-indicator { display: none; }
