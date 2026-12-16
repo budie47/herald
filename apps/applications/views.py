@@ -9,6 +9,8 @@ from apps.accounts.decorators import capability_required
 from apps.core.forms import apply_errors
 from apps.core.models import AuditEvent
 from apps.core.pagination import PAGE_SIZES, paginate
+from apps.findings.models import CloudFinding
+from apps.findings.selectors import open_counts
 
 from . import services
 from .forms import ApplicationForm, ContactForm
@@ -49,6 +51,7 @@ def app_detail(request, app_id):
         "servers": servers[:50],
         "accounts": accounts,
         "history": history,
+        "cloud_counts": open_counts(CloudFinding.objects.filter(application=app)),
     }
     return render(request, "applications/detail.html", context)
 

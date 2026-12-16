@@ -12,8 +12,6 @@ from .adapters import get_adapter
 from .forms import UploadForm
 from .models import ImportRun, RowAction
 
-TABS = [RowAction.NEW, RowAction.UPDATED, RowAction.REJECTED, RowAction.UNCHANGED]
-
 
 @capability_required("imports.manage")
 def import_list(request):
@@ -37,16 +35,19 @@ def import_list(request):
 @capability_required("imports.manage")
 def import_detail(request, pk):
     run = get_object_or_404(ImportRun, pk=pk)
-    tab = request.GET.get("tab") or (RowAction.NEW if run.summary.get("new") else RowAction.UPDATED)
-    if tab not in RowAction.values:
-        tab = RowAction.NEW
+    adapter = get_adapter(run.kind)
+    tabs = [RowAction(t) for t in adapter.tabs]
+    tab = request.GET.get("tab")
+    if tab not in adapter.tabs:
+        tab = next((t for t in tabs if run.summary.get(t.value)), tabs[0])
     rows, _ = paginate(request, run.rows.filter(action=tab), default=50)
     context = {
         "run": run,
         "tab": tab,
-        "tabs": [(t, t.label, run.summary.get(t.value, 0)) for t in TABS],
+        "tabs": [(t, t.label, run.summary.get(t.value, 0)) for t in tabs],
         "rows": rows,
-        "rows_template": get_adapter(run.kind).rows_template,
+        "rows_template": adapter.rows_template,
+        "notes_template": f"ingest/_notes_{run.kind}.html",
     }
     return render(request, "ingest/detail.html", context)
 

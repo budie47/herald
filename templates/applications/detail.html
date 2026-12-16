@@ -65,6 +65,16 @@
   <div class="col-xl-8">
     <div class="card shadow-sm mb-4">
       <div class="card-header bg-body d-flex justify-content-between">
+        <h2 class="h6 mb-0">Cloud findings</h2>
+        <a class="small" href="{% url 'cloud_findings:list' %}?app_id={{ app.app_id|urlencode }}&amp;status=all">All of them</a>
+      </div>
+      <div class="card-body">
+        {% if cloud_counts.total %}{% url 'cloud_findings:list' as list_url %}{% with base=list_url|add:"?app_id="|add:app.app_id|add:"&" %}{% include "findings/_open_counts.html" with counts=cloud_counts %}{% endwith %}
+        {% else %}<span class="small text-body-secondary">No open cloud findings.</span>{% endif %}
+      </div>
+    </div>
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-body d-flex justify-content-between">
         <h2 class="h6 mb-0">Servers</h2>
         <a class="small" href="{% url 'inventory:list' %}?q={{ app.app_id|urlencode }}">{{ server_count }} server{{ server_count|pluralize }}</a>
       </div>

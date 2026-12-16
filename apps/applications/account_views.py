@@ -9,6 +9,7 @@ from apps.accounts.decorators import capability_required
 from apps.core.forms import apply_errors
 from apps.core.models import AuditEvent
 from apps.core.pagination import PAGE_SIZES, paginate
+from apps.findings.selectors import open_counts
 
 from . import services
 from .forms import AssignForm, CloudAccountForm
@@ -54,9 +55,13 @@ def account_detail(request, pk):
         :20
     ]
     form = AssignForm(initial={"app_id": account.application.app_id if account.application else ""})
-    return render(
-        request, "applications/account_detail.html", {"account": account, "form": form, "history": history}
-    )
+    context = {
+        "account": account,
+        "form": form,
+        "history": history,
+        "cloud_counts": open_counts(account.findings.all()),
+    }
+    return render(request, "applications/account_detail.html", context)
 
 
 @capability_required("cloud_accounts.assign")

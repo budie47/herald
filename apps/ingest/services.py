@@ -93,6 +93,7 @@ def read_run(run_id):
     try:
         with transaction.atomic():
             run.rows.all().delete()
+            run.records.all().delete()
             run.based_on = latest_applied(run.kind)
             with open_table(run.file.path, adapter.columns, run.original_name) as table:
                 run.header_row = table.header_row
@@ -154,6 +155,7 @@ def apply_run(run_id):
             run.save(update_fields=["summary", "status", "applied_at"])
             # Unchanged rows only matter for the preview.
             run.rows.filter(action=RowAction.UNCHANGED).delete()
+            run.records.all().delete()
             audit.record("import.applied", actor=run.finished_by, target=run, **_counts(run.summary))
     except Exception as exc:
         if not isinstance(exc, ImportRefused):
@@ -179,6 +181,7 @@ def discard_run(*, run, user, request=None):
         run.finished_by = user
         run.save(update_fields=["status", "finished_by"])
         run.rows.all().delete()
+        run.records.all().delete()
         audit.record("import.discarded", actor=user, request=request, target=run)
         if run.file:
             transaction.on_commit(lambda: run.file.delete(save=False))

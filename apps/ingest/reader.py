@@ -96,12 +96,13 @@ def _csv_rows(path):
             continue
     else:  # pragma: no cover - cp1252 decodes nearly anything
         raise FileProblem("The file isn't readable text. Save it as CSV (UTF-8) or Excel.")
-    sample = text[:20000]
+    # Only the delimiter is guessed. Quoting stays standard (Excel's): the sniffer's quoting guesses go wrong on
+    # long descriptions that contain quotes, which shifts every later cell of the row.
     try:
-        dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
+        delimiter = csv.Sniffer().sniff(text[:20000], delimiters=",;\t").delimiter
     except csv.Error:
-        dialect = csv.excel
-    reader = csv.reader(io.StringIO(text, newline=""), dialect)
+        delimiter = ","
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
     yield from enumerate(reader, start=1)
 
 

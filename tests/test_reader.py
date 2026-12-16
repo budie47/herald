@@ -73,3 +73,16 @@ def test_broken_excel_is_explained(tmp_path):
     path.write_bytes(b"not a zip")
     with pytest.raises(FileProblem, match="Excel couldn't open"):
         rows_of(path)
+
+
+def test_csv_quotes_inside_long_cells_keep_columns_in_place(tmp_path):
+    """Regression: the sniffer used to guess the quoting wrong and shift the row's cells."""
+    text = (
+        "Name,Description,App ID\n"
+        'srv-1,"He said ""fix it"", then:\n  - step one, ""quoted""\n  - step two",APP-1\n'
+        "srv-2,plain,APP-2\n"
+    )
+    path = tmp_path / "quoted.csv"
+    path.write_text(text, encoding="utf-8")
+    _, rows = rows_of(path)
+    assert [r[1]["app_id"] for r in rows] == ["APP-1", "APP-2"]

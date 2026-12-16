@@ -14,7 +14,7 @@
 </head>
 <body class="{% block body_class %}bg-body-tertiary{% endblock %}">
 {% block body %}
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+<nav class="navbar navbar-expand-xl navbar-dark bg-dark mb-4">
   <div class="container-fluid">
     <a class="navbar-brand fw-semibold" href="{% url 'core:home' %}"><i class="bi bi-broadcast-pin me-1"></i>Herald</a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Menu">
@@ -25,6 +25,7 @@
         {% with ns=request.resolver_match.namespace %}
         <li class="nav-item"><a class="nav-link {% if ns == 'core' %}active{% endif %}" href="{% url 'core:home' %}">Dashboard</a></li>
         <li class="nav-item"><a class="nav-link {% if ns == 'applications' %}active{% endif %}" href="{% url 'applications:list' %}">Applications</a></li>
+        <li class="nav-item"><a class="nav-link {% if ns == 'cloud_findings' %}active{% endif %}" href="{% url 'cloud_findings:list' %}">Cloud findings</a></li>
         <li class="nav-item"><a class="nav-link {% if ns == 'inventory' %}active{% endif %}" href="{% url 'inventory:list' %}">Servers</a></li>
         <li class="nav-item"><a class="nav-link {% if ns == 'cloud_accounts' %}active{% endif %}" href="{% url 'cloud_accounts:list' %}">Cloud accounts</a></li>
         {% if can.imports_manage %}

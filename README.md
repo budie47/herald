@@ -4,14 +4,14 @@ Application ownership and vulnerability notifications: Herald collects cloud fin
 (Qualys, matched to applications through CMDB), works out which application owns each one, and helps the team notify
 and follow up with the right people.
 
-This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch contains **Phases 0 and 1**.
+This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch contains **Phases 0 to 2**.
 
 | Phase | Status |
 |---|---|
 | 0. Foundation: sign-in, roles, users, email settings, audit log, API tokens, CI | Done |
 | 1. Applications, contacts, cloud accounts, CMDB import, read API | Done |
-| 2. Cloud findings (Salus) | Next |
-| 3. Server findings (Qualys) | Planned |
+| 2. Cloud findings (Salus): import, lifecycle, pages, CSV export, API | Done |
+| 3. Server findings (Qualys) | Next |
 | 4. Dashboards | Planned |
 | 5. Notifications and follow-ups | Planned |
 | 6. API v1 for the End of Life application | Planned |
@@ -75,6 +75,18 @@ before another import was applied must be uploaded again.
   identical and rejected if they differ.
 - Servers missing from a file are left as they are; CMDB's operational status marks retired ones.
 
+**Salus cloud findings** (Phase 2): one row per Salus alert, matched by `Alert ID`.
+- App ID: the alert's own App ID, else the App ID given to its cloud account in Herald, else **Unassigned**. Giving
+  an account an App ID later moves its unassigned findings to it.
+- App IDs and cloud accounts new to Herald are registered. Salus contacts (OMNI Technical, Business, CMS, Group,
+  Financial) fill an application's contacts until someone edits them in Herald; after that the preview only lists
+  the differences.
+- A finding is **Remediated** when a newer scan of the same account and asset no longer lists it, and **Reopened**
+  when it comes back. Only severities present in the file can be closed, so a High-only export never closes
+  Critical findings. A rejected row never counts as a fix. Rows older than what Herald has are skipped.
+- **Cloud findings** lists them with filters (status, severity, asset type, unassigned, past SLO) and downloads
+  the filtered list as CSV.
+
 ## Sign-in and passwords
 
 - Email and password. Five failed attempts for one email from one address lock that pair for 15 minutes
@@ -100,6 +112,9 @@ curl -H "Authorization: Bearer hrd_..." http://localhost:8000/api/v1/me
 | `GET /api/v1/servers?q=&app_id=&os=&environment=&status=active\|retired` | Servers from CMDB |
 | `GET /api/v1/servers/{name}` | One server with every CMDB column |
 | `GET /api/v1/cloud-accounts?app_id=&provider=&assigned=` | Cloud accounts |
+| `GET /api/v1/cloud-findings?status=&severity=&app_id=&account=&asset_type=&owner=&slo=&q=` | Cloud findings (open by default) |
+| `GET /api/v1/cloud-findings/summary?app_id=&account=` | Open cloud findings by severity, and how many are past SLO |
+| `GET /api/v1/cloud-findings/{alert_id}` | One cloud finding with the vulnerability's description |
 
 Lists are paged: `?page=2&page_size=500` (100 by default, 500 at most). A token sees everything; a signed-in user sees
 the same as on the pages.

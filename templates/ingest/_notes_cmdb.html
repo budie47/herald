@@ -1,0 +1,8 @@
+{% if run.summary.app_changed %}<p class="small"><span class="badge text-bg-warning">{{ run.summary.app_changed }}</span> server{{ run.summary.app_changed|pluralize }} get a different App ID.</p>{% endif %}
+{% if run.summary.new_app_ids %}
+<div class="alert alert-info small">
+  {% if run.status == 'applied' %}These App IDs were registered{% else %}These App IDs are new to Herald and will be registered{% endif %} without contacts. Add their support team before notifying:
+  {{ run.summary.new_app_ids|join:", " }}
+</div>
+{% endif %}
+{% if run.summary.duplicates_merged %}<p class="small text-body-secondary">{{ run.summary.duplicates_merged }} identical duplicate row{{ run.summary.duplicates_merged|pluralize }} counted once.</p>{% endif %}

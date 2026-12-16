@@ -104,6 +104,8 @@ class CloudAccount(models.Model):
     assigned_at = models.DateTimeField(null=True, blank=True)
     notes = models.TextField(blank=True)
     source = models.CharField(max_length=20, choices=Source.choices, default=Source.MANUAL)
+    # Organisation columns from the latest Salus import (CSB ID, CMS, function, firm, country).
+    attributes = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

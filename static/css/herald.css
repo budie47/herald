@@ -5,3 +5,12 @@
 .table-nowrap td, .table-nowrap th { white-space: nowrap; }
 .htmx-request .htmx-indicator { display: inline-block; }
 .htmx-indicator { display: none; }
+
+/* Severity badges: the same colours everywhere a severity is shown. */
+.sev-critical { background-color: #7a1022; color: #fff; }
+.sev-high { background-color: #c8102e; color: #fff; }
+.sev-medium { background-color: #f2a900; color: #212529; }
+.sev-low { background-color: #3d7ab8; color: #fff; }
+.sev-info { background-color: #6c757d; color: #fff; }
+.text-truncate-30 { max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
+.navbar-nav .nav-link { white-space: nowrap; }

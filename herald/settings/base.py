@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     "apps.api",
     "apps.applications",
     "apps.inventory",
+    "apps.findings",
     "apps.ingest",
 ]
 

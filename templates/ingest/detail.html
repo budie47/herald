@@ -27,23 +27,12 @@
 {% if run.summary %}
 <div class="row g-3 mb-3">
   {% for value, label, count in tabs %}
-  <div class="col-6 col-lg-2"><div class="card shadow-sm h-100"><div class="card-body py-2">
-    <div class="small text-body-secondary">{{ label }}</div><div class="fs-4 fw-semibold">{{ count }}</div>
-  </div></div></div>
+  <div class="col-6 col-md-3 col-xl"><a class="card shadow-sm h-100 text-decoration-none {% if value == tab %}border-primary{% endif %}" href="?tab={{ value }}"><div class="card-body py-2">
+    <div class="small text-body-secondary">{{ label }}</div><div class="fs-4 fw-semibold text-body">{{ count }}</div>
+  </div></a></div>
   {% endfor %}
-  {% if run.kind == 'cmdb' %}
-  <div class="col-6 col-lg-2"><div class="card shadow-sm h-100"><div class="card-body py-2">
-    <div class="small text-body-secondary">Get a different App ID</div><div class="fs-4 fw-semibold">{{ run.summary.app_changed|default:0 }}</div>
-  </div></div></div>
-  {% endif %}
 </div>
-{% if run.summary.new_app_ids %}
-<div class="alert alert-info small">
-  {% if run.status == 'applied' %}These App IDs were registered{% else %}These App IDs are new to Herald and will be registered{% endif %} without contacts. Add their support team before notifying:
-  {{ run.summary.new_app_ids|join:", " }}
-</div>
-{% endif %}
-{% if run.summary.duplicates_merged %}<p class="small text-body-secondary">{{ run.summary.duplicates_merged }} identical duplicate row{{ run.summary.duplicates_merged|pluralize }} counted once.</p>{% endif %}
+{% include notes_template %}
 
 <ul class="nav nav-tabs">
   {% for value, label, count in tabs %}

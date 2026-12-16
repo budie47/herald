@@ -4,6 +4,7 @@ from django.db import models
 
 class ImportKind(models.TextChoices):
     CMDB = "cmdb", "CMDB servers"
+    SALUS = "salus", "Salus cloud findings"
 
 
 class ImportStatus(models.TextChoices):
@@ -64,7 +65,10 @@ class ImportRun(models.Model):
 class RowAction(models.TextChoices):
     NEW = "new", "New"
     UPDATED = "updated", "Updated"
+    REOPENED = "reopened", "Reopened"
+    REMEDIATED = "remediated", "Remediated"
     UNCHANGED = "unchanged", "Unchanged"
+    SKIPPED = "skipped", "Older than Herald's"
     REJECTED = "rejected", "Rejected"
 
 
@@ -81,7 +85,25 @@ class StagedRow(models.Model):
 
     class Meta:
         ordering = ["row_number"]
-        indexes = [models.Index(fields=["run", "action", "row_number"])]
+        indexes = [
+            models.Index(fields=["run", "action", "row_number"]),
+            models.Index(fields=["run", "key"]),
+        ]
 
     def __str__(self):
         return f"Row {self.row_number}: {self.action}"
+
+
+class StagedRecord(models.Model):
+    """Reference data an import collects once rather than on every row: vulnerabilities, applications, accounts."""
+
+    run = models.ForeignKey(ImportRun, on_delete=models.CASCADE, related_name="records")
+    kind = models.CharField(max_length=20)
+    key = models.CharField(max_length=255)
+    data = models.JSONField(default=dict)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["run", "kind", "key"], name="staged_record_unique")]
+
+    def __str__(self):
+        return f"{self.kind} {self.key}"

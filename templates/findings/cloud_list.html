@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Cloud findings{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h1 class="h3 mb-0">Cloud findings</h1>
+  <div class="d-flex gap-2">
+    {% if can.imports_manage %}<a class="btn btn-outline-primary btn-sm" href="{% url 'ingest:list' %}"><i class="bi bi-upload me-1"></i>Upload Salus report</a>{% endif %}
+  </div>
+</div>
+<div class="mb-3">{% with base="?" %}{% include "findings/_open_counts.html" %}{% endwith %}</div>
+<form class="row g-2 mb-3" method="get" hx-get="{% url 'cloud_findings:list' %}" hx-target="#finding-rows" hx-push-url="true"
+      hx-trigger="input changed delay:300ms from:#q, change from:select">
+  <div class="col-12 col-xxl"><input class="form-control form-control-sm" id="q" type="search" name="q" value="{{ q }}" placeholder="CVE, package, image, asset or Alert ID"></div>
+  <div class="col-md-auto">
+    <select class="form-select form-select-sm" name="status" aria-label="Status">
+      <option value="all" {% if status == 'all' %}selected{% endif %}>Any status</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-auto">
+    <select class="form-select form-select-sm" name="severity" aria-label="Severity">
+      <option value="">Any severity</option>
+      {% for value, label in severities %}<option value="{{ value }}" {% if value|stringformat:"d" == severity %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-auto">
+    <select class="form-select form-select-sm" name="asset_type" aria-label="Asset type">
+      <option value="">Any asset type</option>
+      {% for t in asset_types %}<option value="{{ t }}" {% if t == asset_type %}selected{% endif %}>{{ t }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-auto">
+    <select class="form-select form-select-sm" name="owner" aria-label="App ID">
+      <option value="">Assigned or not</option>
+      <option value="unassigned" {% if owner == 'unassigned' %}selected{% endif %}>Unassigned</option>
+      <option value="assigned" {% if owner == 'assigned' %}selected{% endif %}>Has an App ID</option>
+    </select>
+  </div>
+  <div class="col-md-auto">
+    <select class="form-select form-select-sm" name="slo" aria-label="SLO">
+      <option value="">Any SLO</option>
+      <option value="overdue" {% if slo == 'overdue' %}selected{% endif %}>Past SLO date</option>
+    </select>
+  </div>
+  {% if app_id %}<input type="hidden" name="app_id" value="{{ app_id }}">{% endif %}
+  {% if account %}<input type="hidden" name="account" value="{{ account }}">{% endif %}
+  <div class="col-md-auto d-flex gap-2">{% include "_page_size.html" %}<button class="btn btn-sm btn-outline-secondary" type="submit">Filter</button></div>
+</form>
+{% if app_id or account %}
+<p class="small">Showing {% if app_id %}App ID <strong>{{ app_id }}</strong>{% endif %}{% if account %} account <strong>{{ account }}</strong>{% endif %}. <a href="{% url 'cloud_findings:list' %}">Show all</a></p>
+{% endif %}
+<div id="finding-rows">{% include "findings/_cloud_rows.html" %}</div>
+{% endblock %}

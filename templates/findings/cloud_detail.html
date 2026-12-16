@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ f.vulnerability.key }} · {{ f.asset_type }}{% endblock %}
+{% block content %}
+<div class="small text-body-secondary"><a href="{% url 'cloud_findings:list' %}">Cloud findings</a></div>
+<h1 class="h3 mb-1">{{ f.vulnerability.key }} {% include "findings/_severity.html" with value=f.severity %}</h1>
+<div class="mb-3">
+  {% if f.is_open %}<span class="badge text-bg-light border">Open {{ f.days_open }} day{{ f.days_open|pluralize }}</span>{% if f.reopened_on %} <span class="badge text-bg-warning">Reopened {{ f.reopened_on|date:"j M Y" }}</span>{% endif %}
+  {% else %}<span class="badge text-bg-success">Remediated {{ f.remediated_on|date:"j M Y" }}</span>{% endif %}
+  {% if f.slo_overdue %}<span class="badge text-bg-danger">Past SLO date {{ f.slo_date|date:"j M Y" }}</span>{% endif %}
+  <span class="small text-body-secondary ms-1">Alert {{ f.alert_id }}</span>
+</div>
+<div class="row g-4">
+  <div class="col-xl-5">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Who it belongs to</h2></div>
+      <div class="card-body small">
+        {% if f.application %}
+          <p class="mb-1"><a href="{% url 'applications:detail' f.application.app_id %}">{{ f.application }}</a></p>
+          <p class="text-body-secondary mb-0">{% if f.app_source == 'finding' %}From the App ID on the Salus alert.{% else %}From its cloud account, because the Salus alert has no App ID.{% endif %}</p>
+        {% else %}
+          <p class="mb-1"><span class="badge text-bg-warning">Unassigned</span></p>
+          <p class="text-body-secondary mb-0">The alert has no App ID and its cloud account has none either. {% if can.cloud_accounts_assign %}<a href="{% url 'cloud_accounts:detail' f.account.pk %}">Give the account an App ID</a> and its unassigned findings follow.{% endif %}</p>
+        {% endif %}
+      </div>
+    </div>
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Dates</h2></div>
+      <div class="card-body">
+        <dl class="row small mb-0">
+          <dt class="col-5">First seen</dt><dd class="col-7">{{ f.first_seen|date:"j M Y" }}</dd>
+          <dt class="col-5">Last seen</dt><dd class="col-7">{{ f.last_seen|date:"j M Y" }}</dd>
+          <dt class="col-5">SLO date</dt><dd class="col-7">{{ f.slo_date|date:"j M Y"|default:"—" }}</dd>
+          {% if f.remediated_on %}<dt class="col-5">Remediated</dt><dd class="col-7">{{ f.remediated_on|date:"j M Y" }}{% if f.remediated_import and can.imports_manage %} (<a href="{% url 'ingest:detail' f.remediated_import.pk %}">import {{ f.remediated_import.pk }}</a>){% endif %}</dd>{% endif %}
+          {% if can.imports_manage %}
+          <dt class="col-5">First import</dt><dd class="col-7">{% if f.first_import %}<a href="{% url 'ingest:detail' f.first_import.pk %}">{{ f.first_import.pk }}</a>{% else %}—{% endif %}</dd>
+          <dt class="col-5">Latest import</dt><dd class="col-7">{% if f.last_import %}<a href="{% url 'ingest:detail' f.last_import.pk %}">{{ f.last_import.pk }}</a>{% else %}—{% endif %}</dd>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+    <div class="card shadow-sm">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Vulnerability</h2></div>
+      <div class="card-body small">
+        <p>{{ f.vulnerability.description|default:"No description."|linebreaksbr }}</p>
+        {% if f.vulnerability.link %}<a href="{{ f.vulnerability.link }}" rel="noopener noreferrer" target="_blank">{{ f.vulnerability.link }} <i class="bi bi-box-arrow-up-right"></i></a>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-7">
+    <div class="card shadow-sm">
+      <div class="card-header bg-body"><h2 class="h6 mb-0">Where</h2></div>
+      <div class="card-body">
+        <dl class="row small mb-0">
+          <dt class="col-4">Cloud account</dt><dd class="col-8"><a href="{% url 'cloud_accounts:detail' f.account.pk %}">{{ f.account }}</a></dd>
+          <dt class="col-4">Environment</dt><dd class="col-8">{{ f.environment|default:"—" }}</dd>
+          <dt class="col-4">Asset type</dt><dd class="col-8">{{ f.asset_type }}</dd>
+          <dt class="col-4">Asset ID</dt><dd class="col-8 text-break">{{ f.asset_id }}{% if others_on_asset %}<br><a href="{% url 'cloud_findings:list' %}?q={{ f.asset_id|urlencode }}">{{ others_on_asset }} other open finding{{ others_on_asset|pluralize }} on this asset</a>{% endif %}</dd>
+          {% if f.cluster %}<dt class="col-4">Cluster</dt><dd class="col-8">{{ f.cluster }}</dd>{% endif %}
+          {% if f.instance %}<dt class="col-4">Instance</dt><dd class="col-8 text-break">{{ f.instance }}</dd>{% endif %}
+          {% if f.registry %}<dt class="col-4">Registry</dt><dd class="col-8 text-break">{{ f.registry }}</dd>{% endif %}
+          {% if f.repository %}<dt class="col-4">Repository</dt><dd class="col-8">{{ f.repository }}</dd>{% endif %}
+          {% if f.image %}<dt class="col-4">Image</dt><dd class="col-8">{{ f.image }}</dd>{% endif %}
+          <dt class="col-4">Package</dt><dd class="col-8">{{ f.package|default:"—" }}</dd>
+          <dt class="col-4">Current version</dt><dd class="col-8 text-break">{{ f.current_version|default:"—" }}</dd>
+          <dt class="col-4">Recommended version</dt><dd class="col-8 text-break">{{ f.fixed_version|default:"—" }}</dd>
+          <dt class="col-4">Package path</dt><dd class="col-8 text-break">{{ f.package_path|default:"—" }}</dd>
+          {% if f.os %}<dt class="col-4">OS</dt><dd class="col-8">{{ f.os }} {{ f.os_version }}{% if f.os_end_of_life %} <span class="text-body-secondary">(end of life {{ f.os_end_of_life|date:"j M Y" }})</span>{% endif %}</dd>{% endif %}
+          {% for key, value in f.details.items %}<dt class="col-4">{% if key == 'layer_id' %}Layer ID{% elif key == 'layer_instruction' %}Layer instruction{% else %}{{ key }}{% endif %}</dt><dd class="col-8 text-break"><code class="small">{{ value }}</code></dd>{% endfor %}
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

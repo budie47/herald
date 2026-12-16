@@ -1,0 +1,20 @@
+{% with s=run.summary %}
+<div class="card shadow-sm mb-3"><div class="card-body small">
+  <p class="mb-2"><strong>Severities in this file:</strong> {{ s.severities|join:", "|default:"none" }}.
+    Only open findings of these severities can be closed by it{% if s.held_by_severity %}: <strong>{{ s.held_by_severity }}</strong> open finding{{ s.held_by_severity|pluralize }} of other severities on the scanned assets stay{{ s.held_by_severity|pluralize:"s," }} open{% endif %}.</p>
+  {% if s.held_by_rejected_row %}<p class="mb-2"><strong>{{ s.held_by_rejected_row }}</strong> finding{{ s.held_by_rejected_row|pluralize }} stay open because a rejected row on the same asset has no Alert ID, so Herald can't tell whether it was fixed.</p>{% endif %}
+  {% if s.skipped %}<p class="mb-2"><strong>{{ s.skipped }}</strong> row{{ s.skipped|pluralize }} are older than what Herald already has and change nothing.</p>{% endif %}
+  {% if s.unassigned_new %}<p class="mb-2"><span class="badge text-bg-warning">{{ s.unassigned_new }}</span> new or reopened finding{{ s.unassigned_new|pluralize }} will be <strong>Unassigned</strong>: no App ID on the alert and none on its cloud account.</p>{% endif %}
+  {% if s.duplicates_merged %}<p class="mb-2 text-body-secondary">{{ s.duplicates_merged }} identical duplicate row{{ s.duplicates_merged|pluralize }} counted once.</p>{% endif %}
+  {% if s.new_app_count %}<p class="mb-2">{% if run.status == 'applied' %}Registered{% else %}Will register{% endif %} <strong>{{ s.new_app_count }}</strong> App ID{{ s.new_app_count|pluralize }}, with the Salus contacts: {{ s.new_app_ids|join:", " }}{% if s.new_app_count > s.new_app_ids|length %} and more{% endif %}.</p>{% endif %}
+  {% if s.new_account_count %}<p class="mb-2">{% if run.status == 'applied' %}Added{% else %}Will add{% endif %} <strong>{{ s.new_account_count }}</strong> cloud account{{ s.new_account_count|pluralize }}: {{ s.new_accounts|join:", " }}{% if s.new_account_count > s.new_accounts|length %} and more{% endif %}.</p>{% endif %}
+  {% if run.status == 'applied' and s.contacts_added %}<p class="mb-2">Added {{ s.contacts_added }} Salus contact{{ s.contacts_added|pluralize }}.</p>{% endif %}
+  {% if s.contact_differences %}
+  <p class="mb-1">Contacts edited in Herald differ from Salus. Herald's are kept; check whether they need updating:</p>
+  <table class="table table-sm mb-0">
+    <thead><tr><th>App ID</th><th>Role</th><th>In Salus</th><th>In Herald</th></tr></thead>
+    <tbody>{% for d in s.contact_differences %}<tr><td><a href="{% url 'applications:detail' d.app_id %}">{{ d.app_id }}</a></td><td>{{ d.role }}</td><td>{{ d.salus|join:", "|default:"—" }}</td><td>{{ d.herald|join:", "|default:"—" }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+</div></div>
+{% endwith %}

@@ -5,6 +5,8 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.core import audit
+from apps.findings.models import AppSource as FindingAppSource
+from apps.findings.models import CloudFinding
 
 from .models import Application, CloudAccount, Contact, Source
 from .selectors import find_application
@@ -20,6 +22,10 @@ def create_application(*, actor, app_id, request=None, **fields):
     app = Application(app_id=app_id, source=Source.MANUAL, **{k: fields.get(k, "") for k in APP_FIELDS})
     app.full_clean()
     app.save()
+    # Findings whose Salus App ID was this one (say it was deleted and is registered again) belong to it again.
+    CloudFinding.objects.filter(salus_app_id__iexact=app.app_id, application__isnull=True).update(
+        application=app, app_source=FindingAppSource.FINDING
+    )
     audit.record("application.created", actor=actor, target=app, request=request)
     return app
 
@@ -43,6 +49,9 @@ def update_application(*, actor, application, request=None, **fields):
 def delete_application(*, actor, application, request=None):
     servers = application.servers.count()
     accounts = application.cloud_accounts.count()
+    findings = CloudFinding.objects.filter(application=application).update(
+        application=None, app_source=FindingAppSource.NONE
+    )
     audit.record(
         "application.deleted",
         actor=actor,
@@ -50,6 +59,7 @@ def delete_application(*, actor, application, request=None):
         request=request,
         servers_unassigned=servers,
         accounts_unassigned=accounts,
+        cloud_findings_unassigned=findings,
     )
     application.delete()
 
@@ -114,5 +124,21 @@ def assign_cloud_account(*, actor, account, app_id, request=None):
     account.assigned_by = actor
     account.assigned_at = timezone.now()
     account.save(update_fields=["application", "assigned_by", "assigned_at"])
-    audit.record("cloud_account.assigned", actor=actor, target=account, request=request, app_id=[old, new])
+    # Findings without an App ID of their own follow the account.
+    moved = (
+        CloudFinding.objects.filter(account=account)
+        .exclude(app_source=FindingAppSource.FINDING)
+        .update(
+            application=application,
+            app_source=FindingAppSource.ACCOUNT if application else FindingAppSource.NONE,
+        )
+    )
+    audit.record(
+        "cloud_account.assigned",
+        actor=actor,
+        target=account,
+        request=request,
+        app_id=[old, new],
+        findings=moved,
+    )
     return account

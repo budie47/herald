@@ -107,3 +107,105 @@ def make_account(account_id="111122223333", provider="aws", app=None, **fields):
 
 def make_server(name, app=None, **fields):
     return Server.objects.create(name=name, application=app, **fields)
+
+
+SALUS_HEADERS = [
+    "CSB ID",
+    "Account ID",
+    "Account Name",
+    "Asset Type",
+    "Asset ID",
+    "Alert Opened",
+    "Last Scan",
+    "Days Open",
+    "SLO Date",
+    "Severity",
+    "CVE ID",
+    "CVE Description",
+    "CVE Link",
+    "Cluster",
+    "Instance",
+    "Repository",
+    "Registry",
+    "Image",
+    "Package",
+    "Current Version",
+    "Recommended Version",
+    "Package Path",
+    "Layer ID",
+    "Layer Instruction",
+    "OS",
+    "OS Version",
+    "End of Life",
+    "Participating Firm",
+    "Country",
+    "CMS",
+    "Function",
+    "CSP",
+    "Environment",
+    "App ID",
+    "App Service",
+    "Service Portfolio",
+    "Service Area",
+    "Data Classification",
+    "Data Qualification",
+    "OMNI Technical Contact",
+    "OMNI Business Contact",
+    "OMNI CMS Contact",
+    "OMNI Group Contact",
+    "OMNI Financial Contact",
+    "Alert ID",
+]
+
+
+def salus_row(alert_id, **overrides):
+    """One Salus row. Override columns by their header with spaces as underscores, e.g. Last_Scan=..."""
+    row = {
+        "CSB ID": "CSB_1",
+        "Account ID": "111122223333",
+        "Account Name": "svc-prd",
+        "Asset Type": "Host",
+        "Asset ID": "i-0001",
+        "Alert Opened": "01 December 2026",
+        "Last Scan": "14 December 2026",
+        "Days Open": "13",
+        "SLO Date": "30 December 2026",
+        "Severity": "High",
+        "CVE ID": "CVE-2026-0001",
+        "CVE Description": 'A "quoted" problem,\nover two lines.',
+        "CVE Link": "https://example.com/CVE-2026-0001",
+        "Package": "openssl",
+        "Current Version": "3.0.1",
+        "Recommended Version": "fixed in 3.0.2",
+        "Package Path": "/var/lib/dpkg/status",
+        "OS": "Ubuntu",
+        "OS Version": "24.04",
+        "End of Life": "31 May 2029",
+        "Participating Firm": "Example Org",
+        "Country": "Example Region",
+        "CMS": "DEMO-IT",
+        "Function": "IT",
+        "CSP": "AWS",
+        "Environment": "PRD",
+        "App ID": "APP-1",
+        "App Service": "Portal",
+        "Service Portfolio": "Operations",
+        "Service Area": "Tech",
+        "Data Classification": "Public",
+        "OMNI Technical Contact": "tech@example.com",
+        "OMNI Business Contact": "",
+        "OMNI CMS Contact": "",
+        "OMNI Group Contact": "group@example.com",
+        "OMNI Financial Contact": "finance@example.com",
+        "Alert ID": alert_id,
+    }
+    row.update({k.replace("_", " "): v for k, v in overrides.items()})
+    return row
+
+
+def salus_upload(rows, name="salus.csv"):
+    return csv_upload(rows, headers=SALUS_HEADERS, name=name)
+
+
+def import_salus(rows, user):
+    return apply(read(salus_upload(rows), user, kind="salus"), user)

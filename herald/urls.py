@@ -9,6 +9,7 @@ urlpatterns = [
     path("applications/", include("apps.applications.urls")),
     path("cloud-accounts/", include("apps.applications.account_urls")),
     path("servers/", include("apps.inventory.urls")),
+    path("cloud-findings/", include("apps.findings.urls")),
     path("imports/", include("apps.ingest.urls")),
     path("api/v1/", api.urls),
 ]

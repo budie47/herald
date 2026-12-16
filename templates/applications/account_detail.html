@@ -24,10 +24,21 @@
           <dt class="col-5">Environment</dt><dd class="col-7">{{ account.environment|default:"—" }}</dd>
           <dt class="col-5">Added</dt><dd class="col-7">{{ account.created_at|date:"j M Y" }} ({{ account.get_source_display }})</dd>
           <dt class="col-5">Notes</dt><dd class="col-7">{{ account.notes|default:"—"|linebreaksbr }}</dd>
+          {% for key, value in account.attributes.items %}<dt class="col-5">{% if key == 'csb_id' %}CSB ID{% elif key == 'cms' %}CMS{% elif key == 'firm' %}Participating firm{% else %}{{ key|capfirst }}{% endif %}</dt><dd class="col-7">{{ value }}</dd>{% endfor %}
         </dl>
       </div>
     </div>
   </div>
-  <div class="col-xl-7">{% include "_history.html" %}</div>
+  <div class="col-xl-7">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-body d-flex justify-content-between"><h2 class="h6 mb-0">Cloud findings</h2>
+        <a class="small" href="{% url 'cloud_findings:list' %}?account={{ account.account_id|urlencode }}&amp;status=all">All of them</a></div>
+      <div class="card-body">
+        {% if cloud_counts.total %}{% url 'cloud_findings:list' as list_url %}{% with base=list_url|add:"?account="|add:account.account_id|add:"&" %}{% include "findings/_open_counts.html" with counts=cloud_counts %}{% endwith %}
+        {% else %}<span class="small text-body-secondary">No open cloud findings.</span>{% endif %}
+      </div>
+    </div>
+    {% include "_history.html" %}
+  </div>
 </div>
 {% endblock %}
