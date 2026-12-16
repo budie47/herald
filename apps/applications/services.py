@@ -8,11 +8,16 @@ from apps.core import audit
 from apps.dashboard.services import request_refresh
 from apps.findings.models import AppSource as FindingAppSource
 from apps.findings.models import CloudFinding
+from apps.webhooks import services as webhooks
 
 from .models import Application, CloudAccount, Contact, Source
 from .selectors import find_application
 
 APP_FIELDS = ["name", "service", "portfolio", "service_area", "data_classification", "notes"]
+
+
+def _changed(application, change, **extra):
+    webhooks.emit("application.changed", {"app_id": application.app_id, "change": change, **extra})
 
 
 @transaction.atomic
@@ -29,6 +34,7 @@ def create_application(*, actor, app_id, request=None, **fields):
     )
     request_refresh()
     audit.record("application.created", actor=actor, target=app, request=request)
+    _changed(app, "created")
     return app
 
 
@@ -44,6 +50,7 @@ def update_application(*, actor, application, request=None, **fields):
     if changes:
         application.save()
         audit.record("application.updated", actor=actor, target=application, request=request, changes=changes)
+        _changed(application, "updated", fields=sorted(changes))
     return application
 
 
@@ -70,6 +77,7 @@ def delete_application(*, actor, application, request=None):
         accounts_unassigned=accounts,
         cloud_findings_unassigned=findings,
     )
+    _changed(application, "deleted")
     application.delete()
 
 
@@ -85,6 +93,7 @@ def add_contact(*, actor, application, role, email, name="", request=None):
     audit.record(
         "contact.added", actor=actor, target=application, request=request, role=role, email=contact.email
     )
+    _changed(application, "contacts")
     return contact
 
 
@@ -102,6 +111,7 @@ def remove_contact(*, actor, contact, request=None):
     contact.delete()
     application.contacts_managed_in_herald = True
     application.save(update_fields=["contacts_managed_in_herald", "updated_at"])
+    _changed(application, "contacts")
 
 
 @transaction.atomic
@@ -151,5 +161,15 @@ def assign_cloud_account(*, actor, account, app_id, request=None):
         request=request,
         app_id=[old, new],
         findings=moved,
+    )
+    webhooks.emit(
+        "ownership.changed",
+        {
+            "object": "cloud_account",
+            "provider": account.provider,
+            "account_id": account.account_id,
+            "app_id": [old, new],
+            "findings_moved": moved,
+        },
     )
     return account

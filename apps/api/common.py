@@ -20,14 +20,14 @@ from ninja import Field, Router, Schema
 from pydantic import create_model
 
 from .errors import ApiError
-from .models import ApiToken
 
 DEFAULT_LIMIT = 100
 MAX_LIMIT = 1000
 
 
 def is_token(request):
-    return isinstance(request.auth, ApiToken)
+    """True for a service account (an API key or an identity provider token), False for a signed-in user."""
+    return getattr(request.auth, "is_service", False)
 
 
 def caller(request):

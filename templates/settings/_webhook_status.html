@@ -1,0 +1,1 @@
+<span class="badge {% if delivery.status == 'delivered' %}text-bg-success{% elif delivery.status == 'failed' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ delivery.get_status_display }}</span>

@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     "apps.ingest",
     "apps.dashboard",
     "apps.notifications",
+    "apps.webhooks",
 ]
 
 MIDDLEWARE = [
@@ -120,6 +121,8 @@ AUTH_USER_MODEL = "accounts.User"
 AUTHENTICATION_BACKENDS = [
     "axes.backends.AxesStandaloneBackend",
     "django.contrib.auth.backends.ModelBackend",
+    # Does nothing unless single sign-on is configured (below).
+    "apps.accounts.sso.HeraldOIDCBackend",
 ]
 LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "core:home"
@@ -146,6 +149,41 @@ AXES_USERNAME_CALLABLE = "apps.accounts.auth.axes_username"
 AXES_USERNAME_FORM_FIELD = "username"
 # Behind a reverse proxy that sets X-Real-IP to the browser's address (and is the only way in).
 HERALD_TRUST_X_REAL_IP = env_bool("HERALD_TRUST_X_REAL_IP")
+
+# --- Single sign-on (OpenID Connect). Off unless HERALD_OIDC_CLIENT_ID is set. See README. -------
+HERALD_OIDC_ENABLED = bool(env("HERALD_OIDC_CLIENT_ID"))
+# Shown on the button: "Sign in with <name>".
+HERALD_OIDC_PROVIDER_NAME = env("HERALD_OIDC_PROVIDER_NAME", "company sign-in")
+# Off: only people who already have a Herald user can sign in. On: others get a new User-role account.
+HERALD_OIDC_CREATE_USERS = env_bool("HERALD_OIDC_CREATE_USERS")
+OIDC_RP_CLIENT_ID = env("HERALD_OIDC_CLIENT_ID", "")
+OIDC_RP_CLIENT_SECRET = env("HERALD_OIDC_CLIENT_SECRET", "")
+OIDC_OP_AUTHORIZATION_ENDPOINT = env("HERALD_OIDC_AUTHORIZATION_ENDPOINT", "")
+OIDC_OP_TOKEN_ENDPOINT = env("HERALD_OIDC_TOKEN_ENDPOINT", "")
+OIDC_OP_USER_ENDPOINT = env("HERALD_OIDC_USERINFO_ENDPOINT", "")
+OIDC_OP_JWKS_ENDPOINT = env("HERALD_OIDC_JWKS_ENDPOINT", "")
+OIDC_RP_SIGN_ALGO = env("HERALD_OIDC_SIGN_ALGO", "RS256")
+OIDC_RP_SCOPES = "openid email profile"
+OIDC_USE_PKCE = True
+OIDC_CREATE_USER = HERALD_OIDC_CREATE_USERS
+OIDC_TIMEOUT = 10
+OIDC_AUTHENTICATE_CLASS = "apps.accounts.sso.SignInView"
+OIDC_CALLBACK_CLASS = "apps.accounts.sso.CallbackView"
+LOGIN_REDIRECT_URL_FAILURE = "/accounts/login/"
+if HERALD_OIDC_ENABLED:
+    missing = [
+        name
+        for name, value in {
+            "HERALD_OIDC_CLIENT_SECRET": OIDC_RP_CLIENT_SECRET,
+            "HERALD_OIDC_AUTHORIZATION_ENDPOINT": OIDC_OP_AUTHORIZATION_ENDPOINT,
+            "HERALD_OIDC_TOKEN_ENDPOINT": OIDC_OP_TOKEN_ENDPOINT,
+            "HERALD_OIDC_USERINFO_ENDPOINT": OIDC_OP_USER_ENDPOINT,
+            "HERALD_OIDC_JWKS_ENDPOINT": OIDC_OP_JWKS_ENDPOINT,
+        }.items()
+        if not value
+    ]
+    if missing:
+        raise ImproperlyConfigured(f"Single sign-on needs {', '.join(missing)} (see README).")
 
 SESSION_COOKIE_AGE = 60 * 60 * 8
 SESSION_COOKIE_HTTPONLY = True
@@ -205,6 +243,20 @@ HERALD_SMTP_DEFAULTS = {
     "security": env("HERALD_SMTP_SECURITY", "none"),
     "sender": env("HERALD_SMTP_SENDER", ""),
 }
+
+# --- OAuth2 client credentials for the API (identity provider tokens). Off unless both are set. ---
+# Accepted issuers (the token's `iss`), comma separated, e.g. https://login.microsoftonline.com/<tenant>/v2.0
+HERALD_OAUTH_ISSUER = env_list("HERALD_OAUTH_ISSUER")
+HERALD_OAUTH_JWKS_URL = env("HERALD_OAUTH_JWKS_URL", "")
+# Leave empty for providers whose client credentials tokens have no `aud` (Cognito).
+HERALD_OAUTH_AUDIENCE = env("HERALD_OAUTH_AUDIENCE", "")
+HERALD_OAUTH_ALGORITHMS = env_list("HERALD_OAUTH_ALGORITHMS", "RS256")
+# The first of these claims that is present is the client ID (Entra v2 azp, Cognito client_id, Entra v1 appid).
+HERALD_OAUTH_CLIENT_ID_CLAIMS = env_list("HERALD_OAUTH_CLIENT_ID_CLAIMS", "azp,client_id,appid")
+
+# --- Webhooks ---------------------------------------------------------------
+# Webhook URLs must be https:// unless this is on (development only, e.g. a receiver on the same machine).
+HERALD_WEBHOOK_ALLOW_HTTP = env_bool("HERALD_WEBHOOK_ALLOW_HTTP")
 
 # --- Background jobs --------------------------------------------------------
 PROCRASTINATE_ON_APP_READY = None

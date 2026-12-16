@@ -1,27 +1,44 @@
 from ninja.security import HttpBearer, SessionAuth
 
-from . import services
+from . import oauth, services
 from .errors import ApiError
-from .models import ApiToken
+from .models import TOKEN_PREFIX, ApiToken
+
+
+def identify(raw, request=None):
+    """The service-account caller for a bearer token: an ApiToken (`hrd_...`), an oauth.ExternalToken (an identity
+    provider access token), or None. Use of a dead token or of a disabled account is audited."""
+    if raw.startswith(f"{TOKEN_PREFIX}_"):
+        token = ApiToken.find(raw)
+        if token is None:
+            return None
+        if not token.is_usable:
+            services.record_refused(token, request)
+            return None
+        return token
+    if oauth.enabled() and oauth.looks_like_jwt(raw):
+        account, external = oauth.find(raw)
+        if account is not None and external is None:
+            services.record_oauth_refused(account, request)
+        return external
+    return None
 
 
 class TokenAuth(HttpBearer):
-    """`Authorization: Bearer hrd_...` for service accounts. Each call is counted against the account's rate limit."""
+    """`Authorization: Bearer ...` for service accounts. Each call is counted against the account's rate limit."""
 
     def authenticate(self, request, token):
-        found = ApiToken.find(token)
+        found = identify(token, request)
         if found is None:
             return None
-        if not found.is_usable:
-            services.record_refused(found, request)
-            return None
-        allowed, hits, retry_after = services.count_call(found.service_account)
+        account = found.service_account
+        allowed, hits, retry_after = services.count_call(account)
         if not allowed:
-            services.record_rate_limited(found.service_account, request, hits)
+            services.record_rate_limited(account, request, hits)
             raise ApiError(
                 429,
                 "rate_limited",
-                f"More than {found.service_account.rate_limit} calls this minute. Retry after {retry_after}s.",
+                f"More than {account.rate_limit} calls this minute. Retry after {retry_after}s.",
                 headers={"Retry-After": retry_after},
             )
         found.record_use()

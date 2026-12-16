@@ -11,17 +11,17 @@ from django.http import JsonResponse
 from ninja import Field, NinjaAPI, Schema
 
 from . import errors
-from .auth import TokenAuth, UserSessionAuth
+from .auth import TokenAuth, UserSessionAuth, identify
 from .dashboard import router as dashboard_router
 from .directory import router as directory_router
 from .findings import router as findings_router
 from .findings import server_router
-from .models import ApiToken
 
 DESCRIPTION = """Application ownership and vulnerability data for other systems, such as the End of Life application.
 
 **Authentication.** Send a service-account token: `Authorization: Bearer hrd_...`. Administrators create tokens in
-Herald under Settings > Service accounts. Each token has read-only scopes; an endpoint's scope is listed in its
+Herald under Settings > Service accounts. Where Herald is set up for it, a service account may instead send an
+access token from the company identity provider (OAuth2 client credentials). Each token has read-only scopes; an endpoint's scope is listed in its
 description. Signed-in Herald users can also call the API from the browser, and see what their role allows.
 
 **Paging.** Lists return `{"items": [...], "next_cursor": "...", "has_more": true}`. Pass `next_cursor` back as
@@ -45,7 +45,7 @@ def docs_access(view):
         user = request.user
         signed_in = user.is_authenticated and user.is_active and not user.must_change_password
         header = request.headers.get("Authorization", "")
-        token = ApiToken.authenticate(header[7:].strip()) if header.lower().startswith("bearer ") else None
+        token = identify(header[7:].strip(), request) if header.lower().startswith("bearer ") else None
         if signed_in or token is not None:
             return view(request, *args, **kwargs)
         if request.path.endswith(".json"):
@@ -82,7 +82,7 @@ class HealthOut(Schema):
 
 
 class WhoAmIOut(Schema):
-    kind: str = Field(description="'token' or 'user'")
+    kind: str = Field(description="'token' (Herald API key), 'oauth' (identity provider token) or 'user'")
     name: str = Field(description="The service account's name, or the user's email")
     role: str | None = Field(None, description="Users only")
     token: str | None = Field(None, description="Tokens only: the token's name")
@@ -99,9 +99,9 @@ def health(request):
 @api.get("/me", response={200: WhoAmIOut, **errors.ERRORS}, tags=["system"], summary="Who is calling")
 def me(request):
     caller = request.auth
-    if isinstance(caller, ApiToken):
+    if getattr(caller, "is_service", False):
         return {
-            "kind": "token",
+            "kind": caller.kind,
             "name": caller.service_account.name,
             "token": caller.name,
             "scopes": caller.scopes,

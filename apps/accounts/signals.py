@@ -7,7 +7,8 @@ from apps.core import audit
 
 @receiver(user_logged_in)
 def on_login(sender, request, user, **kwargs):
-    audit.record("auth.login", actor=user, request=request)
+    method = getattr(request, "herald_login_method", None)
+    audit.record("auth.login", actor=user, request=request, **({"method": method} if method else {}))
 
 
 @receiver(user_logged_out)

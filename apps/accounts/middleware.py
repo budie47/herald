@@ -2,8 +2,9 @@ from django.contrib.auth.middleware import LoginRequiredMiddleware as DjangoLogi
 from django.shortcuts import redirect
 from django.urls import reverse
 
-# The API authenticates its own requests (tokens or session), and the health check is public.
-PUBLIC_PREFIXES = ("/api/", "/healthz", "/static/")
+# The API authenticates its own requests (tokens or session), the health check is public, and single sign-on
+# starts and ends before anyone is signed in.
+PUBLIC_PREFIXES = ("/api/", "/healthz", "/static/", "/oidc/")
 
 
 class LoginRequiredMiddleware(DjangoLoginRequiredMiddleware):

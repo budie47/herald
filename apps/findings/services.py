@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.core import audit
 from apps.dashboard.services import request_refresh
 from apps.inventory.models import Server
+from apps.webhooks import services as webhooks
 
 from .models import MatchMethod, QualysHost, ServerFinding
 
@@ -59,4 +60,14 @@ def match_host(*, actor, host, server_name, request=None):
         server=[old, new],
         method=host.match_method,
     )
+    if old != new:
+        webhooks.emit(
+            "ownership.changed",
+            {
+                "object": "qualys_host",
+                "qualys_asset_id": host.qualys_id,
+                "name": host.name,
+                "server": [old, new],
+            },
+        )
     return host

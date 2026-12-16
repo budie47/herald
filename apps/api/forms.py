@@ -14,10 +14,27 @@ VALIDITY_CHOICES = [
 
 
 class ServiceAccountForm(StyledFormMixin, forms.ModelForm):
+    oauth_scopes = forms.MultipleChoiceField(
+        choices=Scope.choices,
+        widget=forms.CheckboxSelectMultiple,
+        required=False,
+        label="Scopes for identity provider tokens",
+    )
+
     class Meta:
         model = ServiceAccount
-        fields = ["name", "description", "owner_email", "rate_limit"]
+        fields = ["name", "description", "owner_email", "rate_limit", "oauth_client_id", "oauth_scopes"]
         widgets = {"description": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["oauth_scopes"].widget.attrs.pop("class", None)
+
+    def clean_oauth_client_id(self):
+        return self.cleaned_data["oauth_client_id"].strip()
+
+    def clean_oauth_scopes(self):
+        return sorted(self.cleaned_data["oauth_scopes"])
 
 
 class TokenCreateForm(StyledFormMixin, forms.Form):

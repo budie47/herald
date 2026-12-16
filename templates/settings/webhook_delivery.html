@@ -1,0 +1,35 @@
+{% extends "settings/_base.html" %}
+{% block title %}Delivery {{ delivery.event_id }}{% endblock %}
+{% block settings_content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="h5 mb-0"><code>{{ delivery.event }}</code> to {{ delivery.webhook.name }} {% include "settings/_webhook_status.html" %}</h2>
+  <a class="btn btn-sm btn-link" href="{% url 'settings:webhook' delivery.webhook_id %}">Back to {{ delivery.webhook.name }}</a>
+</div>
+<div class="row g-4">
+  <div class="col-xl-4">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <dl class="mb-3">
+          <dt>Event ID</dt><dd><code>{{ delivery.event_id }}</code></dd>
+          <dt>Attempts</dt><dd>{{ delivery.attempts }}</dd>
+          <dt>Last HTTP status</dt><dd>{{ delivery.response_status|default:"—" }}</dd>
+          <dt>Last error</dt><dd class="text-break">{{ delivery.error|default:"—" }}</dd>
+          <dt>Created</dt><dd>{{ delivery.created_at|date:"j M Y H:i:s" }}</dd>
+          <dt>Last try</dt><dd>{{ delivery.last_attempt_at|date:"j M Y H:i:s"|default:"—" }}</dd>
+          <dt>Next try</dt><dd>{{ delivery.next_attempt_at|date:"j M Y H:i:s"|default:"—" }}</dd>
+          <dt>Delivered</dt><dd>{{ delivery.delivered_at|date:"j M Y H:i:s"|default:"—" }}</dd>
+        </dl>
+        <form method="post" action="{% url 'settings:webhook_redeliver' delivery.pk %}">{% csrf_token %}
+          <button class="btn btn-outline-primary" type="submit"><i class="bi bi-arrow-repeat me-1"></i>Send again</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-8">
+    <div class="card shadow-sm">
+      <div class="card-header bg-body"><h3 class="h6 mb-0">Payload</h3></div>
+      <pre class="card-body mb-0 small">{{ payload_json }}</pre>
+    </div>
+  </div>
+</div>
+{% endblock %}

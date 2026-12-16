@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from apps.core import audit
 from apps.dashboard.services import request_refresh
+from apps.webhooks import services as webhooks
 
 from .adapters import get_adapter
 from .models import OPEN_STATUSES, ImportRun, ImportStatus, RowAction
@@ -159,6 +160,15 @@ def apply_run(run_id):
             run.records.all().delete()
             audit.record("import.applied", actor=run.finished_by, target=run, **_counts(run.summary))
             request_refresh()
+            webhooks.emit(
+                "import.applied",
+                {
+                    "import_id": run.pk,
+                    "kind": run.kind,
+                    "applied_at": run.applied_at.isoformat(),
+                    "counts": _counts(run.summary),
+                },
+            )
     except Exception as exc:
         if not isinstance(exc, ImportRefused):
             log.exception("Applying import %s failed", run_id)

@@ -5,6 +5,8 @@ from apps.api.api import api
 urlpatterns = [
     path("", include("apps.core.urls")),
     path("accounts/", include("apps.accounts.urls")),
+    # Single sign-on: /oidc/authenticate/ and /oidc/callback/ (404 unless configured).
+    path("oidc/", include("mozilla_django_oidc.urls")),
     path("settings/", include("apps.core.settings_urls")),
     path("applications/", include("apps.applications.urls")),
     path("cloud-accounts/", include("apps.applications.account_urls")),

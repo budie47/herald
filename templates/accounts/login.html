@@ -10,4 +10,8 @@
   <button class="btn btn-primary w-100" type="submit">Sign in</button>
 </form>
 <div class="text-center mt-3"><a class="small" href="{% url 'accounts:password_reset' %}">Forgot password?</a></div>
+{% if sso_enabled %}
+<div class="text-center text-body-secondary small my-3">or</div>
+<a class="btn btn-outline-primary w-100" id="sso-sign-in" href="{% url 'oidc_authentication_init' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Sign in with {{ sso_name }}</a>
+{% endif %}
 {% endblock %}

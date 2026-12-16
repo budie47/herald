@@ -4,7 +4,7 @@ Application ownership and vulnerability notifications: Herald collects cloud fin
 (Qualys, matched to applications through CMDB), works out which application owns each one, and helps the team notify
 and follow up with the right people.
 
-This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch contains **Phases 0 to 6**.
+This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch contains **Phases 0 to 7**.
 
 | Phase | Status |
 |---|---|
@@ -15,7 +15,8 @@ This is **Herald 2**, a rebuild from scratch. It is built in phases; this branch
 | 4. Dashboards: prepared totals, cloud and server dashboards, SLO policy, Not seen, top applications, API | Done |
 | 5. Notifications and follow-ups: per-app and bulk emails, follow-ups, reminders, escalation, rate-limited batches | Done |
 | 6. API v1 for the End of Life application: service accounts, scoped tokens, rate limits, look-ups by any ID, keyset paging, incremental sync, OpenAPI file | Done |
-| 7. Integration extras: webhooks, write endpoints if the EoL app needs them, OIDC single sign-on | Next |
+| 7. Integration extras: webhooks, single sign-on (OIDC), OAuth2 client credentials for the API. Write endpoints wait for the EoL team | Done |
+| 8. Resolver teams and routing rules | Next |
 
 ## Stack
 
@@ -46,7 +47,7 @@ in **Settings > Email**.
 | `db` | PostgreSQL 16. Data in the `db-data` volume |
 | (volume) `uploads` | Uploaded import files, shared by `web` and `worker` |
 | `web` | Gunicorn on port 8000. Runs migrations and `bootstrap` at start. Health check: `/healthz` |
-| `worker` | Background jobs (`manage.py procrastinate worker`): emails and imports |
+| `worker` | Background jobs (`manage.py procrastinate worker`): emails, imports, dashboard totals, webhooks |
 | `mailpit` | Development only (`COMPOSE_PROFILES=dev`) |
 
 ## Roles
@@ -54,7 +55,7 @@ in **Settings > Email**.
 | Role | Can do |
 |---|---|
 | Superadmin | Everything: users and roles, and all an Administrator can do |
-| Administrator | Register and edit applications and contacts, upload imports, email settings, service accounts and API tokens, audit log, and all Operation can do |
+| Administrator | Register and edit applications and contacts, upload imports, email settings, service accounts and API tokens, webhooks, audit log, and all Operation can do |
 | Operation | See all applications, servers and cloud accounts; set the App ID of cloud accounts and of servers CMDB gives none |
 | User | See only applications where their email is a contact, with their servers and cloud accounts |
 
@@ -134,6 +135,15 @@ administrators send emails and update follow-ups.
 
 ## Sign-in and passwords
 
+**Single sign-on** (optional): set the `HERALD_OIDC_*` variables (see `.env.example`) to add "Sign in with <name>" to
+the sign-in page. It works with any OpenID Connect provider (Entra ID, Cognito, Okta, Keycloak); register Herald
+with redirect URI `<HERALD_SITE_URL>/oidc/callback/` and copy the endpoints from the provider's
+`/.well-known/openid-configuration`. Herald uses the authorization code flow with PKCE and matches people to Herald
+users by email (`email`, else an email-shaped `preferred_username` or `upn`; refused if `email_verified` is false).
+Roles are still given in Herald. With `HERALD_OIDC_CREATE_USERS=1`, people without a Herald user get one with the
+User role and no password. Inactive users are refused. Sign-ins are audited with `method: sso`, refusals as
+`auth.sso_failed`. Password sign-in keeps working.
+
 - Email and password. Five failed attempts for one email from one address lock that pair for 15 minutes
   (`HERALD_LOGIN_FAILURE_LIMIT`, `HERALD_LOGIN_LOCKOUT_MINUTES`).
 - Superadmins add users with a temporary password, which must be changed at first sign-in.
@@ -155,6 +165,12 @@ incremental sync, errors, and the assumptions made until the EoL team answers ou
   disabled. Its **tokens** have read-only scopes (`applications:read`, `contacts:read`, `servers:read`,
   `findings:read`), are shown once and stored as a SHA-256 hash, can expire and be revoked, and record their last
   use. Changes, refused calls with dead tokens and rate-limit hits go to the audit log.
+- **OAuth2 client credentials** (optional): set `HERALD_OAUTH_ISSUER` and `HERALD_OAUTH_JWKS_URL` (and
+  `HERALD_OAUTH_AUDIENCE` where the provider sets one). A service account with an **identity provider client ID**
+  may then send the provider's access token instead of an `hrd_` key. Herald checks the signature (RS256 by
+  default, keys cached an hour), issuer, expiry and audience; the client ID is the token's `azp`, `client_id` or
+  `appid` claim. Its scopes are the account's **scopes for identity provider tokens**, set in Herald. The account's
+  rate limit and disabling apply; refusals for a disabled account are audited once an hour.
 - Signed-in users can call the API from the browser and see the same as on the pages; they have no rate limit.
 
 ```bash
@@ -192,6 +208,26 @@ curl -H "Authorization: Bearer hrd_..." "http://localhost:8000/api/v1/lookup?hos
 - Before Phase 6, lists used `?page=&page_size=` and returned `count`; tokens had no service account. Existing tokens
   were moved to a service account of their own, with every scope.
 
+## Webhooks
+
+**Settings > Webhooks** (Superadmin and Administrator) tells other systems when something changes, so they don't
+have to poll. Herald POSTs a small JSON event; it carries IDs, and the receiver reads details from the API.
+
+| Event | When |
+|---|---|
+| `import.applied` | A CMDB, Salus or Qualys import is applied (with its counts). Sync with `updated_since` afterwards |
+| `application.changed` | An application is created, edited (`fields`), deleted, or its contacts change in Herald |
+| `ownership.changed` | Someone gives a cloud account or server an App ID, or matches a Qualys host to a server |
+| `ping` | **Send test event** on the webhook's page |
+
+- Each request has `X-Herald-Event`, `X-Herald-Delivery` (the event ID, the same on every retry: dedupe on it),
+  `X-Herald-Timestamp` and `X-Herald-Signature: sha256=<HMAC-SHA256 of "<timestamp>.<body>" with the secret>`. The
+  secret is shown once when the webhook is made or rotated and stored encrypted.
+- A 2xx within 10 seconds counts as delivered. Anything else, redirects included (never followed), is retried after
+  1 and 5 minutes, 30 minutes, 2 and 12 hours, then marked **Failed** (audited). Every delivery can be sent again.
+  Deliveries are kept 30 days. URLs must be `https://` (`HERALD_WEBHOOK_ALLOW_HTTP=1` allows `http://` in
+  development). Events are sent only once the change is committed, from the worker's `webhooks` queue.
+
 ## Running behind HTTPS
 
 Put a reverse proxy in front that terminates TLS, keeps the `Host` header, sets `X-Forwarded-Proto` and `X-Real-IP`,
@@ -219,9 +255,10 @@ DJANGO_SECURE_HSTS_SECONDS=3600
 
 ```
 apps/
-  accounts/   users, roles, sign-in, password reset, user management
+  accounts/   users, roles, sign-in, single sign-on (sso.py), password reset, user management
   core/       settings, email, audit log, health check
-  api/        Django Ninja API v1, service accounts, tokens, scopes, rate limits
+  api/        Django Ninja API v1, service accounts, tokens, scopes, rate limits, OAuth2 client credentials
+  webhooks/   outbound webhooks: events, signed delivery, retries
 herald/settings/  base, dev, prod, test
 docs/api/   API guide for other teams and the published OpenAPI schema
 ```

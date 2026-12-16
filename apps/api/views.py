@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 from apps.accounts.decorators import capability_required
 from apps.core.forms import apply_errors
 
-from . import services
+from . import oauth, services
 from .forms import ServiceAccountForm, TokenCreateForm
 from .models import ApiToken, ServiceAccount
 
@@ -49,6 +49,7 @@ def _detail(request, account, *, form=None, token_form=None, new_key=None, statu
         "token_form": token_form or TokenCreateForm(),
         "tokens": tokens,
         "new_key": new_key,
+        "oauth_enabled": oauth.enabled(),
     }
     return render(request, "settings/service_account.html", context, status=status)
 

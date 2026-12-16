@@ -10,7 +10,7 @@ from apps.core import audit
 
 from .models import ApiToken, RateWindow, ServiceAccount
 
-ACCOUNT_FIELDS = ["name", "description", "owner_email", "rate_limit"]
+ACCOUNT_FIELDS = ["name", "description", "owner_email", "rate_limit", "oauth_client_id", "oauth_scopes"]
 
 
 def _label(account):
@@ -100,6 +100,21 @@ def record_refused(token, request):
         request=request,
         actor_label=_label(token.service_account),
         reason=token.status,
+    )
+
+
+def record_oauth_refused(account, request):
+    """An identity provider token for a disabled service account. Logged at most once an hour per account."""
+    now = timezone.now()
+    if account.oauth_last_refused_at and now - account.oauth_last_refused_at < timedelta(hours=1):
+        return
+    ServiceAccount.objects.filter(pk=account.pk).update(oauth_last_refused_at=now)
+    audit.record(
+        "api_oauth.refused",
+        target=account,
+        request=request,
+        actor_label=_label(account),
+        reason="Account disabled",
     )
 
 

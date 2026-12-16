@@ -50,6 +50,21 @@ class ServiceAccount(models.Model):
         help_text="Shared by all its tokens. Further calls in the same minute get 429 Too Many Requests.",
     )
     is_active = models.BooleanField(default=True)
+    # OAuth2 client credentials: the system may instead send an access token from the company identity provider.
+    oauth_client_id = models.CharField(
+        "identity provider client ID",
+        max_length=200,
+        blank=True,
+        help_text="The app's client ID at the identity provider (the token's azp, client_id or appid claim).",
+    )
+    oauth_scopes = ArrayField(
+        models.CharField(max_length=40, choices=Scope.choices),
+        default=list,
+        blank=True,
+        verbose_name="scopes for identity provider tokens",
+    )
+    oauth_last_used_at = models.DateTimeField(null=True, blank=True)
+    oauth_last_refused_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -57,6 +72,14 @@ class ServiceAccount(models.Model):
 
     class Meta:
         ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["oauth_client_id"],
+                condition=~models.Q(oauth_client_id=""),
+                name="serviceaccount_oauth_client_unique",
+                violation_error_message="Another service account already uses this client ID.",
+            )
+        ]
 
     def __str__(self):
         return self.name
@@ -67,6 +90,10 @@ class ApiToken(models.Model):
 
     Only a hash of the key is stored. The key itself is shown once, when it is created.
     """
+
+    # The caller is a service account (see also apps.api.oauth.ExternalToken), not a signed-in user.
+    is_service = True
+    kind = "token"
 
     service_account = models.ForeignKey(ServiceAccount, on_delete=models.CASCADE, related_name="tokens")
     name = models.CharField(max_length=100, help_text="Where it is used, for example 'production sync'.")
