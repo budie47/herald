@@ -28,7 +28,7 @@ PING = "ping"
 
 class Webhook(models.Model):
     name = models.CharField(max_length=100, help_text="Who receives it, for example 'EoL application'.")
-    url = models.URLField("URL", max_length=500)
+    url = models.CharField("URL", max_length=500)
     # Encrypted (apps.core.crypto): Herald needs the secret itself to sign each delivery.
     secret_encrypted = models.TextField()
     events = ArrayField(models.CharField(max_length=40, choices=Event.choices), default=list)

@@ -330,7 +330,8 @@ def test_server_lists_filter_by_slo_and_not_seen(operation, servers):
 
 def test_cloud_list_not_seen_filter(operation, cloud):
     page = signed_in(operation).get(reverse("cloud_findings:list"), {"seen": "not_seen"}).content.decode()
-    assert "A2" in page and "A1" not in page
+    # Look for the finding links, not bare IDs: "A1" can turn up inside the page's random CSRF token.
+    assert "/cloud-findings/A2/" in page and "/cloud-findings/A1/" not in page
 
 
 def test_refresh_button(administrator, operation, jobs, django_capture_on_commit_callbacks):

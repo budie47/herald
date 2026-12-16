@@ -6,11 +6,10 @@ from .models import Event, Webhook
 
 
 class WebhookForm(StyledFormMixin, forms.ModelForm):
-    url = forms.URLField(
-        label="URL",
-        max_length=500,
-        assume_scheme="https",
-        help_text="Where Herald POSTs the events. Must be https://.",
+    # A plain text box: Django's URL check refuses single-label hosts such as http://eol-service/hook, common on
+    # internal networks. services.check_url decides what is allowed.
+    url = forms.CharField(
+        label="URL", max_length=500, help_text="Where Herald POSTs the events. Must be https://."
     )
     events = forms.MultipleChoiceField(
         choices=Event.choices,

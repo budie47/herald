@@ -56,10 +56,17 @@ def new_secret():
 
 
 def check_url(url):
-    parts = urlsplit(url)
+    """https:// (or http:// when allowed) with a host name; single-label internal hosts are fine."""
+    try:
+        parts = urlsplit(url)
+        port = parts.port  # raises ValueError for a port that isn't a number
+    except ValueError as exc:
+        raise ValidationError({"url": "Enter a valid URL."}) from exc
     allowed = {"https", "http"} if settings.HERALD_WEBHOOK_ALLOW_HTTP else {"https"}
     if parts.scheme not in allowed:
         raise ValidationError({"url": "The URL must start with https://."})
+    if not parts.hostname or any(ch.isspace() for ch in url) or (port is not None and not 0 < port < 65536):
+        raise ValidationError({"url": "Enter a valid URL."})
     if parts.username or parts.password:
         raise ValidationError(
             {"url": "Put no user name or password in the URL; receivers check the signature."}

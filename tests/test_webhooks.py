@@ -380,3 +380,36 @@ def test_real_post_is_signed_and_redirects_are_not_followed(settings, receiver):
     redirected.refresh_from_db()
     assert redirected.status == DeliveryStatus.PENDING and redirected.response_status == 302
     assert len(handler.received) == 2
+
+
+# Regressions from QA of Phase 7 --------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "url", ["http://web:9999/hook", "https://eol-service/webhooks/herald", "https://10.0.0.5:8443/hook"]
+)
+def test_internal_single_label_hosts_are_accepted(settings, administrator, url):
+    """BUG-1: Django's URL check refused hosts without a dot, such as Docker or Kubernetes service names."""
+    settings.HERALD_WEBHOOK_ALLOW_HTTP = True
+    response = signed_in(administrator).post(
+        reverse("settings:webhooks"), {"name": "Internal", "url": url, "events": ["import.applied"]}
+    )
+    assert response.status_code == 200 and Webhook.objects.get().url == url
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://",
+        "https:///path",
+        "https://host:99999/x",
+        "https://host:abc/x",
+        "https://ho st/x",
+        "not a url",
+    ],
+)
+def test_urls_without_a_usable_host_are_refused(administrator, url):
+    response = signed_in(administrator).post(
+        reverse("settings:webhooks"), {"name": "Bad", "url": url, "events": ["import.applied"]}
+    )
+    assert response.status_code == 400 and not Webhook.objects.exists()
