@@ -1,5 +1,7 @@
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db.models import Count, IntegerField, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
@@ -8,7 +10,8 @@ from apps.accounts.decorators import capability_required
 from apps.applications.forms import AssignForm
 from apps.core.models import AuditEvent
 from apps.core.pagination import PAGE_SIZES, paginate
-from apps.findings.models import ServerFinding
+from apps.core.sections import server_section
+from apps.findings.models import FindingStatus, ServerFinding
 from apps.findings.selectors import open_counts
 
 from . import services
@@ -18,7 +21,12 @@ from .selectors import server_list, visible_servers
 
 def servers(request):
     filters = {k: request.GET.get(k, "").strip() for k in ("q", "status", "owner", "environment")}
-    page, size = paginate(request, server_list(request.user, **filters))
+    open_here = ServerFinding.objects.filter(host__server=OuterRef("pk"), status=FindingStatus.OPEN)
+    open_count = open_here.order_by().values("host__server").annotate(n=Count("id")).values("n")
+    servers = server_list(request.user, **filters).annotate(
+        n_open=Coalesce(Subquery(open_count[:1], output_field=IntegerField()), 0)
+    )
+    page, size = paginate(request, servers)
     environments = (
         visible_servers(request.user)
         .exclude(environment="")
@@ -32,6 +40,8 @@ def servers(request):
         "size": size,
         "sizes": PAGE_SIZES,
         "environments": sorted(environments),
+        "section": server_section(request.user),
+        "tab": "need" if filters["owner"] == "needs" else "servers",
     }
     template = "inventory/_server_rows.html" if request.headers.get("HX-Request") else "inventory/list.html"
     return render(request, template, context)

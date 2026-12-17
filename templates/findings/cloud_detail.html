@@ -1,76 +1,106 @@
 {% extends "base.html" %}
+{% load herald %}
 {% block title %}{{ f.vulnerability.key }} · {{ f.asset_type }}{% endblock %}
 {% block content %}
-<div class="small text-body-secondary"><a href="{% url 'cloud_findings:list' %}">Cloud findings</a></div>
-<h1 class="h3 mb-1">{{ f.vulnerability.key }} {% include "findings/_severity.html" with value=f.severity %}</h1>
-<div class="mb-3">
-  {% if f.is_open %}<span class="badge text-bg-light border">Open {{ f.days_open }} day{{ f.days_open|pluralize }}</span>{% if f.reopened_on %} <span class="badge text-bg-warning">Reopened {{ f.reopened_on|date:"j M Y" }}</span>{% endif %}
-  {% else %}<span class="badge text-bg-success">Remediated {{ f.remediated_on|date:"j M Y" }}</span>{% endif %}
-  {% if f.slo_overdue %}<span class="badge text-bg-danger">Past SLO date {{ f.slo_date|date:"j M Y" }}</span>{% endif %}
-  <span class="small text-body-secondary ms-1">Alert {{ f.alert_id }}</span>
+<a class="page-back" href="{% url 'cloud_findings:list' %}"><i class="bi bi-arrow-left"></i>Cloud findings</a>
+<div class="page-head">
+  <div>
+    <h1 class="page-title">{% include "findings/_severity.html" with value=f.severity large=True %}<span>{{ f.vulnerability.key }}</span>{% if f.vulnerability.link %}<a class="fs-6" href="{{ f.vulnerability.link }}" rel="noopener noreferrer" target="_blank" title="{{ f.vulnerability.link }}" aria-label="Open the advisory"><i class="bi bi-box-arrow-up-right"></i></a>{% endif %}</h1>
+    <div class="page-sub">
+      <span><i class="bi bi-box-seam me-1"></i>{% if f.package %}<span class="font-monospace">{{ f.package }}</span> in {% endif %}{{ f.asset_type|lower }}</span>
+      <span>Alert <span class="font-monospace" id="alert-id">{{ f.alert_id }}</span><button class="copy-btn" type="button" data-copy-target="#alert-id" aria-label="Copy the alert ID"><i class="bi bi-copy"></i></button></span>
+    </div>
+    <div class="status-row">
+      {% if f.is_open %}<span class="h-chip chip-open"><i class="bi bi-circle-fill small"></i>Open · {{ f.days_open }} day{{ f.days_open|pluralize }}</span>{% if f.reopened_on %}<span class="h-chip chip-warn">Reopened {{ f.reopened_on|date:"j M Y" }}</span>{% endif %}
+      {% else %}<span class="h-chip chip-ok"><i class="bi bi-check2-circle"></i>Remediated {{ f.remediated_on|date:"j M Y" }}</span>{% endif %}
+      {% include "findings/_slo_chip.html" with due=f.slo_date open=f.is_open %}
+      {% if f.disposition %}<a class="h-chip text-decoration-none" href="{% url 'dispositions:detail' f.disposition.pk %}"><i class="bi bi-shield-x"></i>Not counted: {{ f.disposition.get_kind_display|lower }}</a>{% elif finding_requests %}<span class="h-chip chip-warn">Waiting for approval</span>{% else %}<span class="h-chip"><i class="bi bi-check2"></i>Counted</span>{% endif %}
+    </div>
+  </div>
+  <div class="page-actions">
+    {% if can.findings_hand_over %}<button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#who-fixes"><i class="bi bi-people me-1"></i>Hand to a team…</button>{% endif %}
+    {% if f.is_open and not f.disposition %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'dispositions:new' %}?source=cloud&amp;ids={{ f.pk }}&amp;next={{ request.get_full_path|urlencode }}"><i class="bi bi-shield-x me-1"></i>Mark as false positive…</a>{% endif %}
+  </div>
 </div>
-<div class="row g-4">
-  <div class="col-xl-5">
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-body"><h2 class="h6 mb-0">Who it belongs to</h2></div>
-      <div class="card-body small">
-        {% if f.application %}
-          <p class="mb-1"><a href="{% url 'applications:detail' f.application.app_id %}">{{ f.application }}</a></p>
-          <p class="text-body-secondary mb-0">{% if f.app_source == 'finding' %}From the App ID on the Salus alert.{% else %}From its cloud account, because the Salus alert has no App ID.{% endif %}</p>
-        {% else %}
-          <p class="mb-1"><span class="badge text-bg-warning">Unassigned</span></p>
-          <p class="text-body-secondary mb-0">The alert has no App ID and its cloud account has none either. {% if can.cloud_accounts_assign %}<a href="{% url 'cloud_accounts:detail' f.account.pk %}">Give the account an App ID</a> and its unassigned findings follow.{% endif %}</p>
-        {% endif %}
-      </div>
-    </div>
-    {% include "teams/_who_fixes.html" with source="cloud" %}
-    {% include "dispositions/_finding_card.html" with source="cloud" %}
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-body"><h2 class="h6 mb-0">Dates</h2></div>
+
+<div class="card facts">
+  <div class="fact"><div class="fact-label">Application</div>
+    {% if f.application %}<div class="fact-value"><a href="{% url 'applications:detail' f.application.app_id %}">{{ f.application.app_id }}</a> {{ f.application.name }}</div>
+      <div class="fact-note">{% if f.app_source == 'finding' %}From the App ID on the Salus alert{% else %}From its cloud account (the alert has none){% endif %}</div>
+    {% else %}<div class="fact-value"><span class="badge text-bg-warning">Unassigned</span></div>
+      <div class="fact-note">The alert and its cloud account have no App ID.{% if can.cloud_accounts_assign %} <a href="{% url 'cloud_accounts:detail' f.account.pk %}">Give the account an App ID</a> and its unassigned findings follow.{% endif %}</div>{% endif %}
+  </div>
+  <div class="fact"><div class="fact-label">Who fixes it</div>
+    <div class="fact-value">{% if f.resolver_team %}<a href="{% url 'teams:detail' f.resolver_team.pk %}?source=cloud">{{ f.resolver_team.name }}</a>{% else %}The application team{% endif %}</div>
+    <div class="fact-note">{% if f.resolver_team %}Resolver team{% if f.routing_rule and not f.team_locked %}, by rule {{ f.routing_rule.name }}{% endif %}{% else %}No resolver team{% endif %}</div></div>
+  <div class="fact"><div class="fact-label">Cloud account</div>
+    <div class="fact-value"><a href="{% url 'cloud_accounts:detail' f.account.pk %}">{{ f.account.name|default:f.account.account_id }}</a></div>
+    <div class="fact-note">{{ f.account.get_provider_display }} · <span class="font-monospace">{{ f.account.account_id }}</span></div></div>
+  <div class="fact"><div class="fact-label">Same asset</div>
+    <div class="fact-value">{% if others_on_asset %}<a href="{% url 'cloud_findings:list' %}?q={{ f.asset_id|urlencode }}">{{ others_on_asset }} other open finding{{ others_on_asset|pluralize }}</a>{% else %}No other open findings{% endif %}</div>
+    <div class="fact-note text-truncate" title="{{ f.asset_id }}">on {{ f.asset_id }}</div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header"><h2 class="card-title-sm">The fix</h2></div>
       <div class="card-body">
-        <dl class="row small mb-0">
-          <dt class="col-5">First seen</dt><dd class="col-7">{{ f.first_seen|date:"j M Y" }}</dd>
-          <dt class="col-5">Last seen</dt><dd class="col-7">{{ f.last_seen|date:"j M Y" }}</dd>
-          <dt class="col-5">SLO date</dt><dd class="col-7">{{ f.slo_date|date:"j M Y"|default:"—" }}</dd>
-          {% if f.remediated_on %}<dt class="col-5">Remediated</dt><dd class="col-7">{{ f.remediated_on|date:"j M Y" }}{% if f.remediated_import and can.imports_manage %} (<a href="{% url 'ingest:detail' f.remediated_import.pk %}">import {{ f.remediated_import.pk }}</a>){% endif %}</dd>{% endif %}
-          {% if can.imports_manage %}
-          <dt class="col-5">First import</dt><dd class="col-7">{% if f.first_import %}<a href="{% url 'ingest:detail' f.first_import.pk %}">{{ f.first_import.pk }}</a>{% else %}—{% endif %}</dd>
-          <dt class="col-5">Latest import</dt><dd class="col-7">{% if f.last_import %}<a href="{% url 'ingest:detail' f.last_import.pk %}">{{ f.last_import.pk }}</a>{% else %}—{% endif %}</dd>
-          {% endif %}
-        </dl>
+        <div class="fix-box">
+          <span class="fix-pkg">{{ f.package|default:"Package" }}</span>
+          <span class="fix-ver from">{{ f.current_version|default:"?" }}</span>
+          <i class="bi bi-arrow-right fs-5 text-body-secondary" aria-label="upgrade to"></i>
+          {% if f.fixed_version %}<span class="fix-ver to">{{ f.fixed_version|cut:"fixed in " }}</span>{% else %}<span class="text-body-secondary">No fixed version yet</span>{% endif %}
+        </div>
+        {% if f.package_path or f.details.layer_instruction %}<div class="small text-body-secondary mt-2">{% if f.package_path %}Package path <span class="font-monospace">{{ f.package_path }}</span>{% endif %}{% if f.package_path and f.details.layer_instruction %} · {% endif %}{% if f.details.layer_instruction %}added by image layer <span class="font-monospace">{{ f.details.layer_instruction }}</span>{% endif %}</div>{% endif %}
       </div>
     </div>
-    <div class="card shadow-sm">
-      <div class="card-header bg-body"><h2 class="h6 mb-0">Vulnerability</h2></div>
-      <div class="card-body small">
+    <div class="card mb-3">
+      <div class="card-header"><h2 class="card-title-sm">Vulnerability</h2></div>
+      <div class="card-body prose">
         <p>{{ f.vulnerability.description|default:"No description."|linebreaksbr }}</p>
-        {% if f.vulnerability.link %}<a href="{{ f.vulnerability.link }}" rel="noopener noreferrer" target="_blank">{{ f.vulnerability.link }} <i class="bi bi-box-arrow-up-right"></i></a>{% endif %}
+        {% if f.vulnerability.link %}<a class="btn btn-sm btn-outline-secondary" href="{{ f.vulnerability.link }}" rel="noopener noreferrer" target="_blank"><i class="bi bi-box-arrow-up-right me-1"></i>{{ f.vulnerability.link|short_url }}</a>{% endif %}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h2 class="card-title-sm">Where it runs</h2></div>
+      <div class="card-body">
+        {% if f.image or f.registry or f.repository or f.os %}
+        <div class="kv-group"><div class="kv-heading"><i class="bi bi-box-seam"></i>Image</div><dl class="kv">
+          {% if f.image %}<dt>Image</dt><dd class="font-monospace small">{{ f.image }}</dd>{% endif %}
+          {% if f.registry %}<dt>Registry</dt><dd>{{ f.registry }}</dd>{% endif %}
+          {% if f.repository %}<dt>Repository</dt><dd>{{ f.repository }}</dd>{% endif %}
+          {% if f.details.layer_id or f.details.layer_instruction %}<dt>Layer</dt><dd>{% if f.details.layer_id %}<span class="font-monospace small">{{ f.details.layer_id }}</span>{% endif %}{% if f.details.layer_instruction %}<pre class="code-block mt-1">{{ f.details.layer_instruction }}</pre>{% endif %}</dd>{% endif %}
+          {% if f.os %}<dt>Operating system</dt><dd>{{ f.os }} {{ f.os_version }}{% if f.os_end_of_life %} <span class="h-chip {% if f.os_end_of_life|days_until < 0 %}chip-danger{% else %}chip-warn{% endif %} ms-1">End of life {{ f.os_end_of_life|date:"j M Y" }}</span>{% endif %}</dd>{% endif %}
+        </dl></div>
+        {% endif %}
+        <div class="kv-group"><div class="kv-heading"><i class="bi bi-diagram-3"></i>Runtime</div><dl class="kv">
+          <dt>Asset type</dt><dd>{{ f.asset_type }}</dd>
+          <dt>Asset ID</dt><dd class="font-monospace small">{{ f.asset_id }}</dd>
+          {% if f.cluster %}<dt>Cluster</dt><dd>{{ f.cluster }}</dd>{% endif %}
+          {% if f.instance %}<dt>Instance</dt><dd>{{ f.instance }}</dd>{% endif %}
+          <dt>Environment</dt><dd>{{ f.environment|default:"—" }}</dd>
+          {% for key, value in f.details.items %}{% if key != 'layer_id' and key != 'layer_instruction' %}<dt>{{ key|capfirst }}</dt><dd><code class="small">{{ value }}</code></dd>{% endif %}{% endfor %}
+        </dl></div>
       </div>
     </div>
   </div>
-  <div class="col-xl-7">
-    <div class="card shadow-sm">
-      <div class="card-header bg-body"><h2 class="h6 mb-0">Where</h2></div>
-      <div class="card-body">
-        <dl class="row small mb-0">
-          <dt class="col-4">Cloud account</dt><dd class="col-8"><a href="{% url 'cloud_accounts:detail' f.account.pk %}">{{ f.account }}</a></dd>
-          <dt class="col-4">Environment</dt><dd class="col-8">{{ f.environment|default:"—" }}</dd>
-          <dt class="col-4">Asset type</dt><dd class="col-8">{{ f.asset_type }}</dd>
-          <dt class="col-4">Asset ID</dt><dd class="col-8 text-break">{{ f.asset_id }}{% if others_on_asset %}<br><a href="{% url 'cloud_findings:list' %}?q={{ f.asset_id|urlencode }}">{{ others_on_asset }} other open finding{{ others_on_asset|pluralize }} on this asset</a>{% endif %}</dd>
-          {% if f.cluster %}<dt class="col-4">Cluster</dt><dd class="col-8">{{ f.cluster }}</dd>{% endif %}
-          {% if f.instance %}<dt class="col-4">Instance</dt><dd class="col-8 text-break">{{ f.instance }}</dd>{% endif %}
-          {% if f.registry %}<dt class="col-4">Registry</dt><dd class="col-8 text-break">{{ f.registry }}</dd>{% endif %}
-          {% if f.repository %}<dt class="col-4">Repository</dt><dd class="col-8">{{ f.repository }}</dd>{% endif %}
-          {% if f.image %}<dt class="col-4">Image</dt><dd class="col-8">{{ f.image }}</dd>{% endif %}
-          <dt class="col-4">Package</dt><dd class="col-8">{{ f.package|default:"—" }}</dd>
-          <dt class="col-4">Current version</dt><dd class="col-8 text-break">{{ f.current_version|default:"—" }}</dd>
-          <dt class="col-4">Recommended version</dt><dd class="col-8 text-break">{{ f.fixed_version|default:"—" }}</dd>
-          <dt class="col-4">Package path</dt><dd class="col-8 text-break">{{ f.package_path|default:"—" }}</dd>
-          {% if f.os %}<dt class="col-4">OS</dt><dd class="col-8">{{ f.os }} {{ f.os_version }}{% if f.os_end_of_life %} <span class="text-body-secondary">(end of life {{ f.os_end_of_life|date:"j M Y" }})</span>{% endif %}</dd>{% endif %}
-          {% for key, value in f.details.items %}<dt class="col-4">{% if key == 'layer_id' %}Layer ID{% elif key == 'layer_instruction' %}Layer instruction{% else %}{{ key }}{% endif %}</dt><dd class="col-8 text-break"><code class="small">{{ value }}</code></dd>{% endfor %}
-        </dl>
+  <div class="col-lg-4">
+    <div class="side-sticky d-flex flex-column gap-3">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title-sm">Timeline</h2></div>
+        <div class="card-body"><ul class="timeline">
+          <li class="timeline-item is-bad"><div class="timeline-when">{{ f.first_seen|date:"j M Y" }}{% if can.imports_manage and f.first_import %} · <a href="{% url 'ingest:detail' f.first_import.pk %}">import {{ f.first_import.pk }}</a>{% endif %}</div><div class="timeline-what">First seen by Salus</div></li>
+          {% if f.reopened_on %}<li class="timeline-item is-warn"><div class="timeline-when">{{ f.reopened_on|date:"j M Y" }}</div><div class="timeline-what">Reopened</div></li>{% endif %}
+          <li class="timeline-item"><div class="timeline-when">{{ f.last_seen|date:"j M Y" }}{% if can.imports_manage and f.last_import %} · <a href="{% url 'ingest:detail' f.last_import.pk %}">import {{ f.last_import.pk }}</a>{% endif %}</div><div class="timeline-what">Last seen</div>{% if f.is_open %}<div class="small text-body-secondary">{{ f.last_seen|timesince }} ago</div>{% endif %}</li>
+          {% if f.remediated_on %}<li class="timeline-item"><div class="timeline-when">{{ f.remediated_on|date:"j M Y" }}{% if can.imports_manage and f.remediated_import %} · <a href="{% url 'ingest:detail' f.remediated_import.pk %}">import {{ f.remediated_import.pk }}</a>{% endif %}</div><div class="timeline-what">Remediated</div><div class="small text-body-secondary">No longer in the Salus report</div></li>{% endif %}
+          {% if f.slo_date %}<li class="timeline-item {% if f.is_open and f.slo_overdue %}is-bad{% elif f.is_open %}is-future{% else %}is-muted{% endif %}"><div class="timeline-when">{{ f.slo_date|date:"j M Y" }}</div><div class="timeline-what">SLO date</div><div class="small text-body-secondary">Set by Salus</div></li>{% endif %}
+        </ul></div>
       </div>
+      {% include "dispositions/_finding_card.html" with source="cloud" %}
+      {% include "teams/_who_fixes.html" with source="cloud" %}
     </div>
   </div>
 </div>
+{% include "teams/_who_fixes_modal.html" with source="cloud" %}
 {% endblock %}

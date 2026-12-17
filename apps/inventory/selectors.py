@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 
 from apps.accounts.roles import has_capability
 from apps.applications.selectors import visible_applications
@@ -42,6 +42,12 @@ def filter_servers(qs, *, q="", status="", owner="", environment=""):
         )
     if owner == "unassigned":
         qs = qs.filter(application__isnull=True)
+    elif owner == "needs":
+        # No App ID, and open findings that therefore reach nobody.
+        from apps.findings.models import ServerFinding
+
+        open_here = ServerFinding.objects.filter(host__server=OuterRef("pk"), status="open")
+        qs = qs.filter(application__isnull=True).filter(Exists(open_here))
     elif owner == "assigned":
         qs = qs.filter(application__isnull=False)
     if environment:

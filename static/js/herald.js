@@ -64,12 +64,62 @@ document.addEventListener("DOMContentLoaded", () => {
   widths(document);
   document.body.addEventListener("htmx:afterSettle", () => widths(document));
 
-  // <input type="checkbox" data-check-all="name"> ticks or clears every checkbox called name.
+  // <input type="checkbox" data-check-all="name"> ticks or clears every checkbox called name in its form (or the
+  // page). Ticking findings shows the form's bar marked data-bulk-bar, with the count in its data-bulk-count element.
+  const syncBulk = () => {
+    for (const bar of document.querySelectorAll("[data-bulk-bar]")) {
+      const scope = bar.closest("form") || document;
+      let ticked = 0;
+      for (const box of scope.querySelectorAll("input[type=checkbox][name=ids]")) {
+        box.closest("tr")?.classList.toggle("is-selected", box.checked);
+        if (box.checked) ticked += 1;
+      }
+      bar.hidden = ticked === 0;
+      const count = bar.querySelector("[data-bulk-count]");
+      if (count) count.textContent = ticked;
+    }
+  };
   document.body.addEventListener("change", (event) => {
     const name = event.target.dataset.checkAll;
-    if (!name) return;
-    for (const box of document.querySelectorAll(`input[type=checkbox][name="${CSS.escape(name)}"]`)) {
-      box.checked = event.target.checked;
+    if (name) {
+      const scope = event.target.form || document;
+      for (const box of scope.querySelectorAll(`input[type=checkbox][name="${CSS.escape(name)}"]`)) {
+        box.checked = event.target.checked;
+      }
     }
+    if (name || event.target.name === "ids") syncBulk();
+  });
+  syncBulk();
+  document.body.addEventListener("htmx:afterSettle", syncBulk);
+
+  // Theme choice in the user menu: <a data-theme-choice="light|dark|auto">. theme.js applied it at load.
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  let theme = "auto";
+  try {
+    theme = localStorage.getItem("herald-theme") || "auto";
+  } catch {
+    // Storage blocked: follow the device.
+  }
+  const applyTheme = () => {
+    const dark = theme === "dark" || (theme === "auto" && media.matches);
+    document.documentElement.dataset.bsTheme = dark ? "dark" : "light";
+    for (const el of document.querySelectorAll("[data-theme-choice]")) {
+      el.classList.toggle("active", el.dataset.themeChoice === theme);
+      el.setAttribute("aria-pressed", el.dataset.themeChoice === theme ? "true" : "false");
+    }
+  };
+  applyTheme();
+  media.addEventListener("change", applyTheme);
+  document.body.addEventListener("click", (event) => {
+    const el = event.target.closest("[data-theme-choice]");
+    if (!el) return;
+    event.preventDefault();
+    theme = el.dataset.themeChoice;
+    try {
+      localStorage.setItem("herald-theme", theme);
+    } catch {
+      // Storage blocked: the choice lasts until the page is left.
+    }
+    applyTheme();
   });
 });

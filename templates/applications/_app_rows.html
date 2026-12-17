@@ -1,30 +1,31 @@
-<div class="card shadow-sm">
-  <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0">
-      <thead class="table-light"><tr><th>App ID</th><th>Name</th><th>Business service</th><th>Contacts</th><th class="text-end">Servers</th><th class="text-end">Cloud accounts</th><th>Source</th></tr></thead>
-      <tbody>
-      {% for app in page %}
-        <tr>
-          <td><a class="fw-semibold" href="{% url 'applications:detail' app.app_id %}">{{ app.app_id }}</a></td>
-          <td>{{ app.name|default:"—" }}</td>
-          <td class="small">{{ app.service|default:"—" }}</td>
-          <td class="small">
-            {% if app.contact_count == 0 %}<span class="badge text-bg-danger">None</span>
-            {% else %}
-              <span class="badge {% if app.has_support %}text-bg-success{% else %}text-bg-warning{% endif %}" title="Support team">Support</span>
-              <span class="badge {% if app.has_owner %}text-bg-success{% else %}text-bg-warning{% endif %}" title="Application owner">Owner</span>
-              <span class="text-body-secondary">{{ app.contact_count }}</span>
-            {% endif %}
-          </td>
-          <td class="text-end">{{ app.server_count }}</td>
-          <td class="text-end">{{ app.account_count }}</td>
-          <td class="small text-body-secondary">{{ app.get_source_display }}</td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="7" class="text-center text-body-secondary py-4">No applications match.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
+{% load herald %}<div class="table-responsive">
+  <table class="table h-table table-hover table-stack">
+    <thead><tr><th>Application</th><th>Open findings</th><th class="num">Past SLO</th><th>Contacts</th><th class="num">Servers</th><th class="num">Cloud accounts</th><th>Source</th></tr></thead>
+    <tbody>
+    {% for app in page %}
+      <tr>
+        <td data-label="Application"><a class="row-link font-monospace" href="{% url 'applications:detail' app.app_id %}">{{ app.app_id }}</a><div class="cell-sub">{{ app.name|default:"No name" }}{% if app.service %} · {{ app.service }}{% endif %}</div></td>
+        <td data-label="Open findings"><div class="mini-sev">{% if app.n_open %}<div class="sevbar sevbar-sm" role="img" aria-label="{{ app.n_critical }} Critical, {{ app.n_high }} High, {{ app.n_medium }} Medium, {{ app.n_low }} Low">{% if app.n_critical %}<span class="seg sev-critical" data-width="{{ app.n_critical|percent:app.n_open }}"></span>{% endif %}{% if app.n_high %}<span class="seg sev-high" data-width="{{ app.n_high|percent:app.n_open }}"></span>{% endif %}{% if app.n_medium %}<span class="seg sev-medium" data-width="{{ app.n_medium|percent:app.n_open }}"></span>{% endif %}{% if app.n_low %}<span class="seg sev-low" data-width="{{ app.n_low|percent:app.n_open }}"></span>{% endif %}</div>{% else %}<div class="sevbar sevbar-sm"></div>{% endif %}<strong>{{ app.n_open }}</strong></div></td>
+        <td data-label="Past SLO" class="num">{% if app.n_overdue %}<span class="text-overdue">{{ app.n_overdue }}</span>{% else %}—{% endif %}</td>
+        <td data-label="Contacts" class="yes-no">
+          {% if app.contact_count == 0 %}<span class="badge text-bg-danger">None</span>
+          {% else %}
+            <span title="Support team"><i class="bi {% if app.has_support %}bi-check-circle-fill{% else %}bi-dash-circle{% endif %}"></i> Support</span>
+            <span class="ms-2" title="Application owner"><i class="bi {% if app.has_owner %}bi-check-circle-fill{% else %}bi-dash-circle{% endif %}"></i> Owner</span>
+            <span class="text-body-secondary small ms-1">· {{ app.contact_count }}</span>
+          {% endif %}
+        </td>
+        <td data-label="Servers" class="num">{{ app.server_count|default:"—" }}</td>
+        <td data-label="Cloud accounts" class="num">{{ app.account_count|default:"—" }}</td>
+        <td data-label="Source"><span class="badge text-bg-light border">{{ app.get_source_display }}</span></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="text-center text-body-secondary py-4">No applications match.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
 </div>
-{% include "_pagination.html" %}
+<div class="d-flex flex-wrap justify-content-between align-items-center border-top">
+  {% include "_pagination.html" %}
+  <span class="small text-body-secondary px-3 py-2 ms-auto">Finding counts as of {% if refresh.finished_at %}{{ refresh.finished_at|date:"j M Y H:i" }}{% else %}the next dashboard count{% endif %}</span>
+</div>

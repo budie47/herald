@@ -15,7 +15,10 @@ from .models import ImportRun, RowAction
 
 @capability_required("imports.manage")
 def import_list(request):
-    form = UploadForm(request.POST or None, request.FILES or None)
+    # The Cloud and Servers menus link here with ?kind= so the right kind is already chosen.
+    form = UploadForm(
+        request.POST or None, request.FILES or None, initial={"kind": request.GET.get("kind", "")}
+    )
     if request.method == "POST" and form.is_valid():
         try:
             run = services.start_import(

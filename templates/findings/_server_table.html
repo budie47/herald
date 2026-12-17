@@ -1,0 +1,27 @@
+{# Server finding rows. Needs `rows` (annotated with slo_due); `hide_app` drops the App ID column. #}
+<div class="table-responsive">
+  <table class="table h-table table-hover table-stack">
+    <thead><tr>
+      <th class="col-check"><input class="form-check-input" type="checkbox" data-check-all="ids" aria-label="Tick all on this page"></th>
+      <th>Severity</th><th>Vulnerability</th>{% if not hide_app %}<th>App ID</th>{% endif %}<th>Server</th><th class="num">QDS</th><th>SLO</th>
+    </tr></thead>
+    <tbody>
+    {% for f in rows %}
+      <tr>
+        <td class="col-check">{% if f.is_open %}<input class="form-check-input" type="checkbox" name="ids" value="{{ f.pk }}" aria-label="Tick QID {{ f.vulnerability.key|cut:'QID-' }} on {{ f.host.name }}">{% endif %}</td>
+        <td data-label="Severity">{% include "findings/_severity.html" with value=f.severity %}{% if f.detection_type == 'potential' %} <span class="badge text-bg-light border" title="Potential">P</span>{% endif %}</td>
+        <td data-label="Vulnerability"><a class="row-link" href="{% url 'server_findings:detail' f.pk %}">{{ f.vulnerability.title|default:f.vulnerability.key }}</a>
+          {% if f.vulnerability.kev %} <span class="badge text-bg-danger" title="CISA known exploited">KEV</span>{% endif %}
+          {% if not f.is_open %} <span class="h-chip chip-ok">Remediated {{ f.remediated_on|date:"j M Y" }}</span>{% elif f.reopened_on %} <span class="badge text-bg-warning">Reopened</span>{% endif %}
+          <div class="cell-sub">QID {{ f.vulnerability.key|cut:"QID-" }}{% if f.ports %} · {{ f.ports }}{% endif %}</div>{% include "teams/_handled_by.html" %}{% include "dispositions/_tag.html" %}</td>
+        {% if not hide_app %}<td data-label="App ID">{% with app=f.host.server.application %}{% if app %}<a href="{% url 'applications:detail' app.app_id %}">{{ app.app_id }}</a>{% elif f.host.server %}<span class="badge text-bg-warning">No App ID</span>{% else %}<span class="badge text-bg-warning">Unmatched</span>{% endif %}{% endwith %}</td>{% endif %}
+        <td data-label="Server">{% if f.host.server %}<a href="{% url 'inventory:detail' f.host.server.pk %}">{{ f.host.server.name }}</a>{% else %}{{ f.host.name }}{% endif %}<div class="cell-sub font-monospace">{{ f.host.ipv4|default:"—" }}</div></td>
+        <td data-label="QDS" class="num">{{ f.qds|default:"—" }}</td>
+        <td data-label="SLO">{% if f.severity == 1 %}<span class="text-body-secondary small">None for Info</span>{% else %}{% include "findings/_slo.html" with due=f.slo_due open=f.is_open %}{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="text-center text-body-secondary py-4">No findings match.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

@@ -1,1 +1,1 @@
-{% if value == 5 %}<span class="badge sev-critical">Critical</span>{% elif value == 4 %}<span class="badge sev-high">High</span>{% elif value == 3 %}<span class="badge sev-medium">Medium</span>{% elif value == 2 %}<span class="badge sev-low">Low</span>{% else %}<span class="badge sev-info">Info</span>{% endif %}
+{% load herald %}<span class="sev sev-{{ value|sev_class }}{% if large %} sev-lg{% endif %}">{% if value == 5 %}Critical{% elif value == 4 %}High{% elif value == 3 %}Medium{% elif value == 2 %}Low{% else %}Info{% endif %}</span>

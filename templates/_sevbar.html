@@ -1,0 +1,2 @@
+{# A stacked bar of open findings by severity. Needs by_severity [(Severity, n), ...] and total. Widths: herald.js. #}
+{% load herald %}<div class="sevbar{% if small %} sevbar-sm{% endif %}" role="img" aria-label="{% for sev, n in by_severity %}{% if n %}{{ n }} {{ sev.label }}{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}">{% for sev, n in by_severity %}{% if n %}<span class="seg sev-{{ sev|sev_class }}" data-width="{{ n|percent:total }}" title="{{ n }} {{ sev.label }}"></span>{% endif %}{% endfor %}</div>

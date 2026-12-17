@@ -1,12 +1,13 @@
-{# On a finding's page. Needs f, source, finding_requests. #}
-<div class="card shadow-sm mb-4">
-  <div class="card-header bg-body"><h2 class="h6 mb-0">False positive or risk accepted</h2></div>
+{# On a finding's page. Needs f, source, finding_requests, earlier_requests. #}
+<div class="card">
+  <div class="card-header"><h2 class="card-title-sm">False positive or risk accepted</h2></div>
   <div class="card-body small">
     {% if f.disposition %}
-      <p class="mb-1"><a href="{% url 'dispositions:detail' f.disposition.pk %}">{{ f.disposition.get_kind_display }} #{{ f.disposition.pk }}</a>, approved. Not counted until {{ f.disposition.review_by|date:"j M Y" }}.</p>
+      <p class="mb-1"><i class="bi bi-shield-x me-1"></i><a href="{% url 'dispositions:detail' f.disposition.pk %}">{{ f.disposition.get_kind_display }} #{{ f.disposition.pk }}</a>, approved. Not counted until {{ f.disposition.review_by|date:"j M Y" }}.</p>
     {% else %}
-      <p class="mb-2">Counted.{% if finding_requests %} Waiting for approval in {% for d in finding_requests %}<a href="{% url 'dispositions:detail' d.pk %}">#{{ d.pk }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %}</p>
-      {% if f.is_open %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'dispositions:new' %}?source={{ source }}&amp;ids={{ f.pk }}&amp;next={{ request.get_full_path|urlencode }}"><i class="bi bi-shield-x me-1"></i>Mark as false positive or risk accepted…</a>{% endif %}
+      <p class="mb-2"><i class="bi bi-check2 text-success me-1"></i>Counted in emails, SLO figures and dashboards.{% if finding_requests %} Waiting for approval in {% for d in finding_requests %}<a href="{% url 'dispositions:detail' d.pk %}">#{{ d.pk }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %}</p>
     {% endif %}
+    {% if earlier_requests %}<p class="text-body-secondary mb-2">Earlier: {% for d in earlier_requests %}<a href="{% url 'dispositions:detail' d.pk %}">{{ d.get_kind_display|lower }} #{{ d.pk }}</a> {{ d.get_status_display|lower }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+    {% if not f.disposition and f.is_open %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'dispositions:new' %}?source={{ source }}&amp;ids={{ f.pk }}&amp;next={{ request.get_full_path|urlencode }}">Ask to mark it…</a>{% endif %}
   </div>
 </div>

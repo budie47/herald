@@ -1,140 +1,188 @@
 {% extends "base.html" %}
+{% load herald %}
 {% block title %}{{ app.app_id }}{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-start mb-3">
+<a class="page-back" href="{% url 'applications:list' %}"><i class="bi bi-arrow-left"></i>Applications</a>
+<div class="page-head">
   <div>
-    <div class="small text-body-secondary"><a href="{% url 'applications:list' %}">Applications</a></div>
-    <h1 class="h3 mb-1">{{ app.app_id }} <span class="fw-normal">{{ app.name }}</span></h1>
-    <div class="small text-body-secondary">{{ app.get_source_display }}{% if app.contacts_managed_in_herald %} · Contacts managed in Herald{% endif %}</div>
+    <h1 class="page-title"><span class="title-id">{{ app.app_id }}</span>{% if app.name %}<span class="title-name">{{ app.name }}</span>{% endif %}</h1>
+    <div class="page-sub">
+      <span><i class="bi bi-database me-1"></i>From {{ app.get_source_display }}</span>
+      {% if app.contacts_managed_in_herald %}<span><i class="bi bi-person-lines-fill me-1"></i>Contacts managed in Herald</span>{% endif %}
+      {% if app.portfolio %}<span>Portfolio: {{ app.portfolio }}</span>{% endif %}
+      {% if app.data_classification %}<span>Data: {{ app.data_classification }}</span>{% endif %}
+    </div>
   </div>
-  {% if can.applications_manage %}
-  <div class="d-flex gap-2">
-    <a class="btn btn-sm btn-outline-secondary" href="{% url 'applications:edit' app.app_id %}"><i class="bi bi-pencil me-1"></i>Edit</a>
-    <a class="btn btn-sm btn-outline-danger" href="{% url 'applications:delete' app.app_id %}">Delete</a>
+  <div class="page-actions">
+    {% if can.notifications_send and summary.open %}<a class="btn btn-primary btn-sm" href="#notify"><i class="bi bi-envelope me-1"></i>{% if notify.cloud.follow_up or notify.server.follow_up %}Send a reminder{% else %}Notify the team{% endif %}</a>{% endif %}
+    {% if can.applications_manage %}
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'applications:edit' app.app_id %}"><i class="bi bi-pencil me-1"></i>Edit</a>
+    <div class="dropdown">
+      <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More actions"><i class="bi bi-three-dots"></i></button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="{% url 'cloud_findings:export' %}?app_id={{ app.app_id|urlencode }}"><i class="bi bi-download me-2"></i>Cloud findings as CSV</a></li>
+        <li><a class="dropdown-item" href="{% url 'server_findings:export' %}?app_id={{ app.app_id|urlencode }}"><i class="bi bi-download me-2"></i>Server findings as CSV</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item text-danger" href="{% url 'applications:delete' app.app_id %}"><i class="bi bi-trash me-2"></i>Delete application</a></li>
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="stat-strip">
+  <a class="card stat-card" href="#findings"><div class="stat-label">Open findings</div><div class="stat">{{ summary.open }}</div><div class="stat-note">{{ cloud_counts.total }} cloud · {{ server_counts.total }} server</div></a>
+  <div class="card stat-card"><div class="stat-label">Critical or High</div><div class="stat {% if summary.critical_high %}is-bad{% endif %}">{{ summary.critical_high }}</div>
+    {% if summary.open %}{% include "_sevbar.html" with by_severity=summary.by_severity total=summary.open %}{% else %}<div class="stat-note">none open</div>{% endif %}</div>
+  <div class="card stat-card"><div class="stat-label">Past SLO</div><div class="stat {% if summary.overdue %}is-bad{% elif summary.open %}is-good{% endif %}">{{ summary.overdue }}</div><div class="stat-note">{{ summary.due_soon }} due in the next 7 days</div></div>
+  <div class="card stat-card"><div class="stat-label">Remediated</div><div class="stat {% if summary.remediated %}is-good{% endif %}">{{ summary.remediated }}</div><div class="stat-note">in the last 30 days</div></div>
+  {% if can.notifications_view %}
+  <div class="card stat-card"><div class="stat-label">Follow-up</div>
+    {% with fu=notify.cloud.follow_up|default:notify.server.follow_up %}
+    {% if fu %}<div class="mt-1"><a class="text-decoration-none" href="{% url 'notifications:follow_up' fu.pk %}">{% include "notifications/_status.html" with f=fu %}</a></div><div class="stat-note mt-1">Since {{ fu.opened_at|date:"j M Y" }} · {{ fu.reminders }} reminder{{ fu.reminders|pluralize }}</div>
+    {% else %}<div class="fw-semibold mt-1">Not notified</div><div class="stat-note">No open follow-up</div>{% endif %}
+    {% endwith %}
   </div>
   {% endif %}
 </div>
 
-<div class="row g-4">
-  <div class="col-xl-4">
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-body"><h2 class="h6 mb-0">Details</h2></div>
-      <div class="card-body">
-        <dl class="row small mb-0">
-          <dt class="col-5">Business service</dt><dd class="col-7">{{ app.service|default:"—" }}</dd>
-          <dt class="col-5">Portfolio</dt><dd class="col-7">{{ app.portfolio|default:"—" }}</dd>
-          <dt class="col-5">Service area</dt><dd class="col-7">{{ app.service_area|default:"—" }}</dd>
-          <dt class="col-5">Data classification</dt><dd class="col-7">{{ app.data_classification|default:"—" }}</dd>
-          <dt class="col-5">Notes</dt><dd class="col-7">{{ app.notes|default:"—"|linebreaksbr }}</dd>
-        </dl>
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card" id="findings">
+      <div class="card-header pb-0 border-0">
+        <ul class="nav nav-underline section-tabs mb-0" role="tablist">
+          <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-cloud" type="button" role="tab" aria-controls="tab-cloud" aria-selected="true">Cloud findings<span class="tab-count">{{ cloud_counts.total }}</span></button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-server" type="button" role="tab" aria-controls="tab-server" aria-selected="false">Server findings<span class="tab-count">{{ server_counts.total }}</span></button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-servers" type="button" role="tab" aria-controls="tab-servers" aria-selected="false">Servers<span class="tab-count">{{ server_count }}</span></button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-accounts" type="button" role="tab" aria-controls="tab-accounts" aria-selected="false">Cloud accounts<span class="tab-count">{{ accounts|length }}</span></button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-history" type="button" role="tab" aria-controls="tab-history" aria-selected="false">History</button></li>
+        </ul>
       </div>
-    </div>
-
-    <div class="card shadow-sm">
-      <div class="card-header bg-body d-flex justify-content-between"><h2 class="h6 mb-0">Contacts</h2><span class="small text-body-secondary">{{ contact_count }}</span></div>
-      <div class="card-body">
-        {% for label, items in contacts_by_role %}
-          <div class="small fw-semibold text-body-secondary mt-2">{{ label }}</div>
-          {% for contact in items %}
-          <div class="d-flex justify-content-between align-items-center py-1">
-            <span>{{ contact.email }}{% if contact.name %} <span class="text-body-secondary">({{ contact.name }})</span>{% endif %}{% if contact.source != 'manual' %} <span class="badge text-bg-light">{{ contact.get_source_display }}</span>{% endif %}</span>
-            {% if can.applications_manage %}
-            <form method="post" action="{% url 'applications:contact_remove' app.app_id contact.pk %}" data-confirm="Remove {{ contact.email }}?">{% csrf_token %}
-              <button class="btn btn-sm btn-link text-danger p-0" type="submit" aria-label="Remove {{ contact.email }}"><i class="bi bi-x-lg"></i></button>
-            </form>
-            {% endif %}
-          </div>
-          {% endfor %}
-        {% empty %}
-          <p class="text-body-secondary small mb-0">No contacts yet. Notifications can't be sent until there is a support team.</p>
-        {% endfor %}
-        {% if can.applications_manage %}
-        <hr>
-        <form method="post" action="{% url 'applications:contact_add' app.app_id %}" class="row g-2" novalidate>
-          {% csrf_token %}
-          <div class="col-12">{{ contact_form.role }}</div>
-          <div class="col-12"><input class="form-control" type="email" name="email" placeholder="Email" required aria-label="Email"></div>
-          <div class="col-12"><input class="form-control" type="text" name="name" placeholder="Name (optional)" aria-label="Name"></div>
-          <div class="col-12"><button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-person-plus me-1"></i>Add contact</button></div>
-        </form>
-        {% endif %}
+      <div class="tab-content">
+        <div class="tab-pane fade show active" id="tab-cloud" role="tabpanel">
+          {% if cloud_counts.total or cloud_counts.excluded %}
+          <div class="filter-chips">{% url 'cloud_findings:list' as list_url %}{% with base=list_url|add:"?app_id="|add:app.app_id|add:"&" %}{% include "findings/_open_counts.html" with counts=cloud_counts %}{% endwith %}</div>
+          {% if cloud_handed %}<p class="small text-body-secondary px-3 py-2 mb-0 border-bottom"> Handled by other teams: {% for row in cloud_handed %}<a href="{% url 'cloud_findings:list' %}?app_id={{ app.app_id|urlencode }}&amp;team={{ row.resolver_team }}">{{ row.resolver_team__name }} {{ row.n }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}. The application team's email only counts these.</p>{% endif %}
+          <form method="post" action="{% url 'dispositions:new' %}">{% csrf_token %}
+            <input type="hidden" name="source" value="cloud"><input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="start" value="1">
+            {% include "findings/_bulk.html" with source="cloud" %}
+            {% include "findings/_cloud_table.html" with rows=cloud_rows hide_app=True %}
+          </form>
+          <div class="list-foot border-top"><span>{% if cloud_rows|length < cloud_counts.total %}The first {{ cloud_rows|length }} of {{ cloud_counts.total }} open{% else %}{{ cloud_rows|length }} open{% endif %}</span><a href="{% url 'cloud_findings:list' %}?app_id={{ app.app_id|urlencode }}">All of them in Cloud findings <i class="bi bi-arrow-right"></i></a></div>
+          {% else %}
+          <div class="empty"><i class="bi bi-check2-circle"></i><div class="empty-title">No open cloud findings</div><a class="small" href="{% url 'cloud_findings:list' %}?app_id={{ app.app_id|urlencode }}&amp;status=all">See remediated ones</a></div>
+          {% endif %}
+        </div>
+        <div class="tab-pane fade" id="tab-server" role="tabpanel">
+          {% if server_counts.total or server_counts.excluded %}
+          <div class="filter-chips">{% url 'server_findings:list' as list_url %}{% with base=list_url|add:"?app_id="|add:app.app_id|add:"&" %}{% include "findings/_open_counts.html" with counts=server_counts %}{% endwith %}</div>
+          {% if server_handed %}<p class="small text-body-secondary px-3 py-2 mb-0 border-bottom"> Handled by other teams: {% for row in server_handed %}<a href="{% url 'server_findings:list' %}?app_id={{ app.app_id|urlencode }}&amp;team={{ row.resolver_team }}">{{ row.resolver_team__name }} {{ row.n }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}. The application team's email only counts these.</p>{% endif %}
+          <form method="post" action="{% url 'dispositions:new' %}">{% csrf_token %}
+            <input type="hidden" name="source" value="server"><input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="start" value="1">
+            {% include "findings/_bulk.html" with source="server" %}
+            {% include "findings/_server_table.html" with rows=server_rows hide_app=True %}
+          </form>
+          <div class="list-foot border-top"><span>{% if server_rows|length < server_counts.total %}The first {{ server_rows|length }} of {{ server_counts.total }} open{% else %}{{ server_rows|length }} open{% endif %}</span><a href="{% url 'server_findings:list' %}?app_id={{ app.app_id|urlencode }}">All of them in Server findings <i class="bi bi-arrow-right"></i></a></div>
+          {% else %}
+          <div class="empty"><i class="bi bi-check2-circle"></i><div class="empty-title">No open server findings</div>{% if server_count %}<div class="small">None of this application's {{ server_count }} server{{ server_count|pluralize }} has an open Qualys finding.</div>{% endif %}</div>
+          {% endif %}
+        </div>
+        <div class="tab-pane fade" id="tab-servers" role="tabpanel">
+          <div class="table-responsive"><table class="table h-table table-hover table-stack">
+            <thead><tr><th>Name</th><th>Environment</th><th>OS</th><th>IP</th><th>Status</th></tr></thead>
+            <tbody>
+            {% for server in servers %}
+              <tr>
+                <td data-label="Name"><a class="row-link" href="{% url 'inventory:detail' server.pk %}">{{ server.name }}</a></td>
+                <td data-label="Environment">{{ server.environment|default:"—" }}</td>
+                <td data-label="OS">{{ server.os|default:"—" }}</td>
+                <td data-label="IP" class="font-monospace small">{{ server.ip_addresses|join:", "|default:"—" }}</td>
+                <td data-label="Status">{% if server.is_retired %}<span class="h-chip">{{ server.operational_status|default:"Retired" }}</span>{% else %}<span class="h-chip chip-ok">{{ server.operational_status|default:"Active" }}</span>{% endif %}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="text-center text-body-secondary py-4">No servers.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table></div>
+          {% if server_count > 50 %}<div class="list-foot border-top"><span>The first 50 of {{ server_count }}</span><a href="{% url 'inventory:list' %}?q={{ app.app_id|urlencode }}">All {{ server_count }} servers <i class="bi bi-arrow-right"></i></a></div>{% endif %}
+        </div>
+        <div class="tab-pane fade" id="tab-accounts" role="tabpanel">
+          <div class="table-responsive"><table class="table h-table table-hover table-stack">
+            <thead><tr><th>Account</th><th>Provider</th><th>Environment</th></tr></thead>
+            <tbody>
+            {% for account in accounts %}
+              <tr>
+                <td data-label="Account"><a class="row-link" href="{% url 'cloud_accounts:detail' account.pk %}">{{ account.name|default:account.account_id }}</a><div class="cell-sub font-monospace">{{ account.account_id }}</div></td>
+                <td data-label="Provider">{% include "applications/_provider.html" with provider=account.provider %} {{ account.get_provider_display }}</td>
+                <td data-label="Environment">{{ account.environment|default:"—" }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="3" class="text-center text-body-secondary py-4">No cloud accounts.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table></div>
+        </div>
+        <div class="tab-pane fade p-3" id="tab-history" role="tabpanel">{% include "_timeline_history.html" %}</div>
       </div>
     </div>
   </div>
 
-  <div class="col-xl-8">
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-body d-flex justify-content-between">
-        <h2 class="h6 mb-0">Cloud findings</h2>
-        <a class="small" href="{% url 'cloud_findings:list' %}?app_id={{ app.app_id|urlencode }}&amp;status=all">All of them</a>
+  <div class="col-lg-4">
+    <div class="side-sticky d-flex flex-column gap-3">
+      {% if can.notifications_view %}
+      <div class="card" id="notify">
+        <div class="card-header d-flex justify-content-between align-items-center"><h2 class="card-title-sm">Notifications</h2><a class="card-link-sm" href="{% url 'notifications:log' %}?app_id={{ app.app_id|urlencode }}">Sent emails</a></div>
+        <div class="card-body">
+          {% include "notifications/_app_notify.html" with source="cloud" label="Cloud findings" icon="bi-cloud" f=notify.cloud.follow_up to=notify.cloud.to last_email=notify.cloud.last counts=cloud_own %}
+          {% include "notifications/_app_notify.html" with source="server" label="Server findings" icon="bi-hdd-rack" f=notify.server.follow_up to=notify.server.to last_email=notify.server.last counts=server_own %}
+        </div>
       </div>
-      <div class="card-body">
-        {% if cloud_counts.total %}{% url 'cloud_findings:list' as list_url %}{% with base=list_url|add:"?app_id="|add:app.app_id|add:"&" %}{% include "findings/_open_counts.html" with counts=cloud_counts %}{% endwith %}
-        {% else %}<span class="small text-body-secondary">No open cloud findings.</span>{% endif %}
-        {% if cloud_handed %}<p class="small text-body-secondary mt-2 mb-0">Handled by other teams: {% for row in cloud_handed %}<a href="{% url 'cloud_findings:list' %}?app_id={{ app.app_id|urlencode }}&amp;team={{ row.resolver_team }}">{{ row.resolver_team__name }} {{ row.n }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}. The application team's email only counts these.</p>{% endif %}
-        {% include "notifications/_app_notify.html" with source="cloud" f=notify.cloud.follow_up to=notify.cloud.to last_email=notify.cloud.last counts=cloud_own %}
-      </div>
-    </div>
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-body d-flex justify-content-between">
-        <h2 class="h6 mb-0">Server findings</h2>
-        <a class="small" href="{% url 'server_findings:list' %}?app_id={{ app.app_id|urlencode }}&amp;status=all">All of them</a>
-      </div>
-      <div class="card-body">
-        {% if server_counts.total %}{% url 'server_findings:list' as list_url %}{% with base=list_url|add:"?app_id="|add:app.app_id|add:"&" %}{% include "findings/_open_counts.html" with counts=server_counts %}{% endwith %}
-        {% else %}<span class="small text-body-secondary">No open server findings.</span>{% endif %}
-        {% if server_handed %}<p class="small text-body-secondary mt-2 mb-0">Handled by other teams: {% for row in server_handed %}<a href="{% url 'server_findings:list' %}?app_id={{ app.app_id|urlencode }}&amp;team={{ row.resolver_team }}">{{ row.resolver_team__name }} {{ row.n }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}. The application team's email only counts these.</p>{% endif %}
-        {% include "notifications/_app_notify.html" with source="server" f=notify.server.follow_up to=notify.server.to last_email=notify.server.last counts=server_own %}
-      </div>
-    </div>
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-body d-flex justify-content-between">
-        <h2 class="h6 mb-0">Servers</h2>
-        <a class="small" href="{% url 'inventory:list' %}?q={{ app.app_id|urlencode }}">{{ server_count }} server{{ server_count|pluralize }}</a>
-      </div>
-      <div class="table-responsive">
-        <table class="table table-sm align-middle mb-0">
-          <thead class="table-light"><tr><th>Name</th><th>Environment</th><th>OS</th><th>IP</th><th>Status</th></tr></thead>
-          <tbody>
-          {% for server in servers %}
-            <tr>
-              <td><a href="{% url 'inventory:detail' server.pk %}">{{ server.name }}</a></td>
-              <td class="small">{{ server.environment|default:"—" }}</td>
-              <td class="small">{{ server.os|default:"—" }}</td>
-              <td class="small">{{ server.ip_addresses|join:", "|default:"—" }}</td>
-              <td>{% if server.is_retired %}<span class="badge text-bg-secondary">{{ server.operational_status|default:"Retired" }}</span>{% else %}<span class="badge text-bg-success">{{ server.operational_status|default:"Active" }}</span>{% endif %}</td>
-            </tr>
+      {% endif %}
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center"><h2 class="card-title-sm">Contacts <span class="fw-normal">· {{ contact_count }}</span></h2>
+          {% if can.applications_manage %}<button class="btn btn-sm btn-outline-primary py-0" type="button" data-bs-toggle="collapse" data-bs-target="#add-contact" aria-expanded="false" aria-controls="add-contact"><i class="bi bi-person-plus me-1"></i>Add</button>{% endif %}</div>
+        <div class="card-body">
+          {% if can.applications_manage %}
+          <form method="post" action="{% url 'applications:contact_add' app.app_id %}" class="collapse mb-3" id="add-contact" novalidate>{% csrf_token %}
+            <div class="d-grid gap-2">
+              {{ contact_form.role }}
+              <input class="form-control form-control-sm" type="email" name="email" placeholder="Email" required aria-label="Email">
+              <input class="form-control form-control-sm" type="text" name="name" placeholder="Name (optional)" aria-label="Name">
+              <button class="btn btn-sm btn-primary" type="submit">Add contact</button>
+            </div>
+          </form>
+          {% endif %}
+          {% for label, items in contacts_by_role %}
+            <div class="contact-role">{{ label }}</div>
+            {% for contact in items %}
+            <div class="contact">
+              <span class="avatar avatar-sm avatar-muted" aria-hidden="true">{{ contact.name|default:contact.email|initials }}</span>
+              <div class="contact-main"><div class="contact-email" title="{{ contact.email }}">{{ contact.email }}</div>{% if contact.name %}<div class="contact-name">{{ contact.name }}</div>{% endif %}</div>
+              {% if contact.source != 'manual' %}<span class="badge text-bg-light border" title="From {{ contact.get_source_display }}">{{ contact.get_source_display }}</span>{% endif %}
+              {% if can.applications_manage %}
+              <form method="post" action="{% url 'applications:contact_remove' app.app_id contact.pk %}" data-confirm="Remove {{ contact.email }}?">{% csrf_token %}
+                <button class="btn btn-sm btn-link text-danger p-0 remove" type="submit" aria-label="Remove {{ contact.email }}"><i class="bi bi-x-lg"></i></button>
+              </form>
+              {% endif %}
+            </div>
+            {% endfor %}
           {% empty %}
-            <tr><td colspan="5" class="text-center text-body-secondary py-3">No servers.</td></tr>
+            <p class="text-body-secondary small mb-0">No contacts yet. Notifications can't be sent until there is a support team.</p>
           {% endfor %}
-          </tbody>
-        </table>
+        </div>
       </div>
-      {% if server_count > 50 %}<div class="card-footer bg-body small"><a href="{% url 'inventory:list' %}?q={{ app.app_id|urlencode }}">See all {{ server_count }} servers</a></div>{% endif %}
-    </div>
-
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-body"><h2 class="h6 mb-0">Cloud accounts</h2></div>
-      <div class="table-responsive">
-        <table class="table table-sm align-middle mb-0">
-          <thead class="table-light"><tr><th>Provider</th><th>Account</th><th>Name</th><th>Environment</th></tr></thead>
-          <tbody>
-          {% for account in accounts %}
-            <tr>
-              <td>{{ account.get_provider_display }}</td>
-              <td><a href="{% url 'cloud_accounts:detail' account.pk %}"><code>{{ account.account_id }}</code></a></td>
-              <td class="small">{{ account.name|default:"—" }}</td>
-              <td class="small">{{ account.environment|default:"—" }}</td>
-            </tr>
-          {% empty %}
-            <tr><td colspan="4" class="text-center text-body-secondary py-3">No cloud accounts.</td></tr>
-          {% endfor %}
-          </tbody>
-        </table>
+      <div class="card">
+        <div class="card-header"><h2 class="card-title-sm">Details</h2></div>
+        <div class="card-body"><dl class="kv">
+          <dt>Business service</dt><dd>{{ app.service|default:"—" }}</dd>
+          <dt>Portfolio</dt><dd>{{ app.portfolio|default:"—" }}</dd>
+          <dt>Service area</dt><dd>{{ app.service_area|default:"—" }}</dd>
+          <dt>Data classification</dt><dd>{{ app.data_classification|default:"—" }}</dd>
+          <dt>Source</dt><dd>{{ app.get_source_display }}</dd>
+          <dt>Notes</dt><dd>{{ app.notes|default:"—"|linebreaksbr }}</dd>
+        </dl></div>
       </div>
     </div>
-
-    {% include "_history.html" %}
   </div>
 </div>
 {% endblock %}

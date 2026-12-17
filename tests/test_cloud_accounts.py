@@ -5,7 +5,7 @@ from apps.applications.models import CloudAccount
 from apps.core.models import AuditEvent
 
 from .conftest import make_user, signed_in
-from .factories import make_account, make_app, make_contact
+from .factories import cloud_finding, make_account, make_app, make_contact
 
 pytestmark = pytest.mark.django_db
 
@@ -48,12 +48,24 @@ def test_duplicate_account_is_refused(operation):
 
 
 def test_unassigned_accounts_are_flagged(operation):
-    make_account("1")
+    untagged = make_account("1")
+    cloud_finding("A-1", untagged)
+    covered = make_account("3")
+    cloud_finding("A-3", covered, app=make_app("APP-3"))
     make_account("2", app=make_app("APP-1"))
-    body = signed_in(operation).get(reverse("cloud_accounts:list")).content.decode()
-    assert "1 account has no App ID" in body
-    body = signed_in(operation).get(reverse("cloud_accounts:list"), {"owner": "unassigned"}).content.decode()
-    assert ">1<" in body and ">2<" not in body
+    client = signed_in(operation)
+    body = client.get(reverse("cloud_accounts:list")).content.decode()
+    # Only account 1 matters: its finding has no App ID of its own. Account 3's finding carries one.
+    assert "1 account needs an App ID" in body
+    assert "1 more account has no App ID, but none of its open findings depend on it" in body
+    assert 'class="badge text-bg-warning nav-badge"' in body  # the Cloud menu badge
+
+    def rows(params):
+        body = client.get(reverse("cloud_accounts:list"), params).content.decode()
+        return {a.account_id for a in CloudAccount.objects.all() if f">{a.account_id}</a>" in body}
+
+    assert rows({"owner": "unassigned"}) == {"1", "3"}
+    assert rows({"owner": "needs"}) == {"1"}
 
 
 def test_users_see_their_accounts_only_and_cannot_assign():

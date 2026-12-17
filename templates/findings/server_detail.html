@@ -1,76 +1,111 @@
 {% extends "base.html" %}
+{% load herald %}
 {% block title %}QID {{ f.vulnerability.key|cut:"QID-" }} · {{ f.host.name }}{% endblock %}
 {% block content %}
-<div class="small text-body-secondary"><a href="{% url 'server_findings:list' %}">Server findings</a></div>
-<h1 class="h3 mb-1">{{ f.vulnerability.title|default:f.vulnerability.key }} {% include "findings/_severity.html" with value=f.severity %}</h1>
-<div class="mb-3">
-  <span class="small text-body-secondary me-1">QID {{ f.vulnerability.key|cut:"QID-" }} · {{ f.get_detection_type_display }}</span>
-  {% if f.is_open %}<span class="badge text-bg-light border">Open {{ f.days_open }} day{{ f.days_open|pluralize }}</span>{% if f.reopened_on %} <span class="badge text-bg-warning">Reopened {{ f.reopened_on|date:"j M Y" }}</span>{% endif %}
-  {% else %}<span class="badge text-bg-success">Remediated {{ f.remediated_on|date:"j M Y" }}</span>{% endif %}
-  {% if f.vulnerability.kev %}<span class="badge text-bg-danger">CISA known exploited</span>{% endif %}
-  {% if f.ignored %}<span class="badge text-bg-secondary">Ignored in Qualys</span>{% endif %}
+{% with server=f.host.server %}
+<a class="page-back" href="{% url 'server_findings:list' %}"><i class="bi bi-arrow-left"></i>Server findings</a>
+<div class="page-head">
+  <div>
+    <h1 class="page-title">{% include "findings/_severity.html" with value=f.severity large=True %}<span>{{ f.vulnerability.title|default:f.vulnerability.key }}</span></h1>
+    <div class="page-sub">
+      <span>QID <span class="font-monospace" id="qid">{{ f.vulnerability.key|cut:"QID-" }}</span><button class="copy-btn" type="button" data-copy-target="#qid" aria-label="Copy the QID"><i class="bi bi-copy"></i></button></span>
+      <span>{{ f.get_detection_type_display }}</span>
+      {% if f.vulnerability.category %}<span>Category: {{ f.vulnerability.category }}</span>{% endif %}
+      <span>on {% if server %}<a href="{% url 'inventory:detail' server.pk %}">{{ server.name }}</a>{% else %}{{ f.host.name }}{% endif %}</span>
+    </div>
+    <div class="status-row">
+      {% if f.is_open %}<span class="h-chip chip-open"><i class="bi bi-circle-fill small"></i>Open · {{ f.days_open }} day{{ f.days_open|pluralize }}</span>{% if f.reopened_on %}<span class="h-chip chip-warn">Reopened {{ f.reopened_on|date:"j M Y" }}</span>{% endif %}
+      {% else %}<span class="h-chip chip-ok"><i class="bi bi-check2-circle"></i>Remediated {{ f.remediated_on|date:"j M Y" }}</span>{% endif %}
+      {% if f.vulnerability.kev %}<span class="h-chip chip-danger"><i class="bi bi-exclamation-octagon"></i>CISA known exploited</span>{% endif %}
+      {% if f.slo_due %}{% include "findings/_slo_chip.html" with due=f.slo_due open=f.is_open %}{% elif f.is_open %}<span class="h-chip">No SLO for Info</span>{% endif %}
+      {% if f.ignored %}<span class="h-chip">Ignored in Qualys</span>{% endif %}
+      {% if f.disposition %}<a class="h-chip text-decoration-none" href="{% url 'dispositions:detail' f.disposition.pk %}"><i class="bi bi-shield-x"></i>Not counted: {{ f.disposition.get_kind_display|lower }}</a>{% elif finding_requests %}<span class="h-chip chip-warn">Waiting for approval</span>{% else %}<span class="h-chip"><i class="bi bi-check2"></i>Counted</span>{% endif %}
+    </div>
+  </div>
+  <div class="page-actions">
+    {% if can.findings_hand_over %}<button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#who-fixes"><i class="bi bi-people me-1"></i>Hand to a team…</button>{% endif %}
+    {% if f.is_open and not f.disposition %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'dispositions:new' %}?source=server&amp;ids={{ f.pk }}&amp;next={{ request.get_full_path|urlencode }}"><i class="bi bi-shield-x me-1"></i>Mark as false positive…</a>{% endif %}
+  </div>
 </div>
-<div class="row g-4">
-  <div class="col-xl-5">
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-body"><h2 class="h6 mb-0">Who it belongs to</h2></div>
-      <div class="card-body small">
-        {% with server=f.host.server %}
-        {% if server %}
-          <p class="mb-1">CMDB server <a href="{% url 'inventory:detail' server.pk %}">{{ server.name }}</a> ({{ f.host.get_match_method_display }}){% if server.is_retired %} <span class="badge text-bg-secondary">{{ server.operational_status }}</span>{% endif %}</p>
-          {% if server.application %}<p class="mb-0"><a href="{% url 'applications:detail' server.application.app_id %}">{{ server.application }}</a></p>
-          {% else %}<p class="mb-0"><span class="badge text-bg-warning">No App ID</span> The CMDB server has no App ID.</p>{% endif %}
-        {% else %}
-          <p class="mb-1"><span class="badge text-bg-warning">Unmatched</span> Qualys host {{ f.host.name }} isn't matched to a CMDB server: {{ f.host.match_note|default:"not matched yet." }}</p>
-          {% if can.servers_assign %}<a href="{% url 'server_findings:hosts' %}?q={{ f.host.name|urlencode }}">Match it</a>{% endif %}
-        {% endif %}
-        {% endwith %}
+
+<div class="card facts">
+  <div class="fact"><div class="fact-label">Server</div>
+    {% if server %}<div class="fact-value"><a href="{% url 'inventory:detail' server.pk %}">{{ server.name }}</a>{% if server.is_retired %} <span class="badge text-bg-secondary">{{ server.operational_status|default:"Retired" }}</span>{% endif %}</div>
+      <div class="fact-note">Qualys host {{ f.host.name }}, {{ f.host.get_match_method_display }}</div>
+    {% else %}<div class="fact-value"><span class="badge text-bg-warning">Unmatched</span></div>
+      <div class="fact-note">Qualys host {{ f.host.name }} isn't matched to a CMDB server.</div>{% endif %}</div>
+  <div class="fact"><div class="fact-label">Application</div>
+    {% if server.application %}<div class="fact-value"><a href="{% url 'applications:detail' server.application.app_id %}">{{ server.application.app_id }}</a> {{ server.application.name }}</div><div class="fact-note">From the CMDB server</div>
+    {% elif server %}<div class="fact-value"><span class="badge text-bg-warning">No App ID</span></div><div class="fact-note">The CMDB server has no App ID.</div>
+    {% else %}<div class="fact-value">—</div><div class="fact-note">Known once the host is matched</div>{% endif %}</div>
+  <div class="fact"><div class="fact-label">Who fixes it</div>
+    <div class="fact-value">{% if f.resolver_team %}<a href="{% url 'teams:detail' f.resolver_team.pk %}?source=server">{{ f.resolver_team.name }}</a>{% else %}The application team{% endif %}</div>
+    <div class="fact-note">{% if f.resolver_team %}Resolver team{% if f.routing_rule and not f.team_locked %}, by rule {{ f.routing_rule.name }}{% endif %}{% else %}No resolver team{% endif %}</div></div>
+  <div class="fact"><div class="fact-label">Qualys risk</div>
+    <div class="fact-value">QDS {{ f.qds|default:"—" }} · TruRisk {{ f.trurisk|default:"—" }}</div>
+    <div class="fact-note">Detected {{ f.times_detected|default:"?" }} time{{ f.times_detected|pluralize }}</div></div>
+</div>
+
+{% if not server %}
+<div class="callout callout-warn mb-3"><div class="callout-title"><i class="bi bi-question-diamond me-1"></i>Unmatched: this finding reaches nobody</div>Qualys host {{ f.host.name }} isn't matched to a CMDB server: {{ f.host.match_note|default:"not matched yet." }} {% if can.servers_assign %}<a href="{% url 'server_findings:hosts' %}?q={{ f.host.name|urlencode }}">Match it</a>{% endif %}</div>
+{% elif server.is_retired and f.is_open %}
+<div class="callout callout-warn mb-3"><div class="callout-title"><i class="bi bi-exclamation-triangle me-1"></i>CMDB says this server is {{ server.operational_status|default:"retired"|lower }}</div>Qualys still detected this finding on {{ f.last_seen|date:"j M Y H:i" }}. Either the server is still running, or it should be removed from Qualys.</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header"><h2 class="card-title-sm">Threat</h2></div>
+      <div class="card-body prose">
+        <p>{{ f.vulnerability.description|striptags|default:"—"|linebreaksbr }}</p>
+        {% if f.vulnerability.threat_flags %}<div class="tag-list mt-2">{% for flag in f.vulnerability.threat_flags|split_commas %}<span class="tag {% if 'CISA' in flag or 'Active Attacks' in flag %}tag-danger{% endif %}">{{ flag }}</span>{% endfor %}</div>{% endif %}
       </div>
     </div>
-    {% include "teams/_who_fixes.html" with source="server" %}
-    {% include "dispositions/_finding_card.html" with source="server" %}
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-body"><h2 class="h6 mb-0">Detection</h2></div>
-      <div class="card-body">
-        <dl class="row small mb-0">
-          <dt class="col-5">Qualys host</dt><dd class="col-7">{{ f.host.name }} <span class="text-body-secondary">({{ f.host.qualys_id }})</span></dd>
-          <dt class="col-5">IP</dt><dd class="col-7">{{ f.host.ipv4|default:"—" }}{% if f.host.ipv6 %}, {{ f.host.ipv6 }}{% endif %}</dd>
-          <dt class="col-5">Operating system</dt><dd class="col-7">{{ f.host.os|default:"—" }}</dd>
-          <dt class="col-5">Ports</dt><dd class="col-7">{{ f.ports|default:"—" }}</dd>
-          <dt class="col-5">Qualys status</dt><dd class="col-7">{{ f.qualys_status|default:"—" }}</dd>
-          <dt class="col-5">QDS / TruRisk</dt><dd class="col-7">{{ f.qds|default:"—" }} / {{ f.trurisk|default:"—" }}</dd>
-          <dt class="col-5">First detected</dt><dd class="col-7">{{ f.first_seen|date:"j M Y H:i" }}</dd>
-          <dt class="col-5">SLO due</dt><dd class="col-7">{% if f.slo_due %}{{ f.slo_due|date:"j M Y" }}{% if overdue %} <span class="badge text-bg-danger"><i class="bi bi-alarm me-1"></i>Past SLO</span>{% endif %}{% else %}None for Info{% endif %}</dd>
-          <dt class="col-5">Last detected</dt><dd class="col-7">{{ f.last_seen|date:"j M Y H:i" }}</dd>
-          {% if f.last_fixed %}<dt class="col-5">Last fixed</dt><dd class="col-7">{{ f.last_fixed|date:"j M Y H:i" }}</dd>{% endif %}
-          {% if f.last_reopened %}<dt class="col-5">Last reopened</dt><dd class="col-7">{{ f.last_reopened|date:"j M Y H:i" }}</dd>{% endif %}
-          <dt class="col-5">Times detected</dt><dd class="col-7">{{ f.times_detected|default:"—" }}</dd>
-          {% if can.imports_manage %}<dt class="col-5">Latest import</dt><dd class="col-7">{% if f.last_import %}<a href="{% url 'ingest:detail' f.last_import.pk %}">{{ f.last_import.pk }}</a>{% else %}—{% endif %}{% if f.remediated_import %}, closed by <a href="{% url 'ingest:detail' f.remediated_import.pk %}">{{ f.remediated_import.pk }}</a>{% endif %}</dd>{% endif %}
+    <div class="card mb-3">
+      <div class="card-header"><h2 class="card-title-sm">Solution</h2></div>
+      <div class="card-body prose">
+        <p>{{ f.vulnerability.solution|striptags|default:"—"|linebreaksbr }}</p>
+        {% with link=f.vulnerability.solution|first_url %}{% if link %}<a class="btn btn-sm btn-outline-secondary" href="{{ link }}" rel="noopener noreferrer" target="_blank"><i class="bi bi-box-arrow-up-right me-1"></i>{{ link|short_url }}</a>{% endif %}{% endwith %}
+        <dl class="kv mt-3">
+          <dt>Patch released</dt><dd>{{ f.vulnerability.patch_released_on|date:"j M Y"|default:"—" }}{% if f.vulnerability.patchable is False %} <span class="badge text-bg-secondary">No patch</span>{% endif %}</dd>
+          <dt>Published</dt><dd>{{ f.vulnerability.published_on|date:"j M Y"|default:"—" }}</dd>
+          {% for key, value in f.vulnerability.attributes.items %}<dt>{% if key == 'tactic_id' %}MITRE tactic{% elif key == 'tactic_name' %}Tactic name{% elif key == 'technique_id' %}MITRE technique{% else %}Technique name{% endif %}</dt><dd>{{ value }}</dd>{% endfor %}
         </dl>
       </div>
     </div>
-  </div>
-  <div class="col-xl-7">
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-body"><h2 class="h6 mb-0">Vulnerability</h2></div>
-      <div class="card-body small">
-        <dl class="row mb-2">
-          <dt class="col-4">Category</dt><dd class="col-8">{{ f.vulnerability.category|default:"—" }}</dd>
-          <dt class="col-4">Published</dt><dd class="col-8">{{ f.vulnerability.published_on|date:"j M Y"|default:"—" }}</dd>
-          <dt class="col-4">Patch released</dt><dd class="col-8">{{ f.vulnerability.patch_released_on|date:"j M Y"|default:"—" }}{% if f.vulnerability.patchable is False %} <span class="badge text-bg-secondary">No patch</span>{% endif %}</dd>
-          {% if f.vulnerability.threat_flags %}<dt class="col-4">Threat indicators</dt><dd class="col-8">{{ f.vulnerability.threat_flags }}</dd>{% endif %}
-          {% for key, value in f.vulnerability.attributes.items %}<dt class="col-4">{% if key == 'tactic_id' %}MITRE tactic{% elif key == 'tactic_name' %}Tactic name{% elif key == 'technique_id' %}MITRE technique{% else %}Technique name{% endif %}</dt><dd class="col-8">{{ value }}</dd>{% endfor %}
-        </dl>
-        <h3 class="h6">Threat</h3>
-        <p>{{ f.vulnerability.description|default:"—"|linebreaksbr }}</p>
-        <h3 class="h6">Solution</h3>
-        <p class="mb-0">{{ f.vulnerability.solution|default:"—"|linebreaksbr }}</p>
-      </div>
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center"><h2 class="card-title-sm">What Qualys found</h2>{% if f.results %}<button class="btn btn-sm btn-link p-0" type="button" data-copy-target="#results"><i class="bi bi-copy me-1"></i>Copy</button>{% endif %}</div>
+      <div class="card-body"><pre class="code-block" id="results">{{ f.results|default:"—" }}</pre></div>
     </div>
-    <div class="card shadow-sm">
-      <div class="card-header bg-body"><h2 class="h6 mb-0">Results</h2></div>
-      <div class="card-body"><pre class="small mb-0 text-wrap">{{ f.results|default:"—" }}</pre></div>
+  </div>
+  <div class="col-lg-4">
+    <div class="side-sticky d-flex flex-column gap-3">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title-sm">Detection timeline</h2></div>
+        <div class="card-body"><ul class="timeline">
+          <li class="timeline-item is-bad"><div class="timeline-when">{{ f.first_seen|date:"j M Y H:i" }}</div><div class="timeline-what">First detected</div></li>
+          {% if f.last_fixed %}<li class="timeline-item"><div class="timeline-when">{{ f.last_fixed|date:"j M Y H:i" }}</div><div class="timeline-what">Last fixed</div></li>{% endif %}
+          {% if f.last_reopened %}<li class="timeline-item is-warn"><div class="timeline-when">{{ f.last_reopened|date:"j M Y H:i" }}</div><div class="timeline-what">Last reopened</div></li>{% endif %}
+          <li class="timeline-item"><div class="timeline-when">{{ f.last_seen|date:"j M Y H:i" }}{% if can.imports_manage and f.last_import %} · <a href="{% url 'ingest:detail' f.last_import.pk %}">import {{ f.last_import.pk }}</a>{% endif %}</div><div class="timeline-what">Last detected</div><div class="small text-body-secondary">Qualys status {{ f.qualys_status|default:"—" }}</div></li>
+          {% if f.remediated_on %}<li class="timeline-item"><div class="timeline-when">{{ f.remediated_on|date:"j M Y H:i" }}{% if can.imports_manage and f.remediated_import %} · <a href="{% url 'ingest:detail' f.remediated_import.pk %}">import {{ f.remediated_import.pk }}</a>{% endif %}</div><div class="timeline-what">Remediated</div></li>{% endif %}
+          {% if f.slo_due %}<li class="timeline-item {% if overdue %}is-bad{% elif f.is_open %}is-future{% else %}is-muted{% endif %}"><div class="timeline-when">{{ f.slo_due|date:"j M Y" }}</div><div class="timeline-what">SLO due</div><div class="small text-body-secondary">Set by Herald's findings policy</div></li>{% endif %}
+        </ul></div>
+      </div>
+      {% include "teams/_who_fixes.html" with source="server" %}
+      <div class="card">
+        <div class="card-header"><h2 class="card-title-sm">Qualys host</h2></div>
+        <div class="card-body"><dl class="kv">
+          <dt>Host</dt><dd>{{ f.host.name }} <span class="text-body-secondary">({{ f.host.qualys_id }})</span></dd>
+          <dt>IP</dt><dd class="font-monospace small">{{ f.host.ipv4|default:"—" }}{% if f.host.ipv6 %}<br>{{ f.host.ipv6 }}{% endif %}</dd>
+          <dt>OS</dt><dd>{{ f.host.os|default:"—" }}</dd>
+          <dt>Ports</dt><dd>{{ f.ports|default:"—" }}</dd>
+          <dt>Ignored in Qualys</dt><dd>{% if f.ignored %}Yes{% else %}No{% endif %}</dd>
+        </dl></div>
+      </div>
+      {% include "dispositions/_finding_card.html" with source="server" %}
     </div>
   </div>
 </div>
+{% include "teams/_who_fixes_modal.html" with source="server" %}
+{% endwith %}
 {% endblock %}

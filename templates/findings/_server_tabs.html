@@ -1,0 +1,9 @@
+{# The Servers group's tabs. Needs `section` (core.sections.server_section) and `tab`. #}
+<ul class="nav nav-underline section-tabs">
+  <li class="nav-item"><a class="nav-link {% if tab == 'findings' %}active{% endif %}" {% if tab == 'findings' %}aria-current="page"{% endif %} href="{% url 'server_findings:list' %}">Findings<span class="tab-count">{{ section.findings }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if tab == 'servers' %}active{% endif %}" {% if tab == 'servers' %}aria-current="page"{% endif %} href="{% url 'inventory:list' %}">Servers<span class="tab-count">{{ section.servers }}</span></a></li>
+  {% if can.servers_assign %}
+  <li class="nav-item"><a class="nav-link {% if tab == 'hosts' %}active{% endif %}" {% if tab == 'hosts' %}aria-current="page"{% endif %} href="{% url 'server_findings:hosts' %}">Unmatched Qualys hosts<span class="tab-count{% if nav_unmatched_hosts %} warn{% endif %}">{{ nav_unmatched_hosts }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if tab == 'need' %}active{% endif %}" {% if tab == 'need' %}aria-current="page"{% endif %} href="{% url 'inventory:list' %}?owner=needs">Servers without an App ID<span class="tab-count{% if nav_servers_need_app %} warn{% endif %}">{{ nav_servers_need_app }}</span></a></li>
+  {% endif %}
+</ul>

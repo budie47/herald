@@ -1,8 +1,11 @@
+from datetime import timedelta
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.html import format_html_join
 from django.views.decorators.http import require_GET, require_POST
 
@@ -11,11 +14,15 @@ from apps.core.forms import apply_errors
 from apps.core.models import AuditEvent
 from apps.core.pagination import PAGE_SIZES, paginate
 from apps.findings.selectors import open_counts
+from apps.findings.team_context import team_context
 
 from . import services
 from .forms import ApplicationForm, ContactForm
 from .models import Application, Contact, ContactRole, Source
 from .selectors import application_list, visible_applications
+
+DUE_SOON = timedelta(days=7)
+RECENT = timedelta(days=30)
 
 
 def _get_visible(request, app_id):
@@ -25,10 +32,37 @@ def _get_visible(request, app_id):
     return app
 
 
+SORTS = {
+    "risk": ("-n_critical", "-n_high", "-n_open", "app_id"),
+    "overdue": ("-n_overdue", "-n_open", "app_id"),
+    "app_id": ("app_id",),
+}
+
+
 def app_list(request):
+    from apps.dashboard.models import Refresh
+    from apps.dashboard.selectors import with_open_totals
+
     filters = {k: request.GET.get(k, "").strip() for k in ("q", "contacts", "source")}
-    page, size = paginate(request, application_list(request.user, **filters))
-    context = {**filters, "page": page, "size": size, "sizes": PAGE_SIZES, "sources": Source.choices}
+    findings = request.GET.get("findings", "")
+    sort = request.GET.get("sort", "risk")
+    sort = sort if sort in SORTS else "risk"
+    apps = with_open_totals(application_list(request.user, **filters), request.user)
+    if findings == "open":
+        apps = apps.filter(n_open__gt=0)
+    elif findings == "overdue":
+        apps = apps.filter(n_overdue__gt=0)
+    page, size = paginate(request, apps.order_by(*SORTS[sort]))
+    context = {
+        **filters,
+        "findings": findings,
+        "sort": sort,
+        "page": page,
+        "size": size,
+        "sizes": PAGE_SIZES,
+        "sources": Source.choices,
+        "refresh": Refresh.load(),
+    }
     template = (
         "applications/_app_rows.html" if request.headers.get("HX-Request") else "applications/list.html"
     )
@@ -52,22 +86,73 @@ def app_detail(request, app_id):
         "accounts": accounts,
         "history": history,
         **_finding_counts(request, app),
+        **_finding_rows(request, app),
         "notify": _notify_context(request, app),
+        **team_context(request),
     }
+    context["summary"] = _summary(context)
     return render(request, "applications/detail.html", context)
+
+
+ROWS_ON_PAGE = 25
+
+
+def _finding_rows(request, app):
+    """The open findings shown in the page's tabs (the first ROWS_ON_PAGE; the lists have the rest)."""
+    from apps.dispositions.services import mark_pending
+    from apps.findings import policy
+    from apps.findings.selectors import cloud_finding_list, server_finding_list
+
+    cloud = cloud_finding_list(request.user, app_id=app.app_id, status="open")[:ROWS_ON_PAGE]
+    server = policy.with_server_due(server_finding_list(request.user, app_id=app.app_id, status="open"))
+    return {
+        "cloud_rows": mark_pending("cloud", list(cloud)),
+        "server_rows": mark_pending("server", list(server[:ROWS_ON_PAGE])),
+    }
+
+
+def _summary(context):
+    """The numbers in the tiles at the top: both sources together."""
+    cloud, server = context["cloud_counts"], context["server_counts"]
+    by_severity = [
+        (sev, n + m) for (sev, n), (_, m) in zip(cloud["by_severity"], server["by_severity"], strict=True)
+    ]
+    return {
+        "open": cloud["total"] + server["total"],
+        "critical_high": sum(n for sev, n in by_severity if sev >= 4),
+        "by_severity": by_severity,
+        "overdue": cloud["overdue"] + server["overdue"],
+        "due_soon": context["cloud_due_soon"] + context["server_due_soon"],
+        "remediated": context["cloud_remediated"] + context["server_remediated"],
+    }
 
 
 def _finding_counts(request, app):
     """Open findings per source: all the user may see, those its own team must fix (what its email covers), and
     those handed to resolver teams, per team."""
+    from apps.findings import policy
     from apps.findings.selectors import visible_cloud_findings, visible_server_findings
 
+    now = timezone.now()
+    today = timezone.localdate()
     out = {}
     for source, qs, kind in (
         ("cloud", visible_cloud_findings(request.user).filter(application=app), "cloud"),
         ("server", visible_server_findings(request.user).filter(host__server__application=app), "server"),
     ):
         out[f"{source}_counts"] = open_counts(qs, kind=kind)
+        counted = qs.filter(status="open", disposition__isnull=True)
+        if kind == "cloud":
+            out["cloud_due_soon"] = counted.filter(
+                slo_date__gte=today, slo_date__lte=today + DUE_SOON
+            ).count()
+            out["cloud_remediated"] = qs.filter(
+                status="remediated", remediated_on__gte=today - RECENT
+            ).count()
+        else:
+            due = policy.with_server_due(counted)
+            out["server_due_soon"] = due.filter(slo_due__gte=now, slo_due__lte=now + DUE_SOON).count()
+            out["server_remediated"] = qs.filter(status="remediated", remediated_on__gte=now - RECENT).count()
         out[f"{source}_own"] = open_counts(qs.filter(resolver_team__isnull=True), kind=kind)
         out[f"{source}_handed"] = list(
             qs.filter(status="open", resolver_team__isnull=False)

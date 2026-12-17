@@ -1,0 +1,22 @@
+{# The "Who fixes it" form on a finding's page. Include it outside the sticky side column: a modal inside a position: sticky element sits under Bootstrap's backdrop and the page can't be used. Needs f, source, teams. #}
+{% if can.findings_hand_over %}
+<div class="modal fade" id="who-fixes" tabindex="-1" aria-labelledby="who-fixes-title" aria-hidden="true">
+  <div class="modal-dialog"><form class="modal-content" method="post" action="{% url 'teams:hand_over' %}">{% csrf_token %}
+    <input type="hidden" name="source" value="{{ source }}"><input type="hidden" name="ids" value="{{ f.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="modal-header"><h2 class="modal-title fs-5" id="who-fixes-title">Who fixes it</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">
+      <label class="form-label small fw-semibold" for="who-fixes-to">Hand to</label>
+      <select class="form-select form-select-sm mb-3" id="who-fixes-to" name="to" required>
+        <option value="">Choose…</option>
+        {% for t in teams %}{% if t.pk != f.resolver_team_id %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endif %}{% endfor %}
+        {% if f.resolver_team %}<option value="app">Back to the application team</option>{% endif %}
+        {% if f.team_locked %}<option value="rules">Let the routing rules decide</option>{% endif %}
+      </select>
+      <label class="form-label small fw-semibold" for="who-fixes-reason">Reason</label>
+      <input class="form-control form-control-sm" id="who-fixes-reason" name="reason" maxlength="1000" placeholder="Kept in the finding's history" required>
+      {% if not teams %}<div class="form-text">There are no resolver teams yet. <a href="{% url 'teams:list' %}">Add one</a>.</div>{% endif %}
+    </div>
+    <div class="modal-footer"><button class="btn btn-sm btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-primary" type="submit">Hand it over</button></div>
+  </form></div>
+</div>
+{% endif %}

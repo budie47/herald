@@ -1,0 +1,1 @@
+{% if chips %}<div class="filter-chips"><span class="text-body-secondary">Filtered by</span>{% for label, url in chips %}<span class="filter-chip">{{ label }}<a class="text-reset text-decoration-none px-1" href="{{ url }}" aria-label="Remove the filter {{ label }}">×</a></span>{% endfor %}<a class="ms-1" href="{{ request.path }}">Clear all</a></div>{% endif %}

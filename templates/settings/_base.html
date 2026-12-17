@@ -1,22 +1,32 @@
 {% extends "base.html" %}
 {% block content %}
 {% with current=request.resolver_match.url_name %}
-<div class="row g-4">
-  <div class="col-lg-2">
-    <h1 class="h5 mb-3">Settings</h1>
-    <nav class="nav flex-column settings-nav">
-      {% if can.settings_manage %}<a class="nav-link {% if current == 'policy' %}active{% endif %}" href="{% url 'settings:policy' %}"><i class="bi bi-alarm me-2"></i>Findings policy</a>{% endif %}
-      {% if can.settings_manage %}<a class="nav-link {% if current == 'email' %}active{% endif %}" href="{% url 'settings:email' %}"><i class="bi bi-envelope me-2"></i>Email</a>{% endif %}
-      {% if can.users_manage %}
-      <a class="nav-link {% if current == 'users' or current == 'user_create' or current == 'user_edit' %}active{% endif %}" href="{% url 'settings:users' %}"><i class="bi bi-people me-2"></i>Users</a>
-      <a class="nav-link {% if current == 'roles' %}active{% endif %}" href="{% url 'settings:roles' %}"><i class="bi bi-shield-check me-2"></i>Roles</a>
+<div class="page-head"><div><h1 class="page-title">Settings</h1></div></div>
+<div class="row g-3">
+  <div class="col-md-3 col-xl-2">
+    <nav class="nav flex-column settings-nav" aria-label="Settings">
+      {% if can.settings_manage %}
+      <div class="nav-group">General</div>
+      <a class="nav-link {% if current == 'policy' %}active{% endif %}" href="{% url 'settings:policy' %}"><i class="bi bi-sliders"></i>Findings policy</a>
+      <a class="nav-link {% if current == 'email' %}active{% endif %}" href="{% url 'settings:email' %}"><i class="bi bi-envelope"></i>Email</a>
       {% endif %}
-      {% if can.service_accounts_manage %}<a class="nav-link {% if current == 'service_accounts' or current == 'service_account' or current == 'api_token_create' %}active{% endif %}" href="{% url 'settings:service_accounts' %}"><i class="bi bi-key me-2"></i>Service accounts</a>{% endif %}
-      {% if can.webhooks_manage %}<a class="nav-link {% if current == 'webhooks' or current == 'webhook' or current == 'webhook_delivery' or current == 'webhook_rotate' %}active{% endif %}" href="{% url 'settings:webhooks' %}"><i class="bi bi-broadcast me-2"></i>Webhooks</a>{% endif %}
-      {% if can.audit_view %}<a class="nav-link {% if current == 'audit' %}active{% endif %}" href="{% url 'settings:audit' %}"><i class="bi bi-journal-text me-2"></i>Audit log</a>{% endif %}
+      {% if can.users_manage or can.service_accounts_manage %}<div class="nav-group">Access</div>{% endif %}
+      {% if can.users_manage %}
+      <a class="nav-link {% if current == 'users' or current == 'user_create' or current == 'user_edit' %}active{% endif %}" href="{% url 'settings:users' %}"><i class="bi bi-person"></i>Users</a>
+      <a class="nav-link {% if current == 'roles' %}active{% endif %}" href="{% url 'settings:roles' %}"><i class="bi bi-person-badge"></i>Roles</a>
+      {% endif %}
+      {% if can.service_accounts_manage %}<a class="nav-link {% if current == 'service_accounts' or current == 'service_account' or current == 'api_token_create' %}active{% endif %}" href="{% url 'settings:service_accounts' %}"><i class="bi bi-robot"></i>Service accounts</a>{% endif %}
+      {% if can.webhooks_manage %}
+      <div class="nav-group">Integrations</div>
+      <a class="nav-link {% if current == 'webhooks' or current == 'webhook' or current == 'webhook_delivery' or current == 'webhook_rotate' %}active{% endif %}" href="{% url 'settings:webhooks' %}"><i class="bi bi-broadcast"></i>Webhooks</a>
+      {% endif %}
+      {% if can.audit_view %}
+      <div class="nav-group">Records</div>
+      <a class="nav-link {% if current == 'audit' %}active{% endif %}" href="{% url 'settings:audit' %}"><i class="bi bi-journal-text"></i>Audit log</a>
+      {% endif %}
     </nav>
   </div>
-  <div class="col-lg-10">{% block settings_content %}{% endblock %}</div>
+  <div class="col-md-9 col-xl-10">{% block settings_content %}{% endblock %}</div>
 </div>
 {% endwith %}
 {% endblock %}

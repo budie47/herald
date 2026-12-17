@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Unmatched Qualys hosts{% endblock %}
 {% block content %}
-<div class="small text-body-secondary"><a href="{% url 'server_findings:list' %}">Server findings</a></div>
-<h1 class="h3 mb-1">Unmatched Qualys hosts</h1>
+<div class="page-head"><div><h1 class="page-title">Servers</h1></div></div>
+{% include "findings/_server_tabs.html" %}
 <p class="text-body-secondary small">Herald matches each Qualys host to a CMDB server by name (ignoring any domain), then by IPv4 when exactly one CMDB server has it. These hosts matched neither, so their findings have no App ID. Match one by hand and Herald keeps that match on later imports; leave the name empty to go back to automatic matching.</p>
 <form class="row g-2 mb-3" method="get">
   <div class="col-md"><input class="form-control form-control-sm" type="search" name="q" value="{{ q }}" placeholder="Host name or IPv4"></div>
   <div class="col-md-auto"><button class="btn btn-sm btn-outline-secondary" type="submit">Search</button></div>
 </form>
 <datalist id="server-options"></datalist>
-<div class="card shadow-sm mb-4">
+<div class="card mb-4">
   <div class="table-responsive">
-    <table class="table align-middle mb-0 small">
-      <thead class="table-light"><tr><th>Qualys host</th><th>IPv4</th><th>Operating system</th><th class="text-end">Open findings</th><th>Why unmatched</th><th>Match to CMDB server</th></tr></thead>
+    <table class="table h-table align-middle">
+      <thead><tr><th>Qualys host</th><th>IPv4</th><th>Operating system</th><th class="text-end">Open findings</th><th>Why unmatched</th><th>Match to CMDB server</th></tr></thead>
       <tbody>
       {% for host in page %}
         <tr>
@@ -43,8 +43,8 @@
 <h2 class="h5 mt-4">Matched by hand</h2>
 <div class="card shadow-sm">
   <div class="table-responsive">
-    <table class="table align-middle mb-0 small">
-      <thead class="table-light"><tr><th>Qualys host</th><th>IPv4</th><th>CMDB server</th><th>Matched by</th><th></th></tr></thead>
+    <table class="table h-table align-middle">
+      <thead><tr><th>Qualys host</th><th>IPv4</th><th>CMDB server</th><th>Matched by</th><th></th></tr></thead>
       <tbody>
       {% for host in manual %}
         <tr>

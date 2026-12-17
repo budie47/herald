@@ -1,37 +1,38 @@
 {% extends "base.html" %}
 {% block title %}Follow-ups{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-  <h1 class="h3 mb-0">Notifications</h1>
-  {% if can.notifications_send %}<a class="btn btn-primary btn-sm" href="{% url 'notifications:send' %}"><i class="bi bi-send me-1"></i>Email application teams</a>{% endif %}
+<div class="page-head">
+  <div><h1 class="page-title">Notifications</h1><div class="page-sub">Emails to application and resolver teams, and whether they answered.</div></div>
+  <div class="page-actions">{% if can.notifications_send %}<a class="btn btn-primary btn-sm" href="{% url 'notifications:send' %}"><i class="bi bi-send me-1"></i>Email application teams</a>{% endif %}</div>
 </div>
 {% include "notifications/_tabs.html" %}
-<div class="d-flex flex-wrap gap-2 mb-3 small">
-  <a class="btn btn-sm btn-outline-secondary" href="?status=waiting">{{ counts.waiting }} waiting</a>
-  <a class="btn btn-sm btn-outline-secondary" href="?status=overdue"><i class="bi bi-hourglass-split me-1"></i>{{ counts.overdue }} overdue ({{ overdue_days }}+ days)</a>
-  <a class="btn btn-sm btn-outline-secondary" href="?status=responded">{{ counts.responded }} responded</a>
-  <a class="btn btn-sm btn-outline-secondary" href="?status=escalated">{{ counts.escalated }} escalated</a>
+<div class="stat-strip">
+  <a class="card stat-card" href="?status=waiting"><div class="stat-label">Waiting</div><div class="stat {% if counts.waiting %}is-warn{% endif %}">{{ counts.waiting }}</div><div class="stat-note">for the team</div></a>
+  <a class="card stat-card" href="?status=overdue"><div class="stat-label">Overdue</div><div class="stat {% if counts.overdue %}is-bad{% endif %}">{{ counts.overdue }}</div><div class="stat-note">no answer in {{ overdue_days }}+ days</div></a>
+  <a class="card stat-card" href="?status=responded"><div class="stat-label">Responded</div><div class="stat">{{ counts.responded }}</div><div class="stat-note">&nbsp;</div></a>
+  <a class="card stat-card" href="?status=escalated"><div class="stat-label">Escalated</div><div class="stat">{{ counts.escalated }}</div><div class="stat-note">to the owner</div></a>
 </div>
-<form class="row g-2 mb-3" method="get">
-  <div class="col-md"><input class="form-control form-control-sm" type="search" name="q" value="{{ q }}" placeholder="App ID"></div>
-  <div class="col-md-auto"><select class="form-select form-select-sm" name="status" aria-label="Status">{% for value, label in statuses %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-  <div class="col-md-auto"><select class="form-select form-select-sm" name="source" aria-label="Findings"><option value="">Cloud and server</option>{% for value, label in sources %}<option value="{{ value }}" {% if value == source %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-  <div class="col-md-auto d-flex gap-2">{% include "_page_size.html" %}<button class="btn btn-sm btn-outline-secondary" type="submit">Filter</button></div>
-</form>
-<div class="card shadow-sm">
+<div class="card">
+  <form class="filter-bar" method="get">
+    <input class="form-control form-control-sm search" type="search" name="q" value="{{ q }}" placeholder="App ID" aria-label="App ID">
+    <select class="form-select form-select-sm" name="status" aria-label="Status">{% for value, label in statuses %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <select class="form-select form-select-sm" name="source" aria-label="Findings"><option value="">Cloud and server</option>{% for value, label in sources %}<option value="{{ value }}" {% if value == source %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    {% include "_page_size.html" %}
+    <button class="btn btn-sm btn-dark" type="submit">Filter</button>
+  </form>
   <div class="table-responsive">
-    <table class="table align-middle mb-0 small tabular">
-      <thead class="table-light"><tr><th>App ID or team</th><th>Findings</th><th>Status</th><th>First emailed</th><th class="text-end">Waiting (days)</th><th class="text-end">Reminders</th><th class="text-end">Open, first email → latest</th></tr></thead>
+    <table class="table h-table table-hover table-stack tabular">
+      <thead><tr><th>App ID or team</th><th>Findings</th><th>Status</th><th>First emailed</th><th class="num">Waiting (days)</th><th class="num">Reminders</th><th class="num">Open, first email → latest</th></tr></thead>
       <tbody>
       {% for f in page %}
         <tr>
-          <td><a href="{% url 'notifications:follow_up' f.pk %}">{{ f.label }}</a>{% if f.is_team %} <span class="badge text-bg-light border">team</span>{% endif %}</td>
-          <td>{{ f.get_source_display }}</td>
-          <td>{% include "notifications/_status.html" %}</td>
-          <td class="text-nowrap">{{ f.opened_at|date:"j M Y" }}</td>
-          <td class="text-end">{% if f.is_open %}{{ f.days_waiting }}{% else %}—{% endif %}</td>
-          <td class="text-end">{{ f.reminders }}</td>
-          <td class="text-end">{{ f.first_open }} → {{ f.last_open }}</td>
+          <td data-label="App ID or team"><a class="row-link" href="{% url 'notifications:follow_up' f.pk %}">{{ f.label }}</a>{% if f.is_team %} <span class="badge text-bg-light border">team</span>{% endif %}</td>
+          <td data-label="Findings"><i class="bi {% if f.source == 'server' %}bi-hdd-rack{% else %}bi-cloud{% endif %} me-1 text-body-secondary"></i>{{ f.get_source_display }}</td>
+          <td data-label="Status">{% include "notifications/_status.html" %}</td>
+          <td data-label="First emailed" class="text-nowrap">{{ f.opened_at|date:"j M Y" }}</td>
+          <td data-label="Waiting" class="num">{% if f.is_open %}{{ f.days_waiting }}{% else %}—{% endif %}</td>
+          <td data-label="Reminders" class="num">{{ f.reminders }}</td>
+          <td data-label="Open" class="num">{{ f.first_open }} → {{ f.last_open }}{% if f.last_open < f.first_open %} <i class="bi bi-arrow-down-right text-success" title="Going down"></i>{% elif f.last_open > f.first_open %} <i class="bi bi-arrow-up-right text-danger" title="Going up"></i>{% endif %}</td>
         </tr>
       {% empty %}
         <tr><td colspan="7" class="text-center text-body-secondary py-4">No follow-ups here.{% if can.notifications_send %} <a href="{% url 'notifications:send' %}">Email application teams</a> to start some.{% endif %}</td></tr>
@@ -39,6 +40,6 @@
       </tbody>
     </table>
   </div>
+  <div class="border-top">{% include "_pagination.html" %}</div>
 </div>
-{% include "_pagination.html" %}
 {% endblock %}

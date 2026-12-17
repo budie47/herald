@@ -1,32 +1,35 @@
 {% extends "settings/_base.html" %}
 {% block title %}Findings policy{% endblock %}
 {% block settings_content %}
-<div class="row g-4">
-  <div class="col-xl-7">
-    <div class="card shadow-sm">
-      <div class="card-header bg-body"><h2 class="h6 mb-0">Findings policy</h2></div>
-      <div class="card-body">
-        <form method="post" novalidate>
-          {% csrf_token %}
-          {% include "_form_errors.html" %}
-          <h3 class="h6">Server finding SLO (days after Qualys first detected it)</h3>
-          <p class="small text-body-secondary">Qualys gives no due date, so Herald uses these. Cloud findings keep the SLO date Salus gives them. Info findings have no SLO.</p>
-          <div class="row">
-            <div class="col-sm-6 col-md-3">{% include "_field.html" with field=form.slo_critical_days %}</div>
-            <div class="col-sm-6 col-md-3">{% include "_field.html" with field=form.slo_high_days %}</div>
-            <div class="col-sm-6 col-md-3">{% include "_field.html" with field=form.slo_medium_days %}</div>
-            <div class="col-sm-6 col-md-3">{% include "_field.html" with field=form.slo_low_days %}</div>
-          </div>
-          <h3 class="h6 mt-2">Not seen</h3>
-          {% include "_field.html" with field=form.not_seen_days %}
-          <h3 class="h6 mt-2">Follow-ups</h3>
-          {% include "_field.html" with field=form.follow_up_overdue_days %}
-          <h3 class="h6 mt-4">Resolver teams</h3>
-          {% include "_field.html" with field=form.show_handed_over %}
-          <button class="btn btn-primary" type="submit">Save</button>
-        </form>
+<form method="post" novalidate class="settings-form">
+  {% csrf_token %}
+  {% include "_form_errors.html" %}
+  <div class="card mb-3">
+    <div class="card-header"><h2 class="card-title-sm">Server finding SLO</h2></div>
+    <div class="card-body">
+      <p class="small text-body-secondary">Days after Qualys first detected it. Qualys gives no due date, so Herald uses these. Cloud findings keep the SLO date Salus gives them. Info findings have no SLO.</p>
+      <div class="slo-grid">
+        {% for field, sev in slo_fields %}
+        <div>
+          <label class="form-label small d-block" for="{{ field.id_for_label }}">{% include "findings/_severity.html" with value=sev %}</label>
+          <div class="input-group input-group-sm">{{ field }}<span class="input-group-text">days</span></div>
+          {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+        {% endfor %}
       </div>
     </div>
   </div>
-</div>
+  <div class="card mb-3">
+    <div class="card-header"><h2 class="card-title-sm">Not seen and follow-ups</h2></div>
+    <div class="card-body"><div class="row g-3">
+      <div class="col-sm-6">{% include "_field.html" with field=form.not_seen_days %}</div>
+      <div class="col-sm-6">{% include "_field.html" with field=form.follow_up_overdue_days %}</div>
+    </div></div>
+  </div>
+  <div class="card mb-3">
+    <div class="card-header"><h2 class="card-title-sm">Resolver teams</h2></div>
+    <div class="card-body pb-1">{% include "_field.html" with field=form.show_handed_over switch=True %}</div>
+  </div>
+  <div class="d-flex justify-content-end"><button class="btn btn-primary btn-sm" type="submit">Save</button></div>
+</form>
 {% endblock %}

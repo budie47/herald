@@ -1,0 +1,10 @@
+{# Audit events as a timeline. Needs history (AuditEvent rows, newest first). #}
+{% if history %}<ul class="timeline">
+  {% for event in history %}
+  <li class="timeline-item is-muted">
+    <div class="timeline-when">{{ event.created_at|date:"j M Y H:i" }} · {{ event.actor_label|default:"system" }}</div>
+    <div class="timeline-what"><code>{{ event.action }}</code></div>
+    {% if event.details %}<div class="small text-body-secondary">{% for key, value in event.details.items %}{{ key }}: {{ value }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+  </li>
+  {% endfor %}
+</ul>{% else %}<p class="small text-body-secondary mb-0">Nothing recorded yet.</p>{% endif %}

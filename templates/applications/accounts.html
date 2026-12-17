@@ -1,50 +1,53 @@
 {% extends "base.html" %}
 {% block title %}Cloud accounts{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h1 class="h3 mb-0">Cloud accounts</h1>
-  {% if can.cloud_accounts_assign %}<a class="btn btn-primary btn-sm" href="{% url 'cloud_accounts:create' %}"><i class="bi bi-plus-lg me-1"></i>Add cloud account</a>{% endif %}
+<div class="page-head">
+  <div><h1 class="page-title">Cloud</h1></div>
+  <div class="page-actions">{% if can.cloud_accounts_assign %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'cloud_accounts:create' %}"><i class="bi bi-plus-lg me-1"></i>Add cloud account</a>{% endif %}</div>
 </div>
-{% if unassigned %}
-<div class="alert alert-warning py-2"><i class="bi bi-exclamation-triangle me-1"></i>{{ unassigned }} account{{ unassigned|pluralize }} {{ unassigned|pluralize:"has,have" }} no App ID. Their untagged findings won't reach anyone. <a href="?owner=unassigned">Show them</a></div>
+{% include "findings/_cloud_tabs.html" %}
+{% if need %}
+<div class="callout callout-warn mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div><div class="callout-title">{{ need }} account{{ need|pluralize }} need{{ need|pluralize:"s," }} an App ID</div>{{ reaching_nobody }} open finding{{ reaching_nobody|pluralize }} in {{ need|pluralize:"it,them" }} {{ reaching_nobody|pluralize:"has,have" }} no App ID of {{ reaching_nobody|pluralize:"its,their" }} own, so {{ reaching_nobody|pluralize:"it reaches,they reach" }} nobody.{% if covered %} {{ covered }} more account{{ covered|pluralize }} {{ covered|pluralize:"has,have" }} no App ID, but none of {{ covered|pluralize:"its,their" }} open findings depend on it.{% endif %}</div>
+  {% if owner != 'needs' %}<a class="btn btn-sm btn-warning" href="?owner=needs">Show {{ need|pluralize:"it,them" }}</a>{% endif %}
+</div>
 {% endif %}
-<form class="row g-2 mb-3" method="get">
-  <div class="col-md"><input class="form-control form-control-sm" type="search" name="q" value="{{ q }}" placeholder="Account ID, name or App ID"></div>
-  <div class="col-md-2">
+<div class="card">
+  <form class="filter-bar" method="get">
+    <input class="form-control form-control-sm search" type="search" name="q" value="{{ q }}" placeholder="Account ID, name or App ID" aria-label="Search">
     <select class="form-select form-select-sm" name="owner" aria-label="App ID">
       <option value="">Assigned or not</option>
+      <option value="needs" {% if owner == 'needs' %}selected{% endif %}>Needs an App ID</option>
       <option value="unassigned" {% if owner == 'unassigned' %}selected{% endif %}>No App ID</option>
       <option value="assigned" {% if owner == 'assigned' %}selected{% endif %}>Has an App ID</option>
     </select>
-  </div>
-  <div class="col-md-2">
     <select class="form-select form-select-sm" name="provider" aria-label="Provider">
       <option value="">Any provider</option>
       {% for value, label in providers %}<option value="{{ value }}" {% if value == provider %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
-  </div>
-  <div class="col-md-auto d-flex gap-2">{% include "_page_size.html" %}<button class="btn btn-sm btn-outline-secondary" type="submit">Filter</button></div>
-</form>
-<div class="card shadow-sm">
+    {% include "_page_size.html" %}
+    <button class="btn btn-sm btn-dark" type="submit">Filter</button>
+  </form>
   <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0">
-      <thead class="table-light"><tr><th>Provider</th><th>Account</th><th>Name</th><th>Environment</th><th>App ID</th><th>Assigned</th></tr></thead>
+    <table class="table h-table table-hover table-stack">
+      <thead><tr><th>Account</th><th>Environment</th><th>App ID</th><th class="num">Open findings</th><th class="num">Reaching nobody</th><th></th></tr></thead>
       <tbody>
       {% for account in page %}
         <tr>
-          <td>{{ account.get_provider_display }}</td>
-          <td><a href="{% url 'cloud_accounts:detail' account.pk %}"><code>{{ account.account_id }}</code></a></td>
-          <td class="small">{{ account.name|default:"—" }}</td>
-          <td class="small">{{ account.environment|default:"—" }}</td>
-          <td>{% if account.application %}<a href="{% url 'applications:detail' account.application.app_id %}">{{ account.application.app_id }}</a>{% else %}<span class="badge text-bg-warning">None</span>{% endif %}</td>
-          <td class="small text-body-secondary">{{ account.assigned_at|date:"j M Y"|default:"" }}</td>
+          <td data-label="Account"><span class="text-body-secondary me-2">{% include "applications/_provider.html" with provider=account.provider %}</span><a class="row-link" href="{% url 'cloud_accounts:detail' account.pk %}">{{ account.name|default:account.account_id }}</a>
+            <div class="cell-sub font-monospace">{{ account.get_provider_display }} · {{ account.account_id }}</div></td>
+          <td data-label="Environment">{{ account.environment|default:"—" }}</td>
+          <td data-label="App ID">{% if account.application %}<a href="{% url 'applications:detail' account.application.app_id %}">{{ account.application.app_id }}</a>{% if account.assigned_at %}<div class="cell-sub">since {{ account.assigned_at|date:"j M Y" }}</div>{% endif %}{% else %}<span class="badge text-bg-warning">No App ID</span>{% endif %}</td>
+          <td data-label="Open findings" class="num">{% if account.n_open %}<a href="{% url 'cloud_findings:list' %}?account={{ account.account_id|urlencode }}">{{ account.n_open }}</a>{% else %}—{% endif %}</td>
+          <td data-label="Reaching nobody" class="num">{% if account.n_untagged and not account.application %}<span class="text-overdue">{{ account.n_untagged }}</span>{% else %}—{% endif %}</td>
+          <td class="text-end">{% if not account.application and can.cloud_accounts_assign %}{% if account.n_untagged %}<a class="btn btn-sm btn-outline-primary py-0" href="{% url 'cloud_accounts:detail' account.pk %}">Assign</a>{% elif account.n_open %}<span class="small text-body-secondary">Findings carry their own</span>{% endif %}{% endif %}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="6" class="text-center text-body-secondary py-4">No cloud accounts match. Salus imports add them automatically (Phase 2), or add one by hand.</td></tr>
+        <tr><td colspan="6" class="text-center text-body-secondary py-4">No cloud accounts match. Salus imports add them, or add one by hand.</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
+  <div class="border-top">{% include "_pagination.html" %}</div>
 </div>
-{% include "_pagination.html" %}
 {% endblock %}

@@ -1,0 +1,26 @@
+{# Cloud finding rows. Needs `rows`; `hide_app` drops the App ID column (on an application's page). #}
+{% load herald %}<div class="table-responsive">
+  <table class="table h-table table-hover table-stack">
+    <thead><tr>
+      <th class="col-check"><input class="form-check-input" type="checkbox" data-check-all="ids" aria-label="Tick all on this page"></th>
+      <th>Severity</th><th>Vulnerability</th><th>Fix</th>{% if not hide_app %}<th>App ID</th>{% endif %}<th>Where</th><th>SLO</th>
+    </tr></thead>
+    <tbody>
+    {% for f in rows %}
+      <tr>
+        <td class="col-check">{% if f.is_open %}<input class="form-check-input" type="checkbox" name="ids" value="{{ f.pk }}" aria-label="Tick {{ f.alert_id }}">{% endif %}</td>
+        <td data-label="Severity">{% include "findings/_severity.html" with value=f.severity %}</td>
+        <td data-label="Vulnerability"><a class="row-link" href="{% url 'cloud_findings:detail' f.alert_id %}">{{ f.vulnerability.key }}</a>
+          {% if not f.is_open %} <span class="h-chip chip-ok">Remediated {{ f.remediated_on|date:"j M Y" }}</span>{% elif f.reopened_on %} <span class="badge text-bg-warning">Reopened</span>{% endif %}
+          <div class="cell-sub">{{ f.package|default:f.asset_type }}</div>{% include "teams/_handled_by.html" %}{% include "dispositions/_tag.html" %}</td>
+        <td data-label="Fix">{% if f.fixed_version %}<span class="ver ver-from" title="{{ f.current_version }}">{{ f.current_version|truncatechars:24|default:"?" }}</span> <i class="bi bi-arrow-right small text-body-secondary"></i> <span class="ver ver-to" title="{{ f.fixed_version }}">{{ f.fixed_version|cut:"fixed in "|truncatechars:24 }}</span>{% else %}<span class="ver ver-from">{{ f.current_version|truncatechars:24|default:"—" }}</span> <span class="small text-body-secondary">no fix yet</span>{% endif %}</td>
+        {% if not hide_app %}<td data-label="App ID">{% if f.application %}<a href="{% url 'applications:detail' f.application.app_id %}">{{ f.application.app_id }}</a>{% if f.app_source == 'account' %} <i class="bi bi-diagram-2 text-body-secondary" title="From its cloud account"></i>{% endif %}{% else %}<span class="badge text-bg-warning">Unassigned</span>{% endif %}</td>{% endif %}
+        <td data-label="Where"><div class="cell-trunc" title="{{ f.image|default:f.asset_id }}">{{ f|where_label }}</div><div class="cell-sub cell-trunc" title="{{ f.instance|default:f.asset_id }}">{{ f.instance|default:f.asset_id }}</div></td>
+        <td data-label="SLO">{% include "findings/_slo.html" with due=f.slo_date open=f.is_open %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="text-center text-body-secondary py-4">No findings match.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

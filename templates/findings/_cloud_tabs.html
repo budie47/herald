@@ -1,0 +1,6 @@
+{# The Cloud group's tabs. Needs `section` (core.sections.cloud_section) and `tab`. #}
+<ul class="nav nav-underline section-tabs">
+  <li class="nav-item"><a class="nav-link {% if tab == 'findings' %}active{% endif %}" {% if tab == 'findings' %}aria-current="page"{% endif %} href="{% url 'cloud_findings:list' %}">Findings<span class="tab-count">{{ section.findings }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if tab == 'accounts' %}active{% endif %}" {% if tab == 'accounts' %}aria-current="page"{% endif %} href="{% url 'cloud_accounts:list' %}">Cloud accounts<span class="tab-count">{{ section.accounts }}</span></a></li>
+  {% if can.cloud_accounts_assign %}<li class="nav-item"><a class="nav-link {% if tab == 'need' %}active{% endif %}" {% if tab == 'need' %}aria-current="page"{% endif %} href="{% url 'cloud_accounts:list' %}?owner=needs">Need an App ID<span class="tab-count{% if nav_cloud_need_app %} warn{% endif %}">{{ nav_cloud_need_app }}</span></a></li>{% endif %}
+</ul>

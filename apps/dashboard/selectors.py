@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from django.db.models import Q, Sum
+from django.db.models import IntegerField, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -98,3 +98,25 @@ def dashboard(user, source, app_id=""):
         "scoped": scoped,
         "refresh": Refresh.load(),
     }
+
+
+def with_open_totals(qs, user):
+    """Annotate an Application queryset with its open findings from the prepared totals (both sources): n_open,
+    n_critical, n_high, n_medium, n_low and n_overdue. As fresh as the dashboard (Refresh)."""
+    totals = FindingTotal.objects.filter(application=OuterRef("pk"))
+    if user is not None and not has_capability(user, "applications.view_all"):
+        if not SiteSettings.load().show_handed_over:
+            totals = totals.filter(handed_over=False)
+
+    def total(field, **filters):
+        rows = totals.filter(**filters).order_by().values("application").annotate(n=Sum(field)).values("n")
+        return Coalesce(Subquery(rows[:1], output_field=IntegerField()), 0)
+
+    return qs.annotate(
+        n_open=total("open"),
+        n_critical=total("open", severity=Severity.CRITICAL),
+        n_high=total("open", severity=Severity.HIGH),
+        n_medium=total("open", severity=Severity.MEDIUM),
+        n_low=total("open", severity=Severity.LOW),
+        n_overdue=total("overdue"),
+    )

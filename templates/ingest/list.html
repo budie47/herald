@@ -1,49 +1,77 @@
 {% extends "base.html" %}
 {% block title %}Imports{% endblock %}
 {% block content %}
-<h1 class="h3 mb-3">Imports</h1>
-<div class="row g-4">
-  <div class="col-xl-4">
-    <div class="card shadow-sm">
-      <div class="card-header bg-body"><h2 class="h6 mb-0">Upload a file</h2></div>
+<div class="page-head"><div><h1 class="page-title">Imports</h1><div class="page-sub">Upload a report, check what will change, then apply it.</div></div></div>
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-header"><h2 class="card-title-sm">Upload a file</h2></div>
       <div class="card-body">
         <form method="post" enctype="multipart/form-data" novalidate>
           {% csrf_token %}
           {% include "_form_errors.html" %}
-          {% include "_field.html" with field=form.kind %}
-          {% include "_field.html" with field=form.file %}
-          <button class="btn btn-primary" type="submit"><i class="bi bi-upload me-1"></i>Upload and preview</button>
+          <fieldset class="mb-3">
+            <legend class="form-label small fw-semibold">{{ form.kind.label }}</legend>
+            <div class="kind-choice">
+              {% for value, label in form.kind.field.choices %}
+              <label class="kind-card">
+                <input class="form-check-input mt-1" type="radio" name="{{ form.kind.html_name }}" value="{{ value }}" {% if form.kind.value == value or not form.kind.value and forloop.first %}checked{% endif %}>
+                <i class="bi {% if value == 'salus' %}bi-cloud{% elif value == 'qualys' %}bi-hdd-rack{% else %}bi-hdd-stack{% endif %}" aria-hidden="true"></i>
+                <span><strong>{% if value == 'salus' %}Salus{% elif value == 'qualys' %}Qualys{% else %}CMDB{% endif %}</strong><br><span class="text-body-secondary">{% if value == 'salus' %}Cloud findings{% elif value == 'qualys' %}Server findings{% else %}Servers and App IDs{% endif %}</span></span>
+              </label>
+              {% endfor %}
+            </div>
+            {% for error in form.kind.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </fieldset>
+          <div class="dropzone">
+            <i class="bi bi-file-earmark-arrow-up fs-3 d-block mb-1" aria-hidden="true"></i>
+            <label class="form-label" for="{{ form.file.id_for_label }}">Choose a CSV, .xlsx or .xlsm file</label>
+            <div class="small">For Excel, the first worksheet is read.</div>
+            <div class="mt-2 mx-auto w-auto d-inline-block">{{ form.file }}</div>
+            {% for error in form.file.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </div>
+          <button class="btn btn-primary btn-sm mt-3" type="submit"><i class="bi bi-upload me-1"></i>Upload and preview</button>
         </form>
-        <hr>
-        <p class="small text-body-secondary mb-0">Herald reads the file in the background and shows what will change. Nothing is live until you click <strong>Apply</strong>. One import of each kind can be open at a time.</p>
       </div>
     </div>
   </div>
-  <div class="col-xl-8">
-    <div class="card shadow-sm">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light"><tr><th>#</th><th>Kind</th><th>File</th><th>Status</th><th class="text-end">New</th><th class="text-end">Updated</th><th class="text-end">Rejected</th><th>Uploaded</th></tr></thead>
-          <tbody>
-          {% for run in page %}
-            <tr>
-              <td><a href="{% url 'ingest:detail' run.pk %}">{{ run.pk }}</a></td>
-              <td class="small">{{ run.get_kind_display }}</td>
-              <td class="small text-truncate">{{ run.original_name }}</td>
-              <td>{% include "ingest/_status_badge.html" %}</td>
-              <td class="text-end">{{ run.summary.new|default:"—" }}</td>
-              <td class="text-end">{{ run.summary.updated|default:"—" }}</td>
-              <td class="text-end">{{ run.summary.rejected|default:"—" }}</td>
-              <td class="small text-body-secondary">{{ run.created_at|date:"j M Y H:i" }}<br>{{ run.uploaded_by.email|default:"" }}</td>
-            </tr>
-          {% empty %}
-            <tr><td colspan="8" class="text-center text-body-secondary py-4">No imports yet.</td></tr>
-          {% endfor %}
-          </tbody>
-        </table>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header"><h2 class="card-title-sm">How it works</h2></div>
+      <div class="card-body">
+        <ol class="steps">
+          <li><strong>Upload.</strong> Herald reads the file in the background.</li>
+          <li><strong>Preview.</strong> See what is new, updated and rejected. Nothing is live yet.</li>
+          <li><strong>Apply.</strong> Only then do findings, servers and App IDs change.</li>
+        </ol>
+        <p class="small text-body-secondary mb-0">One import of each kind can be open at a time.</p>
       </div>
     </div>
-    {% include "_pagination.html" %}
   </div>
+</div>
+<div class="card">
+  <div class="card-header"><h2 class="card-title-sm">History</h2></div>
+  <div class="table-responsive">
+    <table class="table h-table table-hover table-stack">
+      <thead><tr><th>#</th><th>Kind</th><th>File</th><th>Status</th><th class="num">New</th><th class="num">Updated</th><th class="num">Rejected</th><th>Uploaded</th></tr></thead>
+      <tbody>
+      {% for run in page %}
+        <tr>
+          <td data-label="#"><a class="row-link" href="{% url 'ingest:detail' run.pk %}">{{ run.pk }}</a></td>
+          <td data-label="Kind"><i class="bi {% if run.kind == 'salus' %}bi-cloud{% elif run.kind == 'qualys' %}bi-hdd-rack{% else %}bi-hdd-stack{% endif %} me-1 text-body-secondary" aria-hidden="true"></i>{{ run.get_kind_display }}</td>
+          <td data-label="File" class="cell-trunc" title="{{ run.original_name }}">{{ run.original_name }}</td>
+          <td data-label="Status">{% include "ingest/_status_badge.html" %}</td>
+          <td data-label="New" class="num">{{ run.summary.new|default:"—" }}</td>
+          <td data-label="Updated" class="num">{{ run.summary.updated|default:"—" }}</td>
+          <td data-label="Rejected" class="num">{% if run.summary.rejected %}<span class="text-overdue">{{ run.summary.rejected }}</span>{% else %}—{% endif %}</td>
+          <td data-label="Uploaded">{{ run.created_at|date:"j M Y H:i" }}<div class="cell-sub">{{ run.uploaded_by.email|default:"" }}</div></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="text-center text-body-secondary py-4">No imports yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="border-top">{% include "_pagination.html" %}</div>
 </div>
 {% endblock %}

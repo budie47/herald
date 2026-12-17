@@ -1,78 +1,69 @@
 {% extends "base.html" %}
-{% load humanize %}
-{% load static %}
+{% load humanize static herald %}
 {% block title %}Dashboard{% endblock %}
 {% block scripts %}<script src="{% static 'js/charts.js' %}" defer></script>{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
-  <div class="d-flex align-items-center gap-3 flex-wrap">
-    <h1 class="h3 mb-0">Dashboard</h1>
-    <nav class="nav nav-pills nav-sm" aria-label="Findings source">
-      {% for value, label in sources %}<a class="nav-link py-1 px-3 {% if value == source %}active{% endif %}" {% if value == source %}aria-current="page"{% endif %} href="?source={{ value }}">{% if value == 'cloud' %}<i class="bi bi-cloud me-1"></i>{% else %}<i class="bi bi-hdd-rack me-1"></i>{% endif %}{{ label }}</a>{% endfor %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Dashboard</h1>
+    <div class="page-sub">
+      <span>{% if refresh.finished_at %}Counted {{ refresh.finished_at|date:"j M Y H:i" }}{% else %}Not counted yet{% endif %}</span>
+      {% if can.imports_manage %}<form method="post" action="{% url 'dashboard:refresh' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-sm btn-link p-0" type="submit"><i class="bi bi-arrow-clockwise me-1"></i>Recount</button></form>{% endif %}
+    </div>
+  </div>
+  <div class="page-actions">
+    <nav class="seg-switch" aria-label="Findings source">
+      {% for value, label in sources %}<a class="{% if value == source %}active{% endif %}" {% if value == source %}aria-current="page"{% endif %} href="?source={{ value }}">{% if value == 'cloud' %}<i class="bi bi-cloud me-1"></i>{% else %}<i class="bi bi-hdd-rack me-1"></i>{% endif %}{{ label }}</a>{% endfor %}
     </nav>
   </div>
-  <div class="small text-body-secondary d-flex align-items-center gap-2">
-    {% if refresh.finished_at %}Counted {{ refresh.finished_at|date:"j M Y H:i" }}{% else %}Not counted yet{% endif %}
-    {% if can.imports_manage %}
-    <form method="post" action="{% url 'dashboard:refresh' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-sm btn-link p-0" type="submit"><i class="bi bi-arrow-clockwise me-1"></i>Recount</button></form>
-    {% endif %}
-  </div>
 </div>
-{% if scoped %}<div class="alert alert-info py-2 small">Showing the applications where {{ user.email }} is a contact.</div>{% endif %}
+{% if scoped %}<div class="callout callout-info mb-3 small">Showing the applications where {{ user.email }} is a contact.</div>{% endif %}
 
-<div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-3 mb-4">
-  <div class="col"><a class="card stat-tile h-100 shadow-sm" href="{{ list_url }}?status=open">
-    <span class="stat-label">Open findings</span><span class="stat-value">{{ kpis.open|intcomma }}</span>
-    <span class="stat-note">in {{ kpis.apps|intcomma }} application{{ kpis.apps|pluralize }}{% if kpis.handed_over %}; {{ kpis.handed_over|intcomma }} handed to resolver teams{% endif %}{% if kpis.excluded %}; {{ kpis.excluded|intcomma }} not counted (false positive or risk accepted){% endif %}</span></a></div>
-  <div class="col"><a class="card stat-tile h-100 shadow-sm" href="{{ list_url }}?status=open">
-    <span class="stat-label">Critical and High</span><span class="stat-value">{{ kpis.critical_high|intcomma }}</span>
-    <span class="stat-note">{% if source == 'server' %}{{ kpis.kev|intcomma }} CISA known exploited{% else %}{% widthratio kpis.critical_high kpis.open|default:1 100 %}% of open{% endif %}</span></a></div>
-  <div class="col"><a class="card stat-tile h-100 shadow-sm" href="{{ list_url }}?slo=overdue">
-    <span class="stat-label"><i class="bi bi-alarm me-1"></i>Past SLO</span><span class="stat-value">{{ kpis.overdue|intcomma }}</span>
-    <span class="stat-note">{% if source == 'server' %}Critical {{ site.slo_critical_days }}d, High {{ site.slo_high_days }}d after detection{% else %}Salus SLO date passed{% endif %}</span></a></div>
-  <div class="col"><a class="card stat-tile h-100 shadow-sm" href="{{ list_url }}?seen=not_seen">
-    <span class="stat-label"><i class="bi bi-eye-slash me-1"></i>Not seen</span><span class="stat-value">{{ kpis.not_seen|intcomma }}</span>
-    <span class="stat-note">open, not reported in {{ site.not_seen_days }}+ days</span></a></div>
-  <div class="col"><a class="card stat-tile h-100 shadow-sm" href="{{ list_url }}?status=remediated">
-    <span class="stat-label"><i class="bi bi-check2-circle me-1"></i>Remediated</span><span class="stat-value">{{ kpis.fixed_30d|intcomma }}</span>
-    <span class="stat-note">in the last 30 days</span></a></div>
-  <div class="col">{% if scoped %}<div class="card stat-tile h-100 shadow-sm">
-    <span class="stat-label">Your applications</span><span class="stat-value">{{ kpis.apps|intcomma }}</span>
-    <span class="stat-note">with open findings</span></div>
-  {% else %}<div class="card stat-tile h-100 shadow-sm">
-    <span class="stat-label"><i class="bi bi-person-x me-1"></i>Reaching nobody</span><span class="stat-value">{{ gap_total|intcomma }}</span>
-    <span class="stat-note">open, without an App ID</span></div>{% endif %}</div>
+<div class="stat-strip">
+  <a class="card stat-card" href="{{ list_url }}?status=open"><div class="stat-label">Open findings</div><div class="stat">{{ kpis.open|intcomma }}</div>
+    <div class="stat-note">in {{ kpis.apps|intcomma }} application{{ kpis.apps|pluralize }}{% if kpis.handed_over %}; {{ kpis.handed_over|intcomma }} handed to resolver teams{% endif %}{% if kpis.excluded %}; {{ kpis.excluded|intcomma }} not counted (false positive or risk accepted){% endif %}</div></a>
+  <a class="card stat-card" href="{{ list_url }}?status=open"><div class="stat-label">Critical and High</div><div class="stat {% if kpis.critical_high %}is-bad{% endif %}">{{ kpis.critical_high|intcomma }}</div>
+    <div class="stat-note">{% if source == 'server' %}{{ kpis.kev|intcomma }} CISA known exploited{% else %}{% widthratio kpis.critical_high kpis.open|default:1 100 %}% of open{% endif %}</div></a>
+  <a class="card stat-card" href="{{ list_url }}?slo=overdue"><div class="stat-label">Past SLO</div><div class="stat {% if kpis.overdue %}is-bad{% else %}is-good{% endif %}">{{ kpis.overdue|intcomma }}</div>
+    <div class="stat-note">{% if source == 'server' %}Critical {{ site.slo_critical_days }}d, High {{ site.slo_high_days }}d after detection{% else %}Salus SLO date passed{% endif %}</div></a>
+  {% if scoped %}<div class="card stat-card"><div class="stat-label">Your applications</div><div class="stat">{{ kpis.apps|intcomma }}</div><div class="stat-note">with open findings</div></div>
+  {% else %}<a class="card stat-card" href="{% if source == 'server' %}{% url 'server_findings:hosts' %}{% else %}{% url 'cloud_accounts:list' %}?owner=needs{% endif %}"><div class="stat-label">Reaching nobody</div><div class="stat {% if gap_total %}is-warn{% else %}is-good{% endif %}">{{ gap_total|intcomma }}</div><div class="stat-note">open, without an App ID</div></a>{% endif %}
+  <a class="card stat-card" href="{{ list_url }}?seen=not_seen"><div class="stat-label">Not seen</div><div class="stat">{{ kpis.not_seen|intcomma }}</div><div class="stat-note">open, not reported in {{ site.not_seen_days }}+ days</div></a>
+  <a class="card stat-card" href="{{ list_url }}?status=remediated"><div class="stat-label">Remediated</div><div class="stat {% if kpis.fixed_30d %}is-good{% endif %}">{{ kpis.fixed_30d|intcomma }}</div><div class="stat-note">in the last 30 days</div></a>
 </div>
 
-<div class="row g-4 mb-4">
-  <div class="col-lg-5">
-    <div class="card shadow-sm h-100">
-      <div class="card-header bg-body"><h2 class="h6 mb-0">Open findings by severity</h2></div>
+<div class="row g-3 mb-3">
+  <div class="col-xl-5">
+    <div class="card h-100">
+      <div class="card-header"><h2 class="card-title-sm">Open findings by severity</h2></div>
       <div class="card-body">
         <div class="sev-bars">
           {% for sev, n, pct in severity_rows %}
           <a class="sev-bar-row" href="{{ list_url }}?status=open&amp;severity={{ sev.value }}" data-tip="{{ sev.label }}: {{ n|intcomma }} open">
-            <span class="sev-bar-label">{{ sev.label }}</span>
-            <span class="sev-bar-track">{% if n %}<span class="sev-bar" data-width="{{ pct }}"></span>{% endif %}<span class="sev-bar-value">{{ n|intcomma }}</span></span>
+            <span>{{ sev.label }}</span>
+            <span class="sev-bar-track">{% if n %}<span class="sev-bar-fill sev-{{ sev.value|sev_class }}" data-width="{{ pct }}"></span>{% endif %}</span>
+            <span class="sev-bar-value">{{ n|intcomma }}</span>
           </a>
           {% endfor %}
         </div>
-        {% if gap_rows and not scoped %}
-        <hr>
-        <h3 class="h6">Open findings without an App ID</h3>
-        <ul class="list-unstyled small mb-0">
-          {% for label, row, url in gap_rows %}
-          <li class="d-flex justify-content-between py-1"><a href="{{ url }}">{{ label }}</a><span>{{ row.open|intcomma }}{% if row.critical_high %} <span class="text-body-secondary">({{ row.critical_high|intcomma }} Critical or High)</span>{% endif %}</span></li>
-          {% endfor %}
-        </ul>
+        {% if gap_rows and not scoped and gap_total %}
+        <div class="callout callout-warn mt-3">
+          <div class="callout-title">{{ gap_total|intcomma }} open finding{{ gap_total|pluralize }} reach{{ gap_total|pluralize:"es," }} nobody</div>
+          <ul class="list-unstyled small mb-0">
+            {% for label, row, url in gap_rows %}{% if row.open %}
+            <li class="d-flex justify-content-between gap-2"><a href="{{ url }}">{{ label }}</a><span>{{ row.open|intcomma }}{% if row.critical_high %} <span class="text-body-secondary">({{ row.critical_high|intcomma }} Critical or High)</span>{% endif %}</span></li>
+            {% endif %}{% endfor %}
+          </ul>
+          {% if source == 'cloud' and nav_cloud_need_app %}<a class="small" href="{% url 'cloud_accounts:list' %}?owner=needs">{{ nav_cloud_need_app }} cloud account{{ nav_cloud_need_app|pluralize }} need{{ nav_cloud_need_app|pluralize:"s," }} an App ID</a>{% endif %}
+        </div>
         {% endif %}
       </div>
     </div>
   </div>
-  <div class="col-lg-7">
-    <div class="card shadow-sm h-100">
-      <div class="card-header bg-body d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h2 class="h6 mb-0">Found and remediated per week</h2>
+  <div class="col-xl-7">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h2 class="card-title-sm">Found and remediated per week</h2>
         <div class="viz-legend small">{% for key, label, css in series %}<span><svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" rx="2" class="{{ css }}"/></svg>{{ label }}</span>{% endfor %}</div>
       </div>
       <div class="card-body">
@@ -91,41 +82,43 @@
   </div>
 </div>
 
-{% if follow_ups %}
-<div class="card shadow-sm mb-4">
-  <div class="card-header bg-body d-flex justify-content-between"><h2 class="h6 mb-0">Follow-ups with application teams</h2><a class="small" href="{% url 'notifications:follow_ups' %}?source={{ source }}">All follow-ups</a></div>
-  <div class="card-body">
-    <div class="row row-cols-2 row-cols-md-4 g-3">
-      <div class="col"><a class="stat-tile p-0" href="{% url 'notifications:follow_ups' %}?source={{ source }}&amp;status=waiting"><span class="stat-label">Waiting for the team</span><span class="stat-value">{{ follow_ups.waiting }}</span></a></div>
-      <div class="col"><a class="stat-tile p-0" href="{% url 'notifications:follow_ups' %}?source={{ source }}&amp;status=overdue"><span class="stat-label"><i class="bi bi-hourglass-split me-1"></i>Overdue</span><span class="stat-value">{{ follow_ups.overdue }}</span><span class="stat-note">no answer in {{ overdue_days }}+ days</span></a></div>
-      <div class="col"><a class="stat-tile p-0" href="{% url 'notifications:follow_ups' %}?source={{ source }}&amp;status=responded"><span class="stat-label">Responded</span><span class="stat-value">{{ follow_ups.responded }}</span></a></div>
-      <div class="col"><a class="stat-tile p-0" href="{% url 'notifications:follow_ups' %}?source={{ source }}&amp;status=escalated"><span class="stat-label"><i class="bi bi-arrow-up-circle me-1"></i>Escalated</span><span class="stat-value">{{ follow_ups.escalated }}</span></a></div>
+<div class="row g-3">
+  <div class="{% if follow_ups %}col-xl-8{% else %}col-12{% endif %}">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center"><h2 class="card-title-sm">Top 10 applications · by Critical, then High</h2><a class="card-link-sm" href="{% url 'applications:list' %}">All applications</a></div>
+      <div class="table-responsive">
+        <table class="table h-table table-hover table-stack tabular">
+          <thead><tr><th>Application</th><th>Open</th><th class="num">Critical</th><th class="num">High</th><th class="num">Medium</th><th class="num">Low</th><th class="num">Past SLO</th><th class="num">Not seen</th></tr></thead>
+          <tbody>
+          {% for row in top_apps %}
+            <tr>
+              <td data-label="Application"><a class="row-link" href="{% url 'applications:detail' row.application__app_id %}">{{ row.application__app_id }}</a><div class="cell-sub cell-trunc" title="{{ row.application__name }}">{{ row.application__name|default:"—" }}</div></td>
+              <td data-label="Open"><div class="mini-sev"><div class="sevbar sevbar-sm" aria-hidden="true">{% if row.critical %}<span class="seg sev-critical" data-width="{{ row.critical|percent:row.total }}"></span>{% endif %}{% if row.high %}<span class="seg sev-high" data-width="{{ row.high|percent:row.total }}"></span>{% endif %}{% if row.medium %}<span class="seg sev-medium" data-width="{{ row.medium|percent:row.total }}"></span>{% endif %}{% if row.low %}<span class="seg sev-low" data-width="{{ row.low|percent:row.total }}"></span>{% endif %}</div><a href="{{ list_url }}?app_id={{ row.application__app_id|urlencode }}"><strong>{{ row.total|intcomma }}</strong></a></div></td>
+              <td data-label="Critical" class="num">{{ row.critical|intcomma }}</td><td data-label="High" class="num">{{ row.high|intcomma }}</td>
+              <td data-label="Medium" class="num">{{ row.medium|intcomma }}</td><td data-label="Low" class="num">{{ row.low|intcomma }}</td>
+              <td data-label="Past SLO" class="num">{% if row.overdue %}<a class="text-overdue" href="{{ list_url }}?app_id={{ row.application__app_id|urlencode }}&amp;slo=overdue">{{ row.overdue|intcomma }}</a>{% else %}0{% endif %}</td>
+              <td data-label="Not seen" class="num">{{ row.not_seen|intcomma }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="8" class="text-center text-body-secondary py-4">No open findings{% if can.imports_manage %}. <a href="{% url 'ingest:list' %}?kind={% if source == 'server' %}qualys{% else %}salus{% endif %}">Upload a {% if source == 'server' %}Qualys{% else %}Salus{% endif %} report</a>{% endif %}.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
-</div>
-{% endif %}
-
-<div class="card shadow-sm">
-  <div class="card-header bg-body"><h2 class="h6 mb-0">Top 10 applications <span class="fw-normal text-body-secondary small">by Critical, then High, then all open</span></h2></div>
-  <div class="table-responsive">
-    <table class="table align-middle mb-0 small tabular">
-      <thead class="table-light"><tr><th>App ID</th><th>Name</th><th class="text-end">Open</th><th class="text-end">Critical</th><th class="text-end">High</th><th class="text-end">Medium</th><th class="text-end">Low</th><th class="text-end">Past SLO</th><th class="text-end">Not seen</th></tr></thead>
-      <tbody>
-      {% for row in top_apps %}
-        <tr>
-          <td class="text-nowrap"><a href="{% url 'applications:detail' row.application__app_id %}">{{ row.application__app_id }}</a></td>
-          <td><span class="text-truncate-30" title="{{ row.application__name }}">{{ row.application__name|default:"—" }}</span></td>
-          <td class="text-end"><a href="{{ list_url }}?app_id={{ row.application__app_id|urlencode }}">{{ row.total|intcomma }}</a></td>
-          <td class="text-end">{{ row.critical|intcomma }}</td><td class="text-end">{{ row.high|intcomma }}</td>
-          <td class="text-end">{{ row.medium|intcomma }}</td><td class="text-end">{{ row.low|intcomma }}</td>
-          <td class="text-end">{% if row.overdue %}<a href="{{ list_url }}?app_id={{ row.application__app_id|urlencode }}&amp;slo=overdue">{{ row.overdue|intcomma }}</a>{% else %}0{% endif %}</td>
-          <td class="text-end">{{ row.not_seen|intcomma }}</td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="9" class="text-center text-body-secondary py-4">No open findings{% if can.imports_manage %}. <a href="{% url 'ingest:list' %}">Upload a {% if source == 'server' %}Qualys{% else %}Salus{% endif %} report</a>{% endif %}.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
+  {% if follow_ups %}
+  <div class="col-xl-4">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center"><h2 class="card-title-sm">Follow-ups with application teams</h2><a class="card-link-sm" href="{% url 'notifications:follow_ups' %}?source={{ source }}">All</a></div>
+      <div class="card-body"><div class="row g-3 text-center">
+        <div class="col-6"><a class="text-reset text-decoration-none" href="{% url 'notifications:follow_ups' %}?source={{ source }}&amp;status=waiting"><div class="stat {% if follow_ups.waiting %}is-warn{% endif %}">{{ follow_ups.waiting }}</div><div class="stat-note">Waiting for the team</div></a></div>
+        <div class="col-6"><a class="text-reset text-decoration-none" href="{% url 'notifications:follow_ups' %}?source={{ source }}&amp;status=overdue"><div class="stat {% if follow_ups.overdue %}is-bad{% endif %}">{{ follow_ups.overdue }}</div><div class="stat-note">Overdue, no answer in {{ overdue_days }}+ days</div></a></div>
+        <div class="col-6"><a class="text-reset text-decoration-none" href="{% url 'notifications:follow_ups' %}?source={{ source }}&amp;status=responded"><div class="stat">{{ follow_ups.responded }}</div><div class="stat-note">Responded</div></a></div>
+        <div class="col-6"><a class="text-reset text-decoration-none" href="{% url 'notifications:follow_ups' %}?source={{ source }}&amp;status=escalated"><div class="stat">{{ follow_ups.escalated }}</div><div class="stat-note">Escalated</div></a></div>
+      </div></div>
+    </div>
   </div>
+  {% endif %}
 </div>
 {% endblock %}

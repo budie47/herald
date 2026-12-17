@@ -10,9 +10,12 @@ from apps.accounts.decorators import capability_required
 from apps.core.csvsafe import csv_response
 from apps.core.models import SiteSettings
 from apps.core.pagination import PAGE_SIZES, paginate
+from apps.core.sections import server_section
+from apps.dispositions.models import CLOSED
 from apps.dispositions.services import mark_pending
 
 from . import policy, services
+from .chips import filter_chips
 from .exports import server_rows
 from .models import DetectionType, FindingStatus, MatchMethod, QualysHost, Severity
 from .selectors import open_counts, server_finding_list, unmatched_hosts, visible_server_findings
@@ -46,7 +49,7 @@ def _filters(request):
 
 def server_findings(request):
     filters = _filters(request)
-    page, size = paginate(request, server_finding_list(request.user, **filters))
+    page, size = paginate(request, policy.with_server_due(server_finding_list(request.user, **filters)))
     page.object_list = mark_pending("server", list(page.object_list))
     visible = visible_server_findings(request.user)
     context = {
@@ -62,7 +65,12 @@ def server_findings(request):
         "unmatched_open": visible.filter(status=FindingStatus.OPEN, host__server__isnull=True).count(),
         "query": request.GET.urlencode(),
         **team_context(request),
+        "section": server_section(request.user),
+        "tab": "findings",
     }
+    context["chips"] = filter_chips(
+        request, filters, not_seen_days=context["not_seen_days"], teams=context["team_choices"]
+    )
     template = (
         "findings/_server_rows.html" if request.headers.get("HX-Request") else "findings/server_list.html"
     )
@@ -98,6 +106,7 @@ def server_finding_detail(request, pk):
         "overdue": overdue,
         "team_history": team_history("server", finding.pk),
         "finding_requests": finding.dispositions.filter(status="pending"),
+        "earlier_requests": finding.dispositions.filter(status__in=CLOSED).order_by("-pk"),
         **team_context(request),
     }
     return render(request, "findings/server_detail.html", context)
@@ -112,7 +121,15 @@ def hosts(request):
         qs = qs.filter(Q(name__icontains=q) | Q(ipv4=q))
     page, size = paginate(request, qs)
     manual = QualysHost.objects.filter(match_method=MatchMethod.MANUAL).select_related("server", "matched_by")
-    context = {"page": page, "size": size, "sizes": PAGE_SIZES, "q": q, "manual": manual[:200]}
+    context = {
+        "page": page,
+        "size": size,
+        "sizes": PAGE_SIZES,
+        "q": q,
+        "manual": manual[:200],
+        "section": server_section(request.user),
+        "tab": "hosts",
+    }
     return render(request, "findings/hosts.html", context)
 
 

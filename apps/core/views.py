@@ -79,7 +79,11 @@ def policy_settings(request):
                 request_refresh()
             messages.success(request, "Findings policy saved. The dashboard is being recounted.")
         return redirect("settings:policy")
-    return render(request, "settings/policy.html", {"form": form})
+    slo_fields = [
+        (form[f"slo_{name}_days"], severity)
+        for name, severity in (("critical", 5), ("high", 4), ("medium", 3), ("low", 2))
+    ]
+    return render(request, "settings/policy.html", {"form": form, "slo_fields": slo_fields})
 
 
 @require_POST

@@ -1,44 +1,104 @@
 {% extends "base.html" %}
-{% block title %}{{ account }}{% endblock %}
+{% load herald %}
+{% block title %}{{ account.name|default:account.account_id }}{% endblock %}
 {% block content %}
-<div class="small text-body-secondary"><a href="{% url 'cloud_accounts:list' %}">Cloud accounts</a></div>
-<h1 class="h3 mb-3">{{ account.get_provider_display }} <code>{{ account.account_id }}</code> <span class="fw-normal">{{ account.name }}</span></h1>
-<div class="row g-4">
-  <div class="col-xl-5">
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-body"><h2 class="h6 mb-0">App ID</h2></div>
-      <div class="card-body">
-        <p>{% if account.application %}Belongs to <a href="{% url 'applications:detail' account.application.app_id %}">{{ account.application }}</a>{% if account.assigned_by %}, assigned by {{ account.assigned_by.email }} on {{ account.assigned_at|date:"j M Y" }}{% endif %}.{% else %}<span class="badge text-bg-warning">No App ID</span> Findings in this account that have no App ID of their own won't reach anyone.{% endif %}</p>
-        {% if can.cloud_accounts_assign %}
-        <form method="post" action="{% url 'cloud_accounts:assign' account.pk %}" novalidate>
-          {% csrf_token %}
-          {% include "_app_id_picker.html" with field=form.app_id %}
-          <button class="btn btn-primary btn-sm" type="submit">Save App ID</button>
-        </form>
-        {% endif %}
-      </div>
+<a class="page-back" href="{% url 'cloud_accounts:list' %}"><i class="bi bi-arrow-left"></i>Cloud accounts</a>
+<div class="page-head">
+  <div>
+    <h1 class="page-title">{% include "applications/_provider.html" with provider=account.provider %}<span>{{ account.name|default:account.account_id }}</span>
+      {% if not account.application %}<span class="badge text-bg-warning fs-6">No App ID</span>{% endif %}</h1>
+    <div class="page-sub">
+      <span>{{ account.get_provider_display }}</span>
+      <span><span class="font-monospace" id="account-id">{{ account.account_id }}</span><button class="copy-btn" type="button" data-copy-target="#account-id" aria-label="Copy the account ID"><i class="bi bi-copy"></i></button></span>
+      <span>Added {{ account.created_at|date:"j M Y" }} from {{ account.get_source_display }}</span>
+      {% if account.application %}<span>Belongs to <a href="{% url 'applications:detail' account.application.app_id %}">{{ account.application.app_id }}</a></span>{% endif %}
     </div>
-    <div class="card shadow-sm">
-      <div class="card-body">
-        <dl class="row small mb-0">
-          <dt class="col-5">Environment</dt><dd class="col-7">{{ account.environment|default:"—" }}</dd>
-          <dt class="col-5">Added</dt><dd class="col-7">{{ account.created_at|date:"j M Y" }} ({{ account.get_source_display }})</dd>
-          <dt class="col-5">Notes</dt><dd class="col-7">{{ account.notes|default:"—"|linebreaksbr }}</dd>
-          {% for key, value in account.attributes.items %}<dt class="col-5">{% if key == 'csb_id' %}CSB ID{% elif key == 'cms' %}CMS{% elif key == 'firm' %}Participating firm{% else %}{{ key|capfirst }}{% endif %}</dt><dd class="col-7">{{ value }}</dd>{% endfor %}
-        </dl>
+  </div>
+</div>
+
+<div class="stat-strip">
+  <a class="card stat-card" href="#findings"><div class="stat-label">Open findings</div><div class="stat">{{ cloud_counts.total }}</div>
+    {% if cloud_counts.total %}{% include "_sevbar.html" with by_severity=cloud_counts.by_severity total=cloud_counts.total %}{% else %}<div class="stat-note">none open</div>{% endif %}</a>
+  <div class="card stat-card"><div class="stat-label">Past SLO</div><div class="stat {% if cloud_counts.overdue %}is-bad{% elif cloud_counts.total %}is-good{% endif %}">{{ cloud_counts.overdue }}</div>
+    <div class="stat-note">{% if cloud_counts.total %}{{ cloud_counts.overdue|percent:cloud_counts.total|floatformat:0 }}% of open{% else %}&nbsp;{% endif %}</div></div>
+  <div class="card stat-card"><div class="stat-label">Rely on this account's App ID</div><div class="stat {% if untagged and not account.application %}is-bad{% elif not untagged %}is-good{% endif %}">{{ untagged }}</div>
+    <div class="stat-note">{% if untagged %}open, with no App ID of their own{% elif open_total %}all {{ open_total }} carry their own App ID{% else %}nothing open{% endif %}</div></div>
+  <div class="card stat-card"><div class="stat-label">Remediated</div><div class="stat {% if remediated %}is-good{% endif %}">{{ remediated }}</div><div class="stat-note">since the first import</div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4 order-lg-2">
+    <div class="side-sticky d-flex flex-column gap-3">
+      <div class="card {% if not account.application and untagged %}assign-card{% endif %}">
+        <div class="card-header"><h2 class="card-title-sm">App ID</h2></div>
+        <div class="card-body">
+          {% if account.application %}
+          <p class="small mb-2">Belongs to <a href="{% url 'applications:detail' account.application.app_id %}">{{ account.application }}</a>{% if account.assigned_by %}, assigned by {{ account.assigned_by.email }} on {{ account.assigned_at|date:"j M Y" }}{% endif %}. Findings here without an App ID of their own go to it.</p>
+          {% elif untagged %}
+          <p class="small mb-2"><strong>{{ untagged }} open finding{{ untagged|pluralize }}</strong> here {{ untagged|pluralize:"has,have" }} no App ID of {{ untagged|pluralize:"its,their" }} own, so {{ untagged|pluralize:"it reaches,they reach" }} nobody until this account has one.</p>
+          {% else %}
+          <p class="small mb-2">This account has no App ID. Findings here that have no App ID of their own would reach nobody. Right now that is <strong>0 of {{ open_total }}</strong>.</p>
+          {% endif %}
+          {% if can.cloud_accounts_assign %}
+          {% if suggestion %}
+          <form method="post" action="{% url 'cloud_accounts:assign' account.pk %}" class="suggest mb-3">{% csrf_token %}
+            <input type="hidden" name="app_id" value="{{ suggestion.app_id }}">
+            <i class="bi bi-lightbulb text-primary"></i>
+            <span class="flex-grow-1">{% if suggestion.n == suggestion.total %}All {{ suggestion.total }} open finding{{ suggestion.total|pluralize }} say{{ suggestion.total|pluralize:"s," }}{% else %}{{ suggestion.n }} of {{ suggestion.total }} open findings say{% endif %} <strong>{{ suggestion.app_id }}</strong>.</span>
+            <button class="btn btn-sm btn-primary py-0" type="submit">Use it</button>
+          </form>
+          {% endif %}
+          <form method="post" action="{% url 'cloud_accounts:assign' account.pk %}" novalidate>{% csrf_token %}
+            {% include "_app_id_picker.html" with field=form.app_id %}
+            <button class="btn btn-primary btn-sm w-100" type="submit">Save App ID</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+      {% if breakdown %}
+      <div class="card">
+        <div class="card-header"><h2 class="card-title-sm">Open findings by App ID</h2></div>
+        <div class="card-body">
+          {% for app_id, n in breakdown %}
+          <div class="breakdown-row">
+            {% if app_id %}<a href="{% url 'applications:detail' app_id %}">{{ app_id }}</a>{% else %}<span class="text-body-secondary">No App ID</span>{% endif %}
+            <div class="breakdown-bar"><span data-width="{{ n|percent:open_total }}"></span></div><span class="num">{{ n }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+      <div class="card">
+        <div class="card-header"><h2 class="card-title-sm">Account details</h2></div>
+        <div class="card-body"><dl class="kv">
+          <dt>Provider</dt><dd>{{ account.get_provider_display }}</dd>
+          <dt>Environment</dt><dd>{{ account.environment|default:"—" }}</dd>
+          {% for key, value in account.attributes.items %}<dt>{% if key == 'csb_id' %}CSB ID{% elif key == 'cms' %}CMS{% elif key == 'firm' %}Participating firm{% else %}{{ key|capfirst }}{% endif %}</dt><dd>{{ value }}</dd>{% endfor %}
+          <dt>Notes</dt><dd>{{ account.notes|default:"—"|linebreaksbr }}</dd>
+        </dl></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2 class="card-title-sm">History</h2></div>
+        <div class="card-body">{% include "_timeline_history.html" %}</div>
       </div>
     </div>
   </div>
-  <div class="col-xl-7">
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-body d-flex justify-content-between"><h2 class="h6 mb-0">Cloud findings</h2>
-        <a class="small" href="{% url 'cloud_findings:list' %}?account={{ account.account_id|urlencode }}&amp;status=all">All of them</a></div>
-      <div class="card-body">
-        {% if cloud_counts.total %}{% url 'cloud_findings:list' as list_url %}{% with base=list_url|add:"?account="|add:account.account_id|add:"&" %}{% include "findings/_open_counts.html" with counts=cloud_counts %}{% endwith %}
-        {% else %}<span class="small text-body-secondary">No open cloud findings.</span>{% endif %}
-      </div>
+
+  <div class="col-lg-8 order-lg-1">
+    <div class="card" id="findings">
+      <div class="card-header d-flex justify-content-between align-items-center"><h2 class="card-title-sm">Open findings in this account</h2><a class="card-link-sm" href="{% url 'cloud_findings:list' %}?account={{ account.account_id|urlencode }}">All of them in Cloud findings <i class="bi bi-arrow-right"></i></a></div>
+      {% if rows %}
+      <div class="filter-chips">{% url 'cloud_findings:list' as list_url %}{% with base=list_url|add:"?account="|add:account.account_id|add:"&" %}{% include "findings/_open_counts.html" with counts=cloud_counts %}{% endwith %}</div>
+      <form method="post" action="{% url 'dispositions:new' %}">{% csrf_token %}
+        <input type="hidden" name="source" value="cloud"><input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="start" value="1">
+        {% include "findings/_bulk.html" with source="cloud" %}
+        {% include "findings/_cloud_table.html" %}
+      </form>
+      {% if rows|length < open_total %}<div class="list-foot border-top"><span>The first {{ rows|length }} of {{ open_total }} open</span><a href="{% url 'cloud_findings:list' %}?account={{ account.account_id|urlencode }}">See them all <i class="bi bi-arrow-right"></i></a></div>{% endif %}
+      {% else %}
+      <div class="empty"><i class="bi bi-check2-circle"></i><div class="empty-title">No open cloud findings</div></div>
+      {% endif %}
     </div>
-    {% include "_history.html" %}
   </div>
 </div>
 {% endblock %}

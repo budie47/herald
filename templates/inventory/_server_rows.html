@@ -1,23 +1,20 @@
-<div class="card shadow-sm">
-  <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0">
-      <thead class="table-light"><tr><th>Name</th><th>App ID</th><th>Environment</th><th>Class</th><th>OS</th><th>IP</th><th>Status</th></tr></thead>
-      <tbody>
-      {% for server in page %}
-        <tr>
-          <td><a href="{% url 'inventory:detail' server.pk %}">{{ server.name }}</a></td>
-          <td>{% if server.application %}<a href="{% url 'applications:detail' server.application.app_id %}">{{ server.application.app_id }}</a>{% if server.app_source == 'manual' %} <i class="bi bi-person-check text-body-secondary" title="Assigned in Herald"></i>{% endif %}{% else %}<span class="badge text-bg-warning">None</span>{% endif %}</td>
-          <td class="small">{{ server.environment|default:"—" }}</td>
-          <td class="small">{{ server.sys_class|default:"—" }}</td>
-          <td class="small">{{ server.os|default:"—" }} {{ server.os_version }}</td>
-          <td class="small">{{ server.ip_addresses|join:", "|default:"—" }}</td>
-          <td>{% if server.is_retired %}<span class="badge text-bg-secondary">{{ server.operational_status|default:"Retired" }}</span>{% else %}<span class="badge text-bg-success">{{ server.operational_status|default:"Active" }}</span>{% endif %}</td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="7" class="text-center text-body-secondary py-4">No servers match. Upload a CMDB report to add them.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
+<div class="table-responsive">
+  <table class="table h-table table-hover table-stack">
+    <thead><tr><th>Server</th><th>App ID</th><th>Environment</th><th>IP</th><th>Status</th><th class="num">Open findings</th></tr></thead>
+    <tbody>
+    {% for server in page %}
+      <tr>
+        <td data-label="Server"><a class="row-link" href="{% url 'inventory:detail' server.pk %}">{{ server.name }}</a><div class="cell-sub">{{ server.os|default:server.sys_class|default:"—" }} {{ server.os_version }}</div></td>
+        <td data-label="App ID">{% if server.application %}<a href="{% url 'applications:detail' server.application.app_id %}">{{ server.application.app_id }}</a>{% if server.app_source == 'manual' %} <i class="bi bi-person-check text-body-secondary" title="Assigned in Herald"></i>{% endif %}{% else %}<span class="badge text-bg-warning">No App ID</span>{% endif %}</td>
+        <td data-label="Environment">{{ server.environment|default:"—" }}</td>
+        <td data-label="IP" class="font-monospace small">{{ server.ip_addresses|join:", "|default:"—" }}</td>
+        <td data-label="Status">{% if server.is_retired %}<span class="h-chip">{{ server.operational_status|default:"Retired" }}</span>{% if server.n_open %} <i class="bi bi-exclamation-triangle text-warning" title="Retired in CMDB, but Qualys still detects open findings"></i>{% endif %}{% else %}<span class="h-chip chip-ok">{{ server.operational_status|default:"Active" }}</span>{% endif %}</td>
+        <td data-label="Open findings" class="num">{% if server.n_open %}<a href="{% url 'server_findings:list' %}?server={{ server.name|urlencode }}">{{ server.n_open }}</a>{% else %}—{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="text-center text-body-secondary py-4">No servers match. Upload a CMDB report to add them.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
 </div>
-{% include "_pagination.html" %}
+<div class="border-top">{% include "_pagination.html" %}</div>

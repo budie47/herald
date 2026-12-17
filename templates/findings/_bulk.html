@@ -1,0 +1,27 @@
+{# Inside a findings form (action: dispositions:new). Hidden until rows are ticked (herald.js). Needs source, teams. #}
+<div class="bulk-bar" data-bulk-bar hidden>
+  <strong><span data-bulk-count>0</span> ticked</strong>
+  <button class="btn btn-outline-light" type="submit"><i class="bi bi-shield-x me-1"></i>Mark as false positive or risk accepted…</button>
+  {% if can.findings_hand_over %}<button class="btn btn-light" type="button" data-bs-toggle="modal" data-bs-target="#hand-over-{{ source }}"><i class="bi bi-people me-1"></i>Hand to a team…</button>{% endif %}
+</div>
+{% if can.findings_hand_over %}
+<div class="modal fade" id="hand-over-{{ source }}" tabindex="-1" aria-labelledby="hand-over-{{ source }}-title" aria-hidden="true">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h2 class="modal-title fs-5" id="hand-over-{{ source }}-title">Hand the ticked findings to…</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">
+      <label class="form-label small fw-semibold" for="hand-to-{{ source }}">Who fixes them</label>
+      <select class="form-select form-select-sm mb-3" id="hand-to-{{ source }}" name="to">
+        <option value="">Choose…</option>
+        {% for t in teams %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}
+        <option value="app">Back to the application team</option>
+        <option value="rules">Let the routing rules decide</option>
+      </select>
+      <label class="form-label small fw-semibold" for="hand-reason-{{ source }}">Reason</label>
+      <input class="form-control form-control-sm mb-3" id="hand-reason-{{ source }}" name="reason" maxlength="1000" placeholder="Kept in each finding's history">
+      <div class="form-check"><input class="form-check-input" type="checkbox" name="make_rule" id="make-rule-{{ source }}"><label class="form-check-label small" for="make-rule-{{ source }}">and make a routing rule</label></div>
+      <div class="form-text">At most 500 at a time. Routing rules never move a finding a person placed; choose "Let the routing rules decide" to undo that.</div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-sm btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-primary" type="submit" formaction="{% url 'teams:hand_over' %}">Hand them over</button></div>
+  </div></div>
+</div>
+{% endif %}

@@ -100,6 +100,7 @@ TEMPLATES = [
                 "apps.accounts.context_processors.permissions",
                 "apps.ingest.context_processors.open_imports",
                 "apps.dispositions.context_processors.pending",
+                "apps.core.context_processors.nav_counts",
             ],
         },
     },

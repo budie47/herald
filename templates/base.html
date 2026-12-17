@@ -1,10 +1,11 @@
-{% load static %}<!DOCTYPE html>
-<html lang="en">
+{% load static herald %}<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "selfRequestsOnly": true}'>
   <title>{% block title %}Herald{% endblock %} · Herald</title>
+  <script src="{% static 'js/theme.js' %}"></script>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/herald.css' %}">
@@ -13,58 +14,96 @@
   <script src="{% static 'js/herald.js' %}" defer></script>
   {% block scripts %}{% endblock %}
 </head>
-<body class="{% block body_class %}bg-body-tertiary{% endblock %}">
+<body class="h-app {% block body_class %}{% endblock %}">
 {% block body %}
-<nav class="navbar navbar-expand-xl navbar-dark bg-dark mb-4">
-  <div class="container-fluid">
-    <a class="navbar-brand fw-semibold" href="{% url 'core:home' %}"><i class="bi bi-broadcast-pin me-1"></i>Herald</a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Menu">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-    <div class="collapse navbar-collapse" id="nav">
-      <ul class="navbar-nav me-auto">
-        {% with ns=request.resolver_match.namespace %}
-        <li class="nav-item"><a class="nav-link {% if ns == 'core' %}active{% endif %}" href="{% url 'core:home' %}">Dashboard</a></li>
-        <li class="nav-item"><a class="nav-link {% if ns == 'applications' %}active{% endif %}" href="{% url 'applications:list' %}">Applications</a></li>
-        <li class="nav-item"><a class="nav-link {% if ns == 'cloud_findings' %}active{% endif %}" href="{% url 'cloud_findings:list' %}">Cloud findings</a></li>
-        <li class="nav-item"><a class="nav-link {% if ns == 'server_findings' %}active{% endif %}" href="{% url 'server_findings:list' %}">Server findings</a></li>
-        <li class="nav-item"><a class="nav-link {% if ns == 'inventory' %}active{% endif %}" href="{% url 'inventory:list' %}">Servers</a></li>
-        <li class="nav-item"><a class="nav-link {% if ns == 'cloud_accounts' %}active{% endif %}" href="{% url 'cloud_accounts:list' %}">Cloud accounts</a></li>
-        <li class="nav-item"><a class="nav-link {% if ns == 'teams' %}active{% endif %}" href="{% url 'teams:list' %}">Teams</a></li>
-        <li class="nav-item"><a class="nav-link {% if ns == 'dispositions' %}active{% endif %}" href="{% url 'dispositions:list' %}">False positives{% if dispositions_pending %} <span class="badge text-bg-warning" title="Waiting for approval">{{ dispositions_pending }}</span>{% endif %}</a></li>
-        {% if can.notifications_view %}
-        <li class="nav-item"><a class="nav-link {% if ns == 'notifications' %}active{% endif %}" href="{% url 'notifications:follow_ups' %}">Notifications</a></li>
-        {% endif %}
-        {% if can.imports_manage %}
-        <li class="nav-item"><a class="nav-link {% if ns == 'ingest' %}active{% endif %}" href="{% url 'ingest:list' %}">Imports{% if open_imports %} <span class="badge text-bg-warning">{{ open_imports|length }}</span>{% endif %}</a></li>
-        {% endif %}
-        {% endwith %}
-        {% if can.settings_manage or can.users_manage or can.audit_view %}
-        <li class="nav-item"><a class="nav-link {% if request.resolver_match.namespace == 'settings' %}active{% endif %}" href="{% url 'settings:home' %}">Settings</a></li>
-        {% endif %}
-      </ul>
+{% with ns=request.resolver_match.namespace %}
+<nav class="navbar navbar-expand-xl h-nav" data-bs-theme="dark" aria-label="Main">
+  <div class="container-fluid px-3 px-xl-4">
+    <a class="navbar-brand" href="{% url 'core:home' %}"><i class="bi bi-shield-check me-1"></i>Herald</a>
+    <div class="d-flex align-items-center gap-2 order-xl-last ms-auto ms-xl-2">
       <div class="dropdown">
-        <button class="btn btn-outline-light btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-          <i class="bi bi-person-circle me-1"></i>{{ user.display_name }}
+        <button class="user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for {{ user.display_name }}">
+          <span class="avatar">{{ user.display_name|initials }}</span><span class="user-name d-none d-xxl-inline">{{ user.display_name }}</span><i class="bi bi-chevron-down small opacity-75"></i>
         </button>
         <ul class="dropdown-menu dropdown-menu-end">
-          <li><span class="dropdown-item-text small text-body-secondary">{{ user.email }}<br>{{ user.get_role_display }}</span></li>
+          <li class="px-3 py-2">
+            <div class="d-flex align-items-center gap-2"><span class="avatar">{{ user.display_name|initials }}</span>
+              <div class="small lh-sm text-break">{% if user.full_name %}<div class="fw-semibold">{{ user.full_name }}</div>{% endif %}<div class="text-body-secondary">{{ user.email }}</div></div></div>
+            <span class="badge text-bg-secondary mt-2">{{ user.get_role_display }}</span>
+          </li>
           <li><hr class="dropdown-divider"></li>
-          <li><a class="dropdown-item" href="{% url 'accounts:password_change' %}"><i class="bi bi-key me-2"></i>Change password</a></li>
+          <li><a class="dropdown-item" href="{% url 'accounts:password_change' %}"><i class="bi bi-key"></i>Change password</a></li>
+          <li><h6 class="dropdown-header">Theme</h6></li>
+          <li><a class="dropdown-item" href="#" data-theme-choice="light"><i class="bi bi-sun"></i>Light</a></li>
+          <li><a class="dropdown-item" href="#" data-theme-choice="dark"><i class="bi bi-moon-stars"></i>Dark</a></li>
+          <li><a class="dropdown-item" href="#" data-theme-choice="auto"><i class="bi bi-circle-half"></i>Match my device</a></li>
+          <li><hr class="dropdown-divider"></li>
           <li>
             <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}
-              <button class="dropdown-item" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Sign out</button>
+              <button class="dropdown-item" type="submit"><i class="bi bi-box-arrow-right"></i>Sign out</button>
             </form>
           </li>
         </ul>
       </div>
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Menu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+    </div>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto gap-xl-1">
+        <li class="nav-item"><a class="nav-link {% if ns == 'core' %}active{% endif %}" href="{% url 'core:home' %}"><i class="bi bi-speedometer2 nav-ico"></i>Dashboard</a></li>
+        <li class="nav-item"><a class="nav-link {% if ns == 'applications' %}active{% endif %}" href="{% url 'applications:list' %}"><i class="bi bi-grid-3x3-gap nav-ico"></i>Applications</a></li>
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle {% if ns == 'cloud_findings' or ns == 'cloud_accounts' %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-cloud nav-ico"></i>Cloud{% if nav_cloud_need_app %}<span class="badge text-bg-warning nav-badge" title="Cloud accounts without an App ID whose open findings reach nobody">{{ nav_cloud_need_app }}</span>{% endif %}</a>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="{% url 'cloud_findings:list' %}"><i class="bi bi-bug"></i>Cloud findings</a></li>
+            <li><a class="dropdown-item" href="{% url 'cloud_accounts:list' %}"><i class="bi bi-cloud"></i>Cloud accounts</a></li>
+            {% if can.cloud_accounts_assign %}<li><a class="dropdown-item" href="{% url 'cloud_accounts:list' %}?owner=needs"><i class="bi bi-exclamation-triangle"></i>Accounts that need an App ID{% if nav_cloud_need_app %}<span class="badge text-bg-warning">{{ nav_cloud_need_app }}</span>{% endif %}</a></li>{% endif %}
+            {% if can.imports_manage %}
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="{% url 'ingest:list' %}?kind=salus"><i class="bi bi-upload"></i>Upload a Salus report</a></li>
+            {% endif %}
+          </ul>
+        </li>
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle {% if ns == 'server_findings' or ns == 'inventory' %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-hdd-rack nav-ico"></i>Servers{% if nav_servers_attention %}<span class="badge text-bg-warning nav-badge" title="Qualys hosts not matched to CMDB, and servers without an App ID, that have open findings">{{ nav_servers_attention }}</span>{% endif %}</a>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="{% url 'server_findings:list' %}"><i class="bi bi-bug"></i>Server findings</a></li>
+            <li><a class="dropdown-item" href="{% url 'inventory:list' %}"><i class="bi bi-hdd-stack"></i>Servers (CMDB)</a></li>
+            {% if can.servers_assign %}
+            <li><a class="dropdown-item" href="{% url 'server_findings:hosts' %}"><i class="bi bi-question-diamond"></i>Unmatched Qualys hosts{% if nav_unmatched_hosts %}<span class="badge text-bg-warning">{{ nav_unmatched_hosts }}</span>{% endif %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'inventory:list' %}?owner=needs"><i class="bi bi-exclamation-triangle"></i>Servers without an App ID{% if nav_servers_need_app %}<span class="badge text-bg-warning">{{ nav_servers_need_app }}</span>{% endif %}</a></li>
+            {% endif %}
+            {% if can.imports_manage %}
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="{% url 'ingest:list' %}?kind=qualys"><i class="bi bi-upload"></i>Upload a Qualys report</a></li>
+            <li><a class="dropdown-item" href="{% url 'ingest:list' %}?kind=cmdb"><i class="bi bi-upload"></i>Upload a CMDB report</a></li>
+            {% endif %}
+          </ul>
+        </li>
+        <li class="nav-item"><a class="nav-link {% if ns == 'teams' %}active{% endif %}" href="{% url 'teams:list' %}"><i class="bi bi-people nav-ico"></i>Teams</a></li>
+        <li class="nav-item"><a class="nav-link {% if ns == 'dispositions' %}active{% endif %}" href="{% url 'dispositions:list' %}"><i class="bi bi-shield-x nav-ico"></i>False positives{% if dispositions_pending %}<span class="badge text-bg-warning nav-badge" title="Waiting for approval">{{ dispositions_pending }}</span>{% endif %}</a></li>
+        {% if can.notifications_view %}
+        <li class="nav-item"><a class="nav-link {% if ns == 'notifications' %}active{% endif %}" href="{% url 'notifications:follow_ups' %}"><i class="bi bi-envelope-paper nav-ico"></i>Notifications</a></li>
+        {% endif %}
+        {% if can.imports_manage %}
+        <li class="nav-item"><a class="nav-link {% if ns == 'ingest' %}active{% endif %}" href="{% url 'ingest:list' %}"><i class="bi bi-upload nav-ico"></i>Imports{% if open_imports %}<span class="badge text-bg-warning nav-badge" title="Imports waiting to be reviewed or applied">{{ open_imports|length }}</span>{% endif %}</a></li>
+        {% endif %}
+        {% if can.settings_manage or can.users_manage or can.audit_view %}
+        <li class="nav-item"><a class="nav-link {% if ns == 'settings' %}active{% endif %}" href="{% url 'settings:home' %}"><i class="bi bi-gear nav-ico"></i>Settings</a></li>
+        {% endif %}
+      </ul>
     </div>
   </div>
 </nav>
-<main class="container-fluid px-4 pb-5">
+{% endwith %}
+<main class="h-main">
   {% include "_messages.html" %}
   {% for run in open_imports %}{% url 'ingest:detail' run.pk as run_url %}{% if run.status == 'preview' and request.path != run_url %}
-  <div class="alert alert-warning py-2 small"><i class="bi bi-hourglass-split me-1"></i>{{ run.get_kind_display }} import {{ run.pk }} ({{ run.original_name }}) is waiting to be reviewed. Nothing is live until it is applied. <a href="{{ run_url }}">Review it</a></div>
+  <div class="h-banner d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <span><i class="bi bi-hourglass-split me-1"></i><strong>{{ run.get_kind_display }} import {{ run.pk }}</strong> ({{ run.original_name }}) is waiting to be reviewed. Nothing is live until it is applied.</span>
+    <a class="btn btn-sm btn-warning" href="{{ run_url }}">Review it</a>
+  </div>
   {% endif %}{% endfor %}
   {% block content %}{% endblock %}
 </main>
