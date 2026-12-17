@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CVE-2022-10323 · Herald</title>
+  <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="assets/herald-redesign.css">
+  <link rel="stylesheet" href="assets/mockup-only.css">
+  <script src="assets/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+  <script src="assets/herald-redesign.js" defer></script>
+  <script src="assets/mockup-only.js" defer></script>
+</head>
+<body class="h-app ">
+
+<nav class="navbar navbar-expand-xl h-nav" data-bs-theme="dark" aria-label="Main">
+  <div class="container-fluid px-3 px-xl-4">
+    <a class="navbar-brand" href="dashboard.html"><i class="bi bi-shield-check me-1"></i>Herald</a>
+    <div class="d-flex align-items-center gap-2 order-xl-last ms-auto ms-xl-2">
+      
+    <div class="dropdown">
+      <button class="user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for QA Admin">
+        <span class="avatar">QA</span><span class="user-name d-none d-xxl-inline">QA Admin</span><i class="bi bi-chevron-down small opacity-75"></i>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
+        <li class="px-3 py-2">
+          <div class="d-flex align-items-center gap-2"><span class="avatar">QA</span>
+            <div class="small lh-sm"><div class="fw-semibold text-white">QA Admin</div><div class="text-white-50">qa.admin@example.com</div></div></div>
+          <span class="badge text-bg-secondary mt-2">Superadmin</span>
+        </li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item" href="#"><i class="bi bi-key"></i>Change password</a></li>
+        <li><h6 class="dropdown-header">Theme</h6></li>
+        <li><a class="dropdown-item" href="#" data-theme-choice="light"><i class="bi bi-sun"></i>Light</a></li>
+        <li><a class="dropdown-item" href="#" data-theme-choice="dark"><i class="bi bi-moon-stars"></i>Dark</a></li>
+        <li><a class="dropdown-item active" href="#" data-theme-choice="auto"><i class="bi bi-circle-half"></i>Match my device</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><button class="dropdown-item" type="button"><i class="bi bi-box-arrow-right"></i>Sign out</button></li>
+      </ul>
+    </div>
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Menu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+    </div>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto gap-xl-1"><li class="nav-item"><a class="nav-link" href="dashboard.html"><i class="bi bi-speedometer2 nav-ico"></i>Dashboard</a></li><li class="nav-item"><a class="nav-link" href="applications.html"><i class="bi bi-grid-3x3-gap nav-ico"></i>Applications</a></li><li class="nav-item dropdown"><a class="nav-link dropdown-toggle active" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-cloud nav-ico"></i>Cloud<span class="badge text-bg-warning nav-badge" title="Cloud accounts without an App ID whose open findings reach nobody">13</span></a><ul class="dropdown-menu"><li><a class="dropdown-item" href="cloud-findings.html"><i class="bi bi-bug"></i>Cloud findings<span class="item-note">311 open</span></a></li><li><a class="dropdown-item" href="cloud-accounts.html"><i class="bi bi-cloud"></i>Cloud accounts<span class="item-note">18</span></a></li><li><a class="dropdown-item" href="cloud-accounts.html"><i class="bi bi-exclamation-triangle"></i>Accounts that need an App ID<span class="badge text-bg-warning" title="">13</span></a></li><li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a Salus report</a></li></ul></li><li class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-hdd-rack nav-ico"></i>Servers<span class="badge text-bg-warning nav-badge" title="Servers without an App ID, and Qualys hosts not matched to CMDB">1</span></a><ul class="dropdown-menu"><li><a class="dropdown-item" href="server-findings.html"><i class="bi bi-bug"></i>Server findings<span class="item-note">13 open</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-hdd-stack"></i>Servers (CMDB)<span class="item-note">64</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-question-diamond"></i>Unmatched Qualys hosts<span class="item-note">none</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-exclamation-triangle"></i>Servers without an App ID<span class="badge text-bg-warning" title="">1</span></a></li><li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a Qualys report</a></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a CMDB report</a></li></ul></li><li class="nav-item"><a class="nav-link" href="teams.html"><i class="bi bi-people nav-ico"></i>Teams</a></li><li class="nav-item"><a class="nav-link" href="false-positives.html"><i class="bi bi-shield-x nav-ico"></i>False positives</a></li><li class="nav-item"><a class="nav-link" href="notifications.html"><i class="bi bi-envelope-paper nav-ico"></i>Notifications</a></li><li class="nav-item"><a class="nav-link" href="imports.html"><i class="bi bi-upload nav-ico"></i>Imports</a></li><li class="nav-item"><a class="nav-link" href="settings.html"><i class="bi bi-gear nav-ico"></i>Settings</a></li></ul>
+    </div>
+  </div>
+</nav>
+<main class="h-main">
+
+
+<a class="page-back" href="cloud-findings.html"><i class="bi bi-arrow-left"></i>Cloud findings</a>
+<div class="page-head">
+  <div>
+    <h1 class="page-title"><span class="sev sev-critical sev-lg">Critical</span><span>CVE-2022-10323</span><a class="fs-6" href="#" title="Open on nvd.nist.gov" aria-label="Open on NVD"><i class="bi bi-box-arrow-up-right"></i></a></h1>
+    <div class="page-sub"><span><i class="bi bi-box-seam me-1"></i><span class="font-monospace">glibc</span> in a container image</span><span>Alert <span class="font-monospace" id="alert-id">ALR-100103</span><button class="copy-btn" type="button" data-copy-target="#alert-id" aria-label="Copy alert ID"><i class="bi bi-copy"></i></button></span></div>
+    <div class="status-row">
+      <span class="h-chip chip-open"><i class="bi bi-circle-fill small"></i>Open · 14 days</span>
+      <span class="h-chip chip-warn"><i class="bi bi-alarm"></i>SLO due tomorrow, 17 Dec 2026</span>
+      <span class="h-chip"><i class="bi bi-check2"></i>Counted</span>
+    </div>
+  </div>
+  <div class="page-actions">
+    <button class="btn btn-outline-secondary btn-sm" type="button"><i class="bi bi-people me-1"></i>Hand to a team…</button>
+    <button class="btn btn-outline-secondary btn-sm" type="button"><i class="bi bi-shield-x me-1"></i>Mark as false positive…</button>
+  </div>
+</div>
+<div class="card facts">
+  <div class="fact"><div class="fact-label">Application</div><div class="fact-value"><a href="app-detail.html">APP-1001</a> Payments</div><div class="fact-note">From the App ID on the Salus alert</div></div>
+  <div class="fact"><div class="fact-label">Who fixes it</div><div class="fact-value">The application team</div><div class="fact-note">No resolver team</div></div>
+  <div class="fact"><div class="fact-label">Cloud account</div><div class="fact-value"><a href="cloud-account-detail.html">sub-payments-dr</a></div><div class="fact-note">Azure · …1a2b3c4d5e01</div></div>
+  <div class="fact"><div class="fact-label">Same asset</div><div class="fact-value"><a href="cloud-findings.html">7 other open findings</a></div><div class="fact-note">on sub-payments-dr-asset-3</div></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header"><h2 class="card-title-sm">The fix</h2></div>
+      <div class="card-body">
+        <div class="fix-box"><span class="fix-pkg">glibc</span><span class="fix-ver from">2.35</span><i class="bi bi-arrow-right fs-5 text-body-secondary"></i><span class="fix-ver to">2.35-0ubuntu3.6</span></div>
+        <div class="small text-body-secondary mt-2">Package path <span class="font-monospace">/usr/lib/glibc</span> · added by image layer <span class="font-monospace">RUN install glibc</span></div>
+      </div>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header"><h2 class="card-title-sm">Vulnerability</h2></div>
+      <div class="card-body prose">
+        <p>Sample finding: a flaw in glibc could allow a remote attacker to affect availability.</p>
+        <a class="btn btn-sm btn-outline-secondary" href="#"><i class="bi bi-box-arrow-up-right me-1"></i>CVE-2022-10323 on nvd.nist.gov</a>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h2 class="card-title-sm">Where it runs</h2></div>
+      <div class="card-body">
+        <div class="kv-group"><div class="kv-heading"><i class="bi bi-box-seam"></i>Image</div><dl class="kv">
+          <dt>Image</dt><dd class="font-monospace small">registry.example.com/sub-payments-dr/service-3:1.3</dd>
+          <dt>Registry</dt><dd>registry.example.com</dd><dt>Repository</dt><dd>sub-payments-dr/service-3</dd>
+          <dt>Layer</dt><dd><span class="font-monospace small">sha256:a43dede7a5c8e5c5</span><pre class="code-block mt-1">RUN install glibc</pre></dd>
+          <dt>Operating system</dt><dd>Ubuntu 22.04 <span class="h-chip chip-warn ms-1">End of life 1 Apr 2027</span></dd></dl></div>
+        <div class="kv-group"><div class="kv-heading"><i class="bi bi-diagram-3"></i>Runtime</div><dl class="kv">
+          <dt>Asset type</dt><dd>Container Image</dd><dt>Asset ID</dt><dd class="font-monospace small">sub-payments-dr-asset-3</dd>
+          <dt>Cluster</dt><dd>sub-payments-dr-cluster</dd><dt>Instance</dt><dd>sub-payments-dr-pod-3</dd><dt>Environment</dt><dd>—</dd></dl></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="side-sticky d-flex flex-column gap-3">
+      <div class="mock-note">Facts that decide what happens next (whose it is, who fixes it, how urgent) sit in one strip at the top. Actions are buttons in the header that open the existing forms in a modal, instead of three always-open forms in the left column.</div>
+      <div class="card">
+        <div class="card-header"><h2 class="card-title-sm">Timeline</h2></div>
+        <div class="card-body"><ul class="timeline">
+          <li class="timeline-item is-bad"><div class="timeline-when">2 Dec 2026 · import 18</div><div class="timeline-what">First seen by Salus</div></li>
+          <li class="timeline-item"><div class="timeline-when">2 Dec 2026 · import 18</div><div class="timeline-what">Last seen</div><div class="small text-body-secondary">Still listed in the latest Salus report</div></li>
+          <li class="timeline-item is-future"><div class="timeline-when">17 Dec 2026 · tomorrow</div><div class="timeline-what">SLO date</div><div class="small text-body-secondary">Set by Salus</div></li>
+        </ul></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2 class="card-title-sm">False positive or risk accepted</h2></div>
+        <div class="card-body small"><p class="mb-2"><i class="bi bi-check2 text-success me-1"></i>Counted in emails, SLO figures and dashboards.</p>
+          <button class="btn btn-sm btn-outline-secondary" type="button">Ask to mark it…</button></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2 class="card-title-sm">Who fixes it</h2></div>
+        <div class="card-body small"><p class="mb-2">The application team, APP-1001. No routing rule matches.</p>
+          <button class="btn btn-sm btn-outline-secondary" type="button">Hand to a resolver team…</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+</main>
+<div class="mock-toolbar"><a class="btn btn-sm btn-light border shadow-sm" href="index.html">All mockups</a><button class="btn btn-sm btn-light border shadow-sm" type="button" data-toggle-notes>Hide design notes</button></div>
+</body>
+</html>

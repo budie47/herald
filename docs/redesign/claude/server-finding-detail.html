@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QID 386313 · Herald</title>
+  <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="assets/herald-redesign.css">
+  <link rel="stylesheet" href="assets/mockup-only.css">
+  <script src="assets/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+  <script src="assets/herald-redesign.js" defer></script>
+  <script src="assets/mockup-only.js" defer></script>
+</head>
+<body class="h-app ">
+
+<nav class="navbar navbar-expand-xl h-nav" data-bs-theme="dark" aria-label="Main">
+  <div class="container-fluid px-3 px-xl-4">
+    <a class="navbar-brand" href="dashboard.html"><i class="bi bi-shield-check me-1"></i>Herald</a>
+    <div class="d-flex align-items-center gap-2 order-xl-last ms-auto ms-xl-2">
+      
+    <div class="dropdown">
+      <button class="user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for QA Admin">
+        <span class="avatar">QA</span><span class="user-name d-none d-xxl-inline">QA Admin</span><i class="bi bi-chevron-down small opacity-75"></i>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
+        <li class="px-3 py-2">
+          <div class="d-flex align-items-center gap-2"><span class="avatar">QA</span>
+            <div class="small lh-sm"><div class="fw-semibold text-white">QA Admin</div><div class="text-white-50">qa.admin@example.com</div></div></div>
+          <span class="badge text-bg-secondary mt-2">Superadmin</span>
+        </li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item" href="#"><i class="bi bi-key"></i>Change password</a></li>
+        <li><h6 class="dropdown-header">Theme</h6></li>
+        <li><a class="dropdown-item" href="#" data-theme-choice="light"><i class="bi bi-sun"></i>Light</a></li>
+        <li><a class="dropdown-item" href="#" data-theme-choice="dark"><i class="bi bi-moon-stars"></i>Dark</a></li>
+        <li><a class="dropdown-item active" href="#" data-theme-choice="auto"><i class="bi bi-circle-half"></i>Match my device</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><button class="dropdown-item" type="button"><i class="bi bi-box-arrow-right"></i>Sign out</button></li>
+      </ul>
+    </div>
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Menu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+    </div>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto gap-xl-1"><li class="nav-item"><a class="nav-link" href="dashboard.html"><i class="bi bi-speedometer2 nav-ico"></i>Dashboard</a></li><li class="nav-item"><a class="nav-link" href="applications.html"><i class="bi bi-grid-3x3-gap nav-ico"></i>Applications</a></li><li class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-cloud nav-ico"></i>Cloud<span class="badge text-bg-warning nav-badge" title="Cloud accounts without an App ID whose open findings reach nobody">13</span></a><ul class="dropdown-menu"><li><a class="dropdown-item" href="cloud-findings.html"><i class="bi bi-bug"></i>Cloud findings<span class="item-note">311 open</span></a></li><li><a class="dropdown-item" href="cloud-accounts.html"><i class="bi bi-cloud"></i>Cloud accounts<span class="item-note">18</span></a></li><li><a class="dropdown-item" href="cloud-accounts.html"><i class="bi bi-exclamation-triangle"></i>Accounts that need an App ID<span class="badge text-bg-warning" title="">13</span></a></li><li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a Salus report</a></li></ul></li><li class="nav-item dropdown"><a class="nav-link dropdown-toggle active" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-hdd-rack nav-ico"></i>Servers<span class="badge text-bg-warning nav-badge" title="Servers without an App ID, and Qualys hosts not matched to CMDB">1</span></a><ul class="dropdown-menu"><li><a class="dropdown-item" href="server-findings.html"><i class="bi bi-bug"></i>Server findings<span class="item-note">13 open</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-hdd-stack"></i>Servers (CMDB)<span class="item-note">64</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-question-diamond"></i>Unmatched Qualys hosts<span class="item-note">none</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-exclamation-triangle"></i>Servers without an App ID<span class="badge text-bg-warning" title="">1</span></a></li><li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a Qualys report</a></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a CMDB report</a></li></ul></li><li class="nav-item"><a class="nav-link" href="teams.html"><i class="bi bi-people nav-ico"></i>Teams</a></li><li class="nav-item"><a class="nav-link" href="false-positives.html"><i class="bi bi-shield-x nav-ico"></i>False positives</a></li><li class="nav-item"><a class="nav-link" href="notifications.html"><i class="bi bi-envelope-paper nav-ico"></i>Notifications</a></li><li class="nav-item"><a class="nav-link" href="imports.html"><i class="bi bi-upload nav-ico"></i>Imports</a></li><li class="nav-item"><a class="nav-link" href="settings.html"><i class="bi bi-gear nav-ico"></i>Settings</a></li></ul>
+    </div>
+  </div>
+</nav>
+<main class="h-main">
+
+
+<a class="page-back" href="server-findings.html"><i class="bi bi-arrow-left"></i>Server findings</a>
+<div class="page-head">
+  <div>
+    <h1 class="page-title"><span class="sev sev-high sev-lg">High</span><span>Notepad++ Updater Hijacking Vulnerability</span></h1>
+    <div class="page-sub"><span>QID <span class="font-monospace" id="qid">386313</span><button class="copy-btn" type="button" data-copy-target="#qid" aria-label="Copy QID"><i class="bi bi-copy"></i></button></span><span>Confirmed</span><span>Category: Local</span><span>on <a href="#">DEMO-HOST-0002</a></span></div>
+    <div class="status-row">
+      <span class="h-chip chip-open"><i class="bi bi-circle-fill small"></i>Open · 1 day</span>
+      <span class="h-chip chip-danger"><i class="bi bi-exclamation-octagon"></i>CISA known exploited</span>
+      <span class="h-chip"><i class="bi bi-alarm"></i>SLO 14 Jan 2027 · 29 days left</span>
+      <span class="h-chip"><i class="bi bi-check2"></i>Counted</span>
+    </div>
+  </div>
+  <div class="page-actions">
+    <button class="btn btn-outline-secondary btn-sm" type="button"><i class="bi bi-people me-1"></i>Hand to a team…</button>
+    <button class="btn btn-outline-secondary btn-sm" type="button"><i class="bi bi-shield-x me-1"></i>Mark as false positive…</button>
+  </div>
+</div>
+<div class="card facts">
+  <div class="fact"><div class="fact-label">Server</div><div class="fact-value"><a href="#">DEMO-HOST-0002</a> <span class="badge text-bg-secondary">Retired</span></div><div class="fact-note">Qualys host DEMO-SERVER-002, matched by IPv4</div></div>
+  <div class="fact"><div class="fact-label">Application</div><div class="fact-value"><a href="app-detail.html">APP-DEMO-0001</a></div><div class="fact-note">From the CMDB server</div></div>
+  <div class="fact"><div class="fact-label">Who fixes it</div><div class="fact-value">The application team</div><div class="fact-note">Handed back 16 Dec 2026</div></div>
+  <div class="fact"><div class="fact-label">Qualys risk</div><div class="fact-value">QDS 95 · TruRisk 537</div><div class="fact-note">Detected 11 times</div></div>
+</div>
+<div class="callout callout-warn mb-3"><div class="callout-title"><i class="bi bi-exclamation-triangle me-1"></i>CMDB says this server is retired</div>Qualys still detected this finding on 16 Dec 2026 12:43. Either the server is still running, or it should be removed from Qualys.</div>
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header"><h2 class="card-title-sm">Threat</h2></div>
+      <div class="card-body prose"><p>Successful exploitation of this vulnerability could lead to a security breach or affect integrity, availability and confidentiality.</p>
+        <div class="tag-list mt-2"><span class="tag">Easy Exploit</span><span class="tag">Public Exploit</span><span class="tag tag-danger">CISA Known Exploited Vulnerabilities</span></div></div>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header"><h2 class="card-title-sm">Solution</h2></div>
+      <div class="card-body prose"><p>For more information regarding these vulnerabilities, please refer to Notepad++.</p>
+        <a class="btn btn-sm btn-outline-secondary" href="#"><i class="bi bi-box-arrow-up-right me-1"></i>notepad-plus-plus.org/downloads</a>
+        <dl class="kv mt-3"><dt>Patch released</dt><dd>9 Dec 2025 <span class="text-body-secondary">(a year before Qualys first found it)</span></dd><dt>Published</dt><dd>14 Jan 2026</dd></dl></div>
+    </div>
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center"><h2 class="card-title-sm">What Qualys found</h2><button class="btn btn-sm btn-link p-0" type="button" data-copy-target="#results"><i class="bi bi-copy me-1"></i>Copy</button></div>
+      <div class="card-body"><pre class="code-block" id="results">C:\Program Files\Notepad++\notepad++.exe  Version is  8.6.5.0
+%ProgramFiles%\Notepad++\notepad++.exe  Version is  8.6.5.0</pre></div>
+    </div>
+    <div class="mock-note">Threat, Solution and Results each get their own card, read top to bottom in the order someone fixing it needs them. The Solution's URL, which Qualys buries in brackets in the text, becomes a button. Threat indicators become tags, with CISA KEV in red. The callout appears only when the CMDB status and Qualys disagree.</div>
+  </div>
+  <div class="col-lg-4">
+    <div class="side-sticky d-flex flex-column gap-3">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title-sm">Detection timeline</h2></div>
+        <div class="card-body"><ul class="timeline">
+          <li class="timeline-item is-bad"><div class="timeline-when">15 Dec 2026 00:52</div><div class="timeline-what">First detected</div></li>
+          <li class="timeline-item"><div class="timeline-when">16 Dec 2026 12:43 · import 5</div><div class="timeline-what">Last detected</div><div class="small text-body-secondary">11 detections · Qualys status ACTIVE</div></li>
+          <li class="timeline-item is-future"><div class="timeline-when">14 Jan 2027 · in 29 days</div><div class="timeline-what">SLO due</div><div class="small text-body-secondary">High: 30 days after first detected</div></li>
+        </ul></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2 class="card-title-sm">Who fixes it</h2></div>
+        <div class="card-body">
+          <p class="small mb-2">The application team, APP-DEMO-0001.</p>
+          <ul class="timeline">
+            <li class="timeline-item is-muted"><div class="timeline-when">16 Dec 2026 22:55 · qa.admin@example.com</div><div class="timeline-what">QA Infra Team → Application team</div><div class="small text-body-secondary">Team QA Infra Team was deleted.</div></li>
+            <li class="timeline-item is-muted"><div class="timeline-when">16 Dec 2026 22:51 · qa.admin@example.com</div><div class="timeline-what">Application team → QA Infra Team</div><a class="small" href="#">Make a server rule</a></li>
+          </ul>
+          <button class="btn btn-sm btn-outline-secondary mt-2" type="button">Hand to a resolver team…</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2 class="card-title-sm">Qualys host</h2></div>
+        <div class="card-body"><dl class="kv">
+          <dt>Host</dt><dd>DEMO-SERVER-002 <span class="text-body-secondary">(900000002)</span></dd>
+          <dt>IP</dt><dd class="font-monospace small">192.0.2.11<br>2001:db8::10</dd>
+          <dt>OS</dt><dd>Microsoft Windows Server 2019 Datacenter 10.0.17763 64-bit Build 17763 UBR 9625</dd>
+          <dt>Ports</dt><dd>—</dd><dt>Ignored in Qualys</dt><dd>No</dd></dl></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2 class="card-title-sm">False positive or risk accepted</h2></div>
+        <div class="card-body small"><p class="mb-2"><i class="bi bi-check2 text-success me-1"></i>Counted. An earlier risk acceptance (#3) was rejected.</p>
+          <button class="btn btn-sm btn-outline-secondary" type="button">Ask to mark it…</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+</main>
+<div class="mock-toolbar"><a class="btn btn-sm btn-light border shadow-sm" href="index.html">All mockups</a><button class="btn btn-sm btn-light border shadow-sm" type="button" data-toggle-notes>Hide design notes</button></div>
+</body>
+</html>

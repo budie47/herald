@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cloud findings · Herald</title>
+  <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="assets/herald-redesign.css">
+  <link rel="stylesheet" href="assets/mockup-only.css">
+  <script src="assets/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+  <script src="assets/herald-redesign.js" defer></script>
+  <script src="assets/mockup-only.js" defer></script>
+</head>
+<body class="h-app ">
+
+<nav class="navbar navbar-expand-xl h-nav" data-bs-theme="dark" aria-label="Main">
+  <div class="container-fluid px-3 px-xl-4">
+    <a class="navbar-brand" href="dashboard.html"><i class="bi bi-shield-check me-1"></i>Herald</a>
+    <div class="d-flex align-items-center gap-2 order-xl-last ms-auto ms-xl-2">
+      
+    <div class="dropdown">
+      <button class="user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for QA Admin">
+        <span class="avatar">QA</span><span class="user-name d-none d-xxl-inline">QA Admin</span><i class="bi bi-chevron-down small opacity-75"></i>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
+        <li class="px-3 py-2">
+          <div class="d-flex align-items-center gap-2"><span class="avatar">QA</span>
+            <div class="small lh-sm"><div class="fw-semibold text-white">QA Admin</div><div class="text-white-50">qa.admin@example.com</div></div></div>
+          <span class="badge text-bg-secondary mt-2">Superadmin</span>
+        </li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item" href="#"><i class="bi bi-key"></i>Change password</a></li>
+        <li><h6 class="dropdown-header">Theme</h6></li>
+        <li><a class="dropdown-item" href="#" data-theme-choice="light"><i class="bi bi-sun"></i>Light</a></li>
+        <li><a class="dropdown-item" href="#" data-theme-choice="dark"><i class="bi bi-moon-stars"></i>Dark</a></li>
+        <li><a class="dropdown-item active" href="#" data-theme-choice="auto"><i class="bi bi-circle-half"></i>Match my device</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><button class="dropdown-item" type="button"><i class="bi bi-box-arrow-right"></i>Sign out</button></li>
+      </ul>
+    </div>
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Menu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+    </div>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto gap-xl-1"><li class="nav-item"><a class="nav-link" href="dashboard.html"><i class="bi bi-speedometer2 nav-ico"></i>Dashboard</a></li><li class="nav-item"><a class="nav-link" href="applications.html"><i class="bi bi-grid-3x3-gap nav-ico"></i>Applications</a></li><li class="nav-item dropdown"><a class="nav-link dropdown-toggle active" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-cloud nav-ico"></i>Cloud<span class="badge text-bg-warning nav-badge" title="Cloud accounts without an App ID whose open findings reach nobody">13</span></a><ul class="dropdown-menu"><li><a class="dropdown-item" href="cloud-findings.html"><i class="bi bi-bug"></i>Cloud findings<span class="item-note">311 open</span></a></li><li><a class="dropdown-item" href="cloud-accounts.html"><i class="bi bi-cloud"></i>Cloud accounts<span class="item-note">18</span></a></li><li><a class="dropdown-item" href="cloud-accounts.html"><i class="bi bi-exclamation-triangle"></i>Accounts that need an App ID<span class="badge text-bg-warning" title="">13</span></a></li><li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a Salus report</a></li></ul></li><li class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-hdd-rack nav-ico"></i>Servers<span class="badge text-bg-warning nav-badge" title="Servers without an App ID, and Qualys hosts not matched to CMDB">1</span></a><ul class="dropdown-menu"><li><a class="dropdown-item" href="server-findings.html"><i class="bi bi-bug"></i>Server findings<span class="item-note">13 open</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-hdd-stack"></i>Servers (CMDB)<span class="item-note">64</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-question-diamond"></i>Unmatched Qualys hosts<span class="item-note">none</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-exclamation-triangle"></i>Servers without an App ID<span class="badge text-bg-warning" title="">1</span></a></li><li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a Qualys report</a></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a CMDB report</a></li></ul></li><li class="nav-item"><a class="nav-link" href="teams.html"><i class="bi bi-people nav-ico"></i>Teams</a></li><li class="nav-item"><a class="nav-link" href="false-positives.html"><i class="bi bi-shield-x nav-ico"></i>False positives</a></li><li class="nav-item"><a class="nav-link" href="notifications.html"><i class="bi bi-envelope-paper nav-ico"></i>Notifications</a></li><li class="nav-item"><a class="nav-link" href="imports.html"><i class="bi bi-upload nav-ico"></i>Imports</a></li><li class="nav-item"><a class="nav-link" href="settings.html"><i class="bi bi-gear nav-ico"></i>Settings</a></li></ul>
+    </div>
+  </div>
+</nav>
+<main class="h-main">
+
+
+<div class="page-head"><div><h1 class="page-title">Cloud</h1></div><div class="page-actions"><a class="btn btn-outline-secondary btn-sm" href="#"><i class="bi bi-download me-1"></i>CSV</a><a class="btn btn-primary btn-sm" href="imports.html"><i class="bi bi-upload me-1"></i>Upload Salus report</a></div></div>
+<ul class="nav nav-underline section-tabs"><li class="nav-item"><a class="nav-link active" href="cloud-findings.html" aria-current="page">Findings<span class="tab-count">311</span></a></li><li class="nav-item"><a class="nav-link" href="cloud-accounts.html">Cloud accounts<span class="tab-count">18</span></a></li><li class="nav-item"><a class="nav-link" href="cloud-accounts.html">Need an App ID<span class="tab-count warn">13</span></a></li></ul>
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3"><strong class="me-1">311 open</strong><a class="sev-count" href="cloud-findings.html"><span class="dot sev-critical"></span>Critical <b>44</b></a><a class="sev-count" href="cloud-findings.html"><span class="dot sev-high"></span>High <b>76</b></a><a class="sev-count" href="cloud-findings.html"><span class="dot sev-medium"></span>Medium <b>117</b></a><a class="sev-count" href="cloud-findings.html"><span class="dot sev-low"></span>Low <b>74</b></a><a class="sev-count" href="#"><i class="bi bi-alarm text-danger"></i>Past SLO <b>186</b></a><a class="sev-count" href="#"><i class="bi bi-exclamation-triangle text-warning"></i>No App ID <b>114</b></a></div>
+<div class="mock-note">Cloud findings and Cloud accounts share one “Cloud” heading with tabs, matching the nav group. The nine filter drop-downs shrink to four plus “More filters”; active filters show as chips you can remove. Ticking rows reveals a dark bulk bar (try it) instead of the always-visible form under the table.</div>
+<div class="card">
+  <div class="filter-bar">
+    <input class="form-control form-control-sm search" type="search" placeholder="CVE, package, image, asset or Alert ID" aria-label="Search">
+    <select class="form-select form-select-sm" aria-label="Status"><option>Open</option><option>Remediated</option><option>Any status</option></select>
+    <select class="form-select form-select-sm" aria-label="Severity"><option>Any severity</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option><option>Info</option></select>
+    <input class="form-control form-control-sm w-auto" placeholder="App ID" aria-label="App ID">
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#more"><i class="bi bi-sliders me-1"></i>More filters <span class="badge text-bg-primary">1</span></button>
+    <button class="btn btn-sm btn-dark" type="button">Filter</button>
+  </div>
+  <div class="collapse more-filters" id="more"><div class="row g-2">
+    <div class="col-sm-6 col-lg-3"><select class="form-select form-select-sm" aria-label="Asset type"><option>Any asset type</option><option>Container Image</option><option>Deployed Image</option><option>Host</option><option>Serverless</option></select></div>
+    <div class="col-sm-6 col-lg-3"><select class="form-select form-select-sm" aria-label="Who fixes it"><option>Anyone handles it</option><option>Application team</option><option>Any resolver team</option></select></div>
+    <div class="col-sm-6 col-lg-3"><select class="form-select form-select-sm" aria-label="Counted"><option>Counted or not</option><option>Counted</option><option>Waiting for approval</option><option>Not counted</option><option>False positive</option><option>Risk accepted</option></select></div>
+    <div class="col-sm-6 col-lg-3"><select class="form-select form-select-sm" aria-label="App ID"><option>Assigned or not</option><option>Unassigned</option><option>Has an App ID</option></select></div>
+    <div class="col-sm-6 col-lg-3"><select class="form-select form-select-sm" aria-label="SLO"><option>Any SLO</option><option selected>Past SLO date</option></select></div>
+    <div class="col-sm-6 col-lg-3"><select class="form-select form-select-sm" aria-label="Last scan"><option>Any last scan</option><option>Not seen in 90+ days</option></select></div>
+  </div></div>
+  <div class="filter-chips"><span class="text-body-secondary">Filtered by</span><span class="filter-chip">Open<button type="button" aria-label="Remove">×</button></span><span class="filter-chip">Past SLO date<button type="button" aria-label="Remove">×</button></span><a class="ms-1" href="#">Clear all</a></div>
+  <div class="bulk-bar" data-bulk-bar hidden><strong><span data-bulk-count>0</span> selected</strong><button class="btn btn-light" type="button"><i class="bi bi-people me-1"></i>Hand to a team…</button><button class="btn btn-outline-light" type="button"><i class="bi bi-shield-x me-1"></i>Mark as false positive…</button><button class="btn btn-outline-light ms-auto" type="button"><i class="bi bi-download me-1"></i>CSV</button></div>
+  <div class="table-responsive"><table class="table h-table table-hover table-stack">
+<thead><tr><th class="col-check"><input class="form-check-input" type="checkbox" data-check-all="ids" aria-label="Select all"></th><th>Severity</th><th>Vulnerability</th><th>Fix</th><th>App ID</th><th>Where</th><th>SLO</th></tr></thead>
+<tbody><tr>
+  <td class="col-check"><input class="form-check-input" type="checkbox" name="ids" value="ALR-100100" aria-label="Select ALR-100100"></td>
+  <td data-label="Severity"><span class="sev sev-critical">Critical</span></td>
+  <td data-label="Vulnerability"><a class="row-link" href="cloud-finding-detail.html">CVE-2022-10788</a><div class="cell-sub">jackson-databind</div></td>
+  <td data-label="Fix"><span class="ver ver-from">2.9.10</span> <i class="bi bi-arrow-right small text-body-secondary"></i> <span class="ver ver-to">2.15.3</span></td>
+  <td data-label="App ID"><a href="app-detail.html">APP-1001</a></td>
+  
+  <td data-label="Where"><div class="cell-trunc" title="registry.example.com/sub-payments-dr/service-3:1.3">sub-payments-dr/service-3:1.3</div><div class="cell-sub cell-trunc">sub-payments-dr-pod-3</div></td>
+  <td data-label="SLO"><span class="text-overdue" title="Past SLO by 243 days"><i class="bi bi-alarm me-1"></i>17 Apr 2026</span></td>
+</tr>
+<tr>
+  <td class="col-check"><input class="form-check-input" type="checkbox" name="ids" value="ALR-100061" aria-label="Select ALR-100061"></td>
+  <td data-label="Severity"><span class="sev sev-critical">Critical</span></td>
+  <td data-label="Vulnerability"><a class="row-link" href="cloud-finding-detail.html">CVE-2025-31680</a><div class="cell-sub">busybox</div></td>
+  <td data-label="Fix"><span class="ver ver-from">1.35.0</span> <i class="bi bi-arrow-right small text-body-secondary"></i> <span class="ver ver-to">1.36.1</span></td>
+  <td data-label="App ID"><a href="app-detail.html">APP-1001</a></td>
+  
+  <td data-label="Where"><div class="cell-trunc" title="registry.example.com/payments-nonprod/service-4:1.4">payments-nonprod/service-4:1.4</div><div class="cell-sub cell-trunc">payments-nonprod-pod-4</div></td>
+  <td data-label="SLO"><span class="text-overdue" title="Past SLO by 215 days"><i class="bi bi-alarm me-1"></i>15 May 2026</span></td>
+</tr>
+<tr>
+  <td class="col-check"><input class="form-check-input" type="checkbox" name="ids" value="ALR-100118" aria-label="Select ALR-100118"></td>
+  <td data-label="Severity"><span class="sev sev-critical">Critical</span></td>
+  <td data-label="Vulnerability"><a class="row-link" href="cloud-finding-detail.html">CVE-2023-35192</a><div class="cell-sub">log4j-core</div></td>
+  <td data-label="Fix"><span class="ver ver-from">2.14.1</span> <i class="bi bi-arrow-right small text-body-secondary"></i> <span class="ver ver-to">2.17.1</span></td>
+  <td data-label="App ID"><a href="app-detail.html">APP-1002</a></td>
+  
+  <td data-label="Where"><div class="cell-trunc" title="registry.example.com/portal-prod/service-1:1.1">portal-prod/service-1:1.1</div><div class="cell-sub cell-trunc">portal-prod-pod-1</div></td>
+  <td data-label="SLO"><span class="text-overdue" title="Past SLO by 211 days"><i class="bi bi-alarm me-1"></i>19 May 2026</span></td>
+</tr>
+<tr>
+  <td class="col-check"><input class="form-check-input" type="checkbox" name="ids" value="ALR-100264" aria-label="Select ALR-100264"></td>
+  <td data-label="Severity"><span class="sev sev-critical">Critical</span></td>
+  <td data-label="Vulnerability"><a class="row-link" href="cloud-finding-detail.html">CVE-2022-49202</a><div class="cell-sub">curl</div></td>
+  <td data-label="Fix"><span class="ver ver-from">7.81.0</span> <i class="bi bi-arrow-right small text-body-secondary"></i> <span class="ver ver-to">8.5.0</span></td>
+  <td data-label="App ID"><span class="badge text-bg-warning">No App ID</span></td>
+  
+  <td data-label="Where"><div class="cell-trunc" title="registry.example.com/shared-tools/service-1:1.1">shared-tools/service-1:1.1</div><div class="cell-sub cell-trunc">shared-tools-pod-1</div></td>
+  <td data-label="SLO"><span class="text-overdue" title="Past SLO by 209 days"><i class="bi bi-alarm me-1"></i>21 May 2026</span></td>
+</tr>
+<tr>
+  <td class="col-check"><input class="form-check-input" type="checkbox" name="ids" value="ALR-100352" aria-label="Select ALR-100352"></td>
+  <td data-label="Severity"><span class="sev sev-critical">Critical</span></td>
+  <td data-label="Vulnerability"><a class="row-link" href="cloud-finding-detail.html">CVE-2024-12073</a><div class="cell-sub">glibc</div></td>
+  <td data-label="Fix"><span class="ver ver-from">2.35</span> <i class="bi bi-arrow-right small text-body-secondary"></i> <span class="ver ver-to">2.35-0ubuntu3.6</span></td>
+  <td data-label="App ID"><span class="badge text-bg-warning">No App ID</span></td>
+  
+  <td data-label="Where"><div class="cell-trunc" title="registry.example.com/sub-sandbox-eu/service-3:1.3">sub-sandbox-eu/service-3:1.3</div><div class="cell-sub cell-trunc">sub-sandbox-eu-pod-3</div></td>
+  <td data-label="SLO"><span class="text-overdue" title="Past SLO by 206 days"><i class="bi bi-alarm me-1"></i>24 May 2026</span></td>
+</tr>
+<tr>
+  <td class="col-check"><input class="form-check-input" type="checkbox" name="ids" value="ALR-100232" aria-label="Select ALR-100232"></td>
+  <td data-label="Severity"><span class="sev sev-critical">Critical</span></td>
+  <td data-label="Vulnerability"><a class="row-link" href="cloud-finding-detail.html">CVE-2023-40921</a><div class="cell-sub">glibc</div></td>
+  <td data-label="Fix"><span class="ver ver-from">2.35</span> <i class="bi bi-arrow-right small text-body-secondary"></i> <span class="ver ver-to">2.35-0ubuntu3.6</span></td>
+  <td data-label="App ID"><a href="app-detail.html">APP-1004</a></td>
+  
+  <td data-label="Where"><div class="cell-trunc" title="registry.example.com/sub-analytics-prod/service-2:1.2">sub-analytics-prod/service-2:1.2</div><div class="cell-sub cell-trunc">sub-analytics-prod-pod-2</div></td>
+  <td data-label="SLO"><span class="text-overdue" title="Past SLO by 196 days"><i class="bi bi-alarm me-1"></i>3 Jun 2026</span></td>
+</tr>
+<tr>
+  <td class="col-check"><input class="form-check-input" type="checkbox" name="ids" value="ALR-100128" aria-label="Select ALR-100128"></td>
+  <td data-label="Severity"><span class="sev sev-critical">Critical</span></td>
+  <td data-label="Vulnerability"><a class="row-link" href="cloud-finding-detail.html">CVE-2024-42193</a><div class="cell-sub">openssl</div></td>
+  <td data-label="Fix"><span class="ver ver-from">3.0.2</span> <i class="bi bi-arrow-right small text-body-secondary"></i> <span class="ver ver-to">3.0.13</span></td>
+  <td data-label="App ID"><a href="app-detail.html">APP-1002</a></td>
+  
+  <td data-label="Where"><div class="cell-trunc" title="registry.example.com/portal-prod/service-2:1.2">portal-prod/service-2:1.2</div><div class="cell-sub cell-trunc">portal-prod-pod-2</div></td>
+  <td data-label="SLO"><span class="text-overdue" title="Past SLO by 196 days"><i class="bi bi-alarm me-1"></i>3 Jun 2026</span></td>
+</tr>
+<tr>
+  <td class="col-check"><input class="form-check-input" type="checkbox" name="ids" value="ALR-100067" aria-label="Select ALR-100067"></td>
+  <td data-label="Severity"><span class="sev sev-critical">Critical</span></td>
+  <td data-label="Vulnerability"><a class="row-link" href="cloud-finding-detail.html">CVE-2025-5419</a><div class="cell-sub">curl</div></td>
+  <td data-label="Fix"><span class="ver ver-from">7.81.0</span> <i class="bi bi-arrow-right small text-body-secondary"></i> <span class="ver ver-to">8.5.0</span></td>
+  <td data-label="App ID"><span class="badge text-bg-warning">No App ID</span></td>
+  
+  <td data-label="Where"><div class="cell-trunc" title="registry.example.com/payments-nonprod/service-4:1.4">payments-nonprod/service-4:1.4</div><div class="cell-sub cell-trunc">payments-nonprod-pod-4</div></td>
+  <td data-label="SLO"><span class="text-overdue" title="Past SLO by 195 days"><i class="bi bi-alarm me-1"></i>4 Jun 2026</span></td>
+</tr>
+<tr>
+  <td class="col-check"><input class="form-check-input" type="checkbox" name="ids" value="ALR-100190" aria-label="Select ALR-100190"></td>
+  <td data-label="Severity"><span class="sev sev-critical">Critical</span></td>
+  <td data-label="Vulnerability"><a class="row-link" href="cloud-finding-detail.html">CVE-2024-24207</a><div class="cell-sub">busybox</div></td>
+  <td data-label="Fix"><span class="ver ver-from">1.35.0</span> <i class="bi bi-arrow-right small text-body-secondary"></i> <span class="ver ver-to">1.36.1</span></td>
+  <td data-label="App ID"><a href="app-detail.html">APP-1002</a></td>
+  
+  <td data-label="Where"><div class="cell-trunc" title="registry.example.com/sub-portal-uat/service-4:1.4">sub-portal-uat/service-4:1.4</div><div class="cell-sub cell-trunc">sub-portal-uat-pod-4</div></td>
+  <td data-label="SLO"><span class="text-overdue" title="Past SLO by 183 days"><i class="bi bi-alarm me-1"></i>16 Jun 2026</span></td>
+</tr>
+<tr>
+  <td class="col-check"><input class="form-check-input" type="checkbox" name="ids" value="ALR-100113" aria-label="Select ALR-100113"></td>
+  <td data-label="Severity"><span class="sev sev-critical">Critical</span></td>
+  <td data-label="Vulnerability"><a class="row-link" href="cloud-finding-detail.html">CVE-2022-47818</a><div class="cell-sub">busybox</div></td>
+  <td data-label="Fix"><span class="ver ver-from">1.35.0</span> <i class="bi bi-arrow-right small text-body-secondary"></i> <span class="ver ver-to">1.36.1</span></td>
+  <td data-label="App ID"><a href="app-detail.html">APP-1002</a></td>
+  
+  <td data-label="Where"><div class="cell-trunc" title="registry.example.com/portal-prod/service-1:1.1">portal-prod/service-1:1.1</div><div class="cell-sub cell-trunc">portal-prod-pod-1</div></td>
+  <td data-label="SLO"><span class="text-overdue" title="Past SLO by 182 days"><i class="bi bi-alarm me-1"></i>17 Jun 2026</span></td>
+</tr>
+<tr>
+  <td class="col-check"><input class="form-check-input" type="checkbox" name="ids" value="ALR-100174" aria-label="Select ALR-100174"></td>
+  <td data-label="Severity"><span class="sev sev-critical">Critical</span></td>
+  <td data-label="Vulnerability"><a class="row-link" href="cloud-finding-detail.html">CVE-2025-27746</a><div class="cell-sub">curl</div></td>
+  <td data-label="Fix"><span class="ver ver-from">7.81.0</span> <i class="bi bi-arrow-right small text-body-secondary"></i> <span class="ver ver-to">8.5.0</span></td>
+  <td data-label="App ID"><a href="app-detail.html">APP-1002</a></td>
+  
+  <td data-label="Where"><div class="cell-trunc" title="registry.example.com/sub-portal-uat/service-3:1.3">sub-portal-uat/service-3:1.3</div><div class="cell-sub cell-trunc">sub-portal-uat-pod-3</div></td>
+  <td data-label="SLO"><span class="text-overdue" title="Past SLO by 172 days"><i class="bi bi-alarm me-1"></i>27 Jun 2026</span></td>
+</tr>
+<tr>
+  <td class="col-check"><input class="form-check-input" type="checkbox" name="ids" value="ALR-100345" aria-label="Select ALR-100345"></td>
+  <td data-label="Severity"><span class="sev sev-critical">Critical</span></td>
+  <td data-label="Vulnerability"><a class="row-link" href="cloud-finding-detail.html">CVE-2021-24193</a><div class="cell-sub">openssl</div></td>
+  <td data-label="Fix"><span class="ver ver-from">3.0.2</span> <i class="bi bi-arrow-right small text-body-secondary"></i> <span class="ver ver-to">3.0.13</span></td>
+  <td data-label="App ID"><span class="badge text-bg-warning">No App ID</span></td>
+  
+  <td data-label="Where"><div class="cell-trunc" title="registry.example.com/sub-sandbox-eu/service-2:1.2">sub-sandbox-eu/service-2:1.2</div><div class="cell-sub cell-trunc">sub-sandbox-eu-pod-2</div></td>
+  <td data-label="SLO"><span class="text-overdue" title="Past SLO by 169 days"><i class="bi bi-alarm me-1"></i>30 Jun 2026</span></td>
+</tr></tbody></table></div>
+  <div class="list-foot"><span>Showing 1–12 of 186</span><div class="d-flex gap-2 align-items-center"><select class="form-select form-select-sm w-auto" aria-label="Rows per page"><option>25 per page</option><option>50 per page</option><option>100 per page</option></select><ul class="pagination pagination-sm"><li class="page-item disabled"><span class="page-link">&lsaquo;</span></li><li class="page-item active"><a class="page-link" href="#">1</a></li><li class="page-item"><a class="page-link" href="#">2</a></li><li class="page-item"><a class="page-link" href="#">3</a></li><li class="page-item disabled"><span class="page-link">…</span></li><li class="page-item"><a class="page-link" href="#">16</a></li><li class="page-item"><a class="page-link" href="#">&rsaquo;</a></li></ul></div></div>
+</div>
+</main>
+<div class="mock-toolbar"><a class="btn btn-sm btn-light border shadow-sm" href="index.html">All mockups</a><button class="btn btn-sm btn-light border shadow-sm" type="button" data-toggle-notes>Hide design notes</button></div>
+</body>
+</html>

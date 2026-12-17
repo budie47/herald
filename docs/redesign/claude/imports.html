@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Imports · Herald</title>
+  <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="assets/herald-redesign.css">
+  <link rel="stylesheet" href="assets/mockup-only.css">
+  <script src="assets/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+  <script src="assets/herald-redesign.js" defer></script>
+  <script src="assets/mockup-only.js" defer></script>
+</head>
+<body class="h-app ">
+
+<nav class="navbar navbar-expand-xl h-nav" data-bs-theme="dark" aria-label="Main">
+  <div class="container-fluid px-3 px-xl-4">
+    <a class="navbar-brand" href="dashboard.html"><i class="bi bi-shield-check me-1"></i>Herald</a>
+    <div class="d-flex align-items-center gap-2 order-xl-last ms-auto ms-xl-2">
+      
+    <div class="dropdown">
+      <button class="user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for QA Admin">
+        <span class="avatar">QA</span><span class="user-name d-none d-xxl-inline">QA Admin</span><i class="bi bi-chevron-down small opacity-75"></i>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
+        <li class="px-3 py-2">
+          <div class="d-flex align-items-center gap-2"><span class="avatar">QA</span>
+            <div class="small lh-sm"><div class="fw-semibold text-white">QA Admin</div><div class="text-white-50">qa.admin@example.com</div></div></div>
+          <span class="badge text-bg-secondary mt-2">Superadmin</span>
+        </li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item" href="#"><i class="bi bi-key"></i>Change password</a></li>
+        <li><h6 class="dropdown-header">Theme</h6></li>
+        <li><a class="dropdown-item" href="#" data-theme-choice="light"><i class="bi bi-sun"></i>Light</a></li>
+        <li><a class="dropdown-item" href="#" data-theme-choice="dark"><i class="bi bi-moon-stars"></i>Dark</a></li>
+        <li><a class="dropdown-item active" href="#" data-theme-choice="auto"><i class="bi bi-circle-half"></i>Match my device</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><button class="dropdown-item" type="button"><i class="bi bi-box-arrow-right"></i>Sign out</button></li>
+      </ul>
+    </div>
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Menu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+    </div>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto gap-xl-1"><li class="nav-item"><a class="nav-link" href="dashboard.html"><i class="bi bi-speedometer2 nav-ico"></i>Dashboard</a></li><li class="nav-item"><a class="nav-link" href="applications.html"><i class="bi bi-grid-3x3-gap nav-ico"></i>Applications</a></li><li class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-cloud nav-ico"></i>Cloud<span class="badge text-bg-warning nav-badge" title="Cloud accounts without an App ID whose open findings reach nobody">13</span></a><ul class="dropdown-menu"><li><a class="dropdown-item" href="cloud-findings.html"><i class="bi bi-bug"></i>Cloud findings<span class="item-note">311 open</span></a></li><li><a class="dropdown-item" href="cloud-accounts.html"><i class="bi bi-cloud"></i>Cloud accounts<span class="item-note">18</span></a></li><li><a class="dropdown-item" href="cloud-accounts.html"><i class="bi bi-exclamation-triangle"></i>Accounts that need an App ID<span class="badge text-bg-warning" title="">13</span></a></li><li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a Salus report</a></li></ul></li><li class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-hdd-rack nav-ico"></i>Servers<span class="badge text-bg-warning nav-badge" title="Servers without an App ID, and Qualys hosts not matched to CMDB">1</span></a><ul class="dropdown-menu"><li><a class="dropdown-item" href="server-findings.html"><i class="bi bi-bug"></i>Server findings<span class="item-note">13 open</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-hdd-stack"></i>Servers (CMDB)<span class="item-note">64</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-question-diamond"></i>Unmatched Qualys hosts<span class="item-note">none</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-exclamation-triangle"></i>Servers without an App ID<span class="badge text-bg-warning" title="">1</span></a></li><li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a Qualys report</a></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a CMDB report</a></li></ul></li><li class="nav-item"><a class="nav-link" href="teams.html"><i class="bi bi-people nav-ico"></i>Teams</a></li><li class="nav-item"><a class="nav-link" href="false-positives.html"><i class="bi bi-shield-x nav-ico"></i>False positives</a></li><li class="nav-item"><a class="nav-link" href="notifications.html"><i class="bi bi-envelope-paper nav-ico"></i>Notifications</a></li><li class="nav-item"><a class="nav-link active" href="imports.html" aria-current="page"><i class="bi bi-upload nav-ico"></i>Imports</a></li><li class="nav-item"><a class="nav-link" href="settings.html"><i class="bi bi-gear nav-ico"></i>Settings</a></li></ul>
+    </div>
+  </div>
+</nav>
+<main class="h-main">
+
+
+<div class="page-head"><div><h1 class="page-title">Imports</h1><div class="page-sub">Upload a report, check what will change, then apply it.</div></div><div class="page-actions"></div></div>
+<div class="row g-3 mb-3">
+  <div class="col-lg-8"><div class="card h-100"><div class="card-header"><h2 class="card-title-sm">Upload a file</h2></div><div class="card-body">
+    <div class="kind-choice mb-3">
+      <label class="kind-card"><input class="form-check-input mt-1" type="radio" name="kind" checked><i class="bi bi-cloud"></i><span><strong>Salus</strong><br><span class="text-body-secondary">Cloud findings</span></span></label>
+      <label class="kind-card"><input class="form-check-input mt-1" type="radio" name="kind"><i class="bi bi-hdd-rack"></i><span><strong>Qualys</strong><br><span class="text-body-secondary">Server findings</span></span></label>
+      <label class="kind-card"><input class="form-check-input mt-1" type="radio" name="kind"><i class="bi bi-hdd-stack"></i><span><strong>CMDB</strong><br><span class="text-body-secondary">Servers and App IDs</span></span></label>
+    </div>
+    <div class="dropzone"><i class="bi bi-file-earmark-arrow-up fs-3 d-block mb-1"></i>Choose a CSV, .xlsx or .xlsm file<div class="small">For Excel, the first worksheet is read.</div><input class="form-control form-control-sm mt-2 mx-auto w-auto" type="file" aria-label="File"></div>
+    <button class="btn btn-primary btn-sm mt-3" type="button">Upload and preview</button></div></div></div>
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header"><h2 class="card-title-sm">How it works</h2></div><div class="card-body"><ol class="steps">
+    <li><strong>Upload.</strong> Herald reads the file in the background.</li><li><strong>Preview.</strong> See what is new, updated and rejected. Nothing is live yet.</li><li><strong>Apply.</strong> Then findings, servers and App IDs change.</li></ol>
+    <p class="small text-body-secondary mb-0">One import of each kind can be open at a time.</p></div></div></div>
+</div>
+<div class="mock-note">The three kinds become choice cards with icons, so the most common mistake (uploading a Qualys file as Salus) is less likely. The Cloud and Servers nav menus link here with the kind already picked (?kind=salus).</div>
+<div class="card"><div class="card-header"><h2 class="card-title-sm">History</h2></div>
+  <div class="table-responsive"><table class="table h-table table-hover table-stack"><thead><tr><th>#</th><th>Kind</th><th>File</th><th>Status</th><th class="num">New</th><th class="num">Updated</th><th class="num">Rejected</th><th>Uploaded</th></tr></thead><tbody><tr><td data-label="#"><a class="row-link" href="#">33</a></td><td data-label="Kind"><i class="bi bi-hdd-rack me-1 text-body-secondary"></i>Qualys server findings</td><td data-label="File" class="cell-trunc">qa_p9_reopen.csv</td>
+<td data-label="Status"><span class="h-chip chip-ok">Applied</span></td><td data-label="New" class="num">—</td><td data-label="Updated" class="num">—</td><td data-label="Rejected" class="num">—</td><td data-label="Uploaded">16 Dec 2026 23:21<div class="cell-sub">qa.admin@example.com</div></td></tr><tr><td data-label="#"><a class="row-link" href="#">31</a></td><td data-label="Kind"><i class="bi bi-hdd-rack me-1 text-body-secondary"></i>Qualys server findings</td><td data-label="File" class="cell-trunc">qa_p9_later.csv</td>
+<td data-label="Status"><span class="h-chip chip-ok">Applied</span></td><td data-label="New" class="num">2</td><td data-label="Updated" class="num">—</td><td data-label="Rejected" class="num">—</td><td data-label="Uploaded">16 Dec 2026 23:21<div class="cell-sub">qa.admin@example.com</div></td></tr><tr><td data-label="#"><a class="row-link" href="#">29</a></td><td data-label="Kind"><i class="bi bi-hdd-stack me-1 text-body-secondary"></i>CMDB servers</td><td data-label="File" class="cell-trunc">qa_p9_cmdb.csv</td>
+<td data-label="Status"><span class="h-chip chip-ok">Applied</span></td><td data-label="New" class="num">1</td><td data-label="Updated" class="num">—</td><td data-label="Rejected" class="num">—</td><td data-label="Uploaded">16 Dec 2026 23:21<div class="cell-sub">qa.admin@example.com</div></td></tr><tr><td data-label="#"><a class="row-link" href="#">26</a></td><td data-label="Kind"><i class="bi bi-cloud me-1 text-body-secondary"></i>Salus cloud findings</td><td data-label="File" class="cell-trunc">qa_wh_salus.csv</td>
+<td data-label="Status"><span class="h-chip chip-ok">Applied</span></td><td data-label="New" class="num">1</td><td data-label="Updated" class="num">—</td><td data-label="Rejected" class="num">—</td><td data-label="Uploaded">16 Dec 2026 22:17<div class="cell-sub">qa.admin@example.com</div></td></tr><tr><td data-label="#"><a class="row-link" href="#">18</a></td><td data-label="Kind"><i class="bi bi-cloud me-1 text-body-secondary"></i>Salus cloud findings</td><td data-label="File" class="cell-trunc">container_scan_2026-12-02.xlsx</td>
+<td data-label="Status"><span class="h-chip chip-ok">Applied</span></td><td data-label="New" class="num">58</td><td data-label="Updated" class="num">39</td><td data-label="Rejected" class="num">—</td><td data-label="Uploaded">16 Dec 2026 21:37<div class="cell-sub">qa.admin@example.com</div></td></tr><tr><td data-label="#"><a class="row-link" href="#">17</a></td><td data-label="Kind"><i class="bi bi-cloud me-1 text-body-secondary"></i>Salus cloud findings</td><td data-label="File" class="cell-trunc">container_scan_2026-10-28.csv</td>
+<td data-label="Status"><span class="h-chip chip-ok">Applied</span></td><td data-label="New" class="num">—</td><td data-label="Updated" class="num">—</td><td data-label="Rejected" class="num text-overdue">239</td><td data-label="Uploaded">16 Dec 2026 21:37<div class="cell-sub">qa.admin@example.com</div></td></tr><tr><td data-label="#"><a class="row-link" href="#">16</a></td><td data-label="Kind"><i class="bi bi-cloud me-1 text-body-secondary"></i>Salus cloud findings</td><td data-label="File" class="cell-trunc">container_scan_2026-08-29.csv</td>
+<td data-label="Status"><span class="h-chip chip-ok">Applied</span></td><td data-label="New" class="num">291</td><td data-label="Updated" class="num">—</td><td data-label="Rejected" class="num">—</td><td data-label="Uploaded">16 Dec 2026 21:37<div class="cell-sub">qa.admin@example.com</div></td></tr></tbody></table></div>
+  <div class="list-foot"><span>Showing 7 of 33</span><div class="d-flex gap-2 align-items-center"><select class="form-select form-select-sm w-auto" aria-label="Rows per page"><option>25 per page</option><option>50 per page</option><option>100 per page</option></select><ul class="pagination pagination-sm"><li class="page-item disabled"><span class="page-link">&lsaquo;</span></li><li class="page-item active"><a class="page-link" href="#">1</a></li><li class="page-item"><a class="page-link" href="#">2</a></li><li class="page-item"><a class="page-link" href="#">&rsaquo;</a></li></ul></div></div></div>
+</main>
+<div class="mock-toolbar"><a class="btn btn-sm btn-light border shadow-sm" href="index.html">All mockups</a><button class="btn btn-sm btn-light border shadow-sm" type="button" data-toggle-notes>Hide design notes</button></div>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>False Positives &amp; Risk Acceptances · Herald</title>
+  <link rel="stylesheet" href="../../../static/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="../../../static/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="herald-redesign.css">
+  <script src="../../../static/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+  <script src="herald-redesign.js" defer></script>
+</head>
+<body class="herald-body">
+  <nav class="navbar navbar-expand-xl navbar-dark herald-navbar">
+    <div class="container-fluid px-4">
+      <a class="herald-brand me-3" href="dashboard.html"><span class="herald-brand-icon"><i class="bi bi-shield-check"></i></span><span>Herald</span></a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link" href="dashboard.html"><i class="bi bi-speedometer2 herald-nav-icon"></i>Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link" href="applications.html"><i class="bi bi-grid-1x2 herald-nav-icon"></i>Applications</a></li>
+          <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown"><i class="bi bi-cloud herald-nav-icon"></i>Cloud <span class="badge text-bg-warning herald-nav-badge">16</span></a>
+            <ul class="dropdown-menu dropdown-menu-dark"><li><a class="dropdown-item" href="cloud-findings.html">Cloud findings</a></li><li><a class="dropdown-item" href="cloud-accounts.html">Cloud accounts</a></li></ul>
+          </li>
+          <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown"><i class="bi bi-hdd-rack herald-nav-icon"></i>Servers <span class="badge text-bg-warning herald-nav-badge">1</span></a>
+            <ul class="dropdown-menu dropdown-menu-dark"><li><a class="dropdown-item" href="server-findings.html">Server findings</a></li><li><a class="dropdown-item" href="servers.html">Servers (CMDB)</a></li></ul>
+          </li>
+          <li class="nav-item"><a class="nav-link" href="teams.html"><i class="bi bi-people herald-nav-icon"></i>Teams</a></li>
+          <li class="nav-item"><a class="nav-link active" href="false-positives.html"><i class="bi bi-shield-x herald-nav-icon"></i>False positives <span class="badge text-bg-warning herald-nav-badge">2</span></a></li>
+          <li class="nav-item"><a class="nav-link" href="notifications.html"><i class="bi bi-bell herald-nav-icon"></i>Notifications</a></li>
+        </ul>
+        <div class="d-flex align-items-center gap-1 herald-nav-utilities">
+          <a class="nav-link" href="imports.html"><i class="bi bi-cloud-arrow-up"></i>Imports <span class="badge text-bg-warning herald-nav-badge">1</span></a>
+          <a class="nav-link" href="settings.html"><i class="bi bi-gear"></i>Settings</a>
+          <span class="herald-nav-divider"></span>
+          <button class="herald-icon-btn" type="button" data-theme-toggle aria-label="Toggle theme"><i class="bi bi-moon-stars"></i></button>
+          <div class="dropdown ms-1">
+            <button class="herald-user-btn dropdown-toggle" type="button" data-bs-toggle="dropdown"><span class="herald-avatar">AR</span><span>Alex Rivera</span></button>
+            <ul class="dropdown-menu dropdown-menu-end"><li><a class="dropdown-item" href="index.html">Back to gallery</a></li></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container-fluid px-4 py-4 herald-main">
+    <div class="herald-page-header align-items-center">
+      <div>
+        <h1 class="herald-page-title">False Positives &amp; Risk Acceptances</h1>
+        <p class="small text-body-secondary mb-0 mt-1">Approved dispositions stop counting in dashboards, SLO metrics, and notification emails until their review date.</p>
+      </div>
+      <a class="btn btn-sm btn-outline-secondary" href="#"><i class="bi bi-download me-1"></i>Export approved for scanner team</a>
+    </div>
+
+    <nav class="nav nav-pills herald-subnav-pills mb-3" aria-label="Disposition status">
+      <a class="nav-link active" href="#">Waiting for approval <span class="badge text-bg-warning ms-1 tabular">2</span></a>
+      <a class="nav-link" href="#">Approved <span class="badge text-bg-secondary ms-1 tabular">3</span></a>
+      <a class="nav-link" href="#">Expiring soon <span class="badge text-bg-secondary ms-1 tabular">1</span></a>
+      <a class="nav-link" href="#">Closed / History <span class="badge text-bg-secondary ms-1 tabular">9</span></a>
+    </nav>
+
+    <form class="herald-filter-bar mb-3">
+      <div class="row g-2 align-items-center">
+        <div class="col-md-4"><div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span><input class="form-control" type="search" placeholder="#, QID, CVE, App ID, RITM or requester…"></div></div>
+        <div class="col-6 col-md-auto"><select class="form-select form-select-sm" aria-label="Type"><option>Any type</option><option>False positive</option><option>Risk accepted</option></select></div>
+        <div class="col-6 col-md-auto"><select class="form-select form-select-sm" aria-label="Source"><option>Cloud and server</option><option>Cloud</option><option>Server</option></select></div>
+        <div class="col-6 col-md-auto"><select class="form-select form-select-sm" aria-label="Scope"><option>Any scope</option><option>Selected findings</option><option>App-wide</option><option>Everywhere</option></select></div>
+        <div class="col-md-auto"><button class="btn btn-sm btn-outline-secondary" type="button">Filter</button></div>
+      </div>
+    </form>
+
+    <div class="herald-card">
+      <div class="table-responsive">
+        <table class="table table-hover herald-table tabular">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Type &amp; Source</th>
+              <th>Covers</th>
+              <th>App ID</th>
+              <th>Requested</th>
+              <th>Status</th>
+              <th>Review by</th>
+              <th class="text-end">Excluded</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a class="fw-bold mono-id text-decoration-none" href="#">#11</a></td>
+              <td><span class="chip-meta disp-fp">False positive</span><div class="small text-body-secondary mt-1">Cloud</div></td>
+              <td><span class="fw-medium">Selected findings (2)</span><div class="small text-body-secondary text-truncate-34">CVE-2022-10788 — Unused test JAR in build stage</div></td>
+              <td class="mono-id">APP-1001</td>
+              <td class="small text-nowrap">16 Dec 2026<div class="text-body-secondary">qa.user@example.com</div></td>
+              <td><span class="chip-meta chip-warning-soft">Pending</span></td>
+              <td class="text-nowrap">16 Mar 2027</td>
+              <td class="text-end text-body-secondary">—</td>
+            </tr>
+            <tr>
+              <td><a class="fw-bold mono-id text-decoration-none" href="#">#10</a></td>
+              <td><span class="chip-meta disp-ra">Risk accepted</span><div class="small text-body-secondary mt-1">Server</div></td>
+              <td><span class="fw-medium">App-wide · QID-386313</span><div class="small text-body-secondary text-truncate-34">Notepad++ Updater Hijacking · RITM0049211</div></td>
+              <td class="mono-id">APP-DEMO-0001</td>
+              <td class="small text-nowrap">15 Dec 2026<div class="text-body-secondary">qa.user@example.com</div></td>
+              <td><span class="chip-meta chip-warning-soft">Pending</span></td>
+              <td class="text-nowrap">15 Mar 2027</td>
+              <td class="text-end text-body-secondary">—</td>
+            </tr>
+            <tr>
+              <td><a class="fw-bold mono-id text-decoration-none" href="#">#4</a></td>
+              <td><span class="chip-meta disp-ra">Risk accepted</span><div class="small text-body-secondary mt-1">Server</div></td>
+              <td><span class="fw-medium">App-wide · QID-999091</span><div class="small text-body-secondary text-truncate-34">QA P9 AppScope Vuln</div></td>
+              <td class="mono-id">APP-DEMO-0002</td>
+              <td class="small text-nowrap">10 Dec 2026<div class="text-body-secondary">qa.user@example.com</div></td>
+              <td><span class="chip-meta">Expired</span></td>
+              <td class="text-nowrap text-danger fw-semibold">15 Dec 2026</td>
+              <td class="text-end text-body-secondary">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

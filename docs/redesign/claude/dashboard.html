@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard · Herald</title>
+  <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="assets/herald-redesign.css">
+  <link rel="stylesheet" href="assets/mockup-only.css">
+  <script src="assets/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+  <script src="assets/herald-redesign.js" defer></script>
+  <script src="assets/mockup-only.js" defer></script>
+</head>
+<body class="h-app ">
+
+<nav class="navbar navbar-expand-xl h-nav" data-bs-theme="dark" aria-label="Main">
+  <div class="container-fluid px-3 px-xl-4">
+    <a class="navbar-brand" href="dashboard.html"><i class="bi bi-shield-check me-1"></i>Herald</a>
+    <div class="d-flex align-items-center gap-2 order-xl-last ms-auto ms-xl-2">
+      
+    <div class="dropdown">
+      <button class="user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for QA Admin">
+        <span class="avatar">QA</span><span class="user-name d-none d-xxl-inline">QA Admin</span><i class="bi bi-chevron-down small opacity-75"></i>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
+        <li class="px-3 py-2">
+          <div class="d-flex align-items-center gap-2"><span class="avatar">QA</span>
+            <div class="small lh-sm"><div class="fw-semibold text-white">QA Admin</div><div class="text-white-50">qa.admin@example.com</div></div></div>
+          <span class="badge text-bg-secondary mt-2">Superadmin</span>
+        </li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item" href="#"><i class="bi bi-key"></i>Change password</a></li>
+        <li><h6 class="dropdown-header">Theme</h6></li>
+        <li><a class="dropdown-item" href="#" data-theme-choice="light"><i class="bi bi-sun"></i>Light</a></li>
+        <li><a class="dropdown-item" href="#" data-theme-choice="dark"><i class="bi bi-moon-stars"></i>Dark</a></li>
+        <li><a class="dropdown-item active" href="#" data-theme-choice="auto"><i class="bi bi-circle-half"></i>Match my device</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><button class="dropdown-item" type="button"><i class="bi bi-box-arrow-right"></i>Sign out</button></li>
+      </ul>
+    </div>
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Menu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+    </div>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto gap-xl-1"><li class="nav-item"><a class="nav-link active" href="dashboard.html" aria-current="page"><i class="bi bi-speedometer2 nav-ico"></i>Dashboard</a></li><li class="nav-item"><a class="nav-link" href="applications.html"><i class="bi bi-grid-3x3-gap nav-ico"></i>Applications</a></li><li class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-cloud nav-ico"></i>Cloud<span class="badge text-bg-warning nav-badge" title="Cloud accounts without an App ID whose open findings reach nobody">13</span></a><ul class="dropdown-menu"><li><a class="dropdown-item" href="cloud-findings.html"><i class="bi bi-bug"></i>Cloud findings<span class="item-note">311 open</span></a></li><li><a class="dropdown-item" href="cloud-accounts.html"><i class="bi bi-cloud"></i>Cloud accounts<span class="item-note">18</span></a></li><li><a class="dropdown-item" href="cloud-accounts.html"><i class="bi bi-exclamation-triangle"></i>Accounts that need an App ID<span class="badge text-bg-warning" title="">13</span></a></li><li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a Salus report</a></li></ul></li><li class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-hdd-rack nav-ico"></i>Servers<span class="badge text-bg-warning nav-badge" title="Servers without an App ID, and Qualys hosts not matched to CMDB">1</span></a><ul class="dropdown-menu"><li><a class="dropdown-item" href="server-findings.html"><i class="bi bi-bug"></i>Server findings<span class="item-note">13 open</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-hdd-stack"></i>Servers (CMDB)<span class="item-note">64</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-question-diamond"></i>Unmatched Qualys hosts<span class="item-note">none</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-exclamation-triangle"></i>Servers without an App ID<span class="badge text-bg-warning" title="">1</span></a></li><li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a Qualys report</a></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a CMDB report</a></li></ul></li><li class="nav-item"><a class="nav-link" href="teams.html"><i class="bi bi-people nav-ico"></i>Teams</a></li><li class="nav-item"><a class="nav-link" href="false-positives.html"><i class="bi bi-shield-x nav-ico"></i>False positives</a></li><li class="nav-item"><a class="nav-link" href="notifications.html"><i class="bi bi-envelope-paper nav-ico"></i>Notifications</a></li><li class="nav-item"><a class="nav-link" href="imports.html"><i class="bi bi-upload nav-ico"></i>Imports</a></li><li class="nav-item"><a class="nav-link" href="settings.html"><i class="bi bi-gear nav-ico"></i>Settings</a></li></ul>
+    </div>
+  </div>
+</nav>
+<main class="h-main">
+
+
+<div class="page-head"><div><h1 class="page-title">Dashboard</h1><div class="page-sub"><span>Counted 16 Dec 2026 23:23</span><button class="btn btn-link btn-sm p-0" type="button"><i class="bi bi-arrow-clockwise me-1"></i>Recount</button></div></div><div class="page-actions"><div class="seg-switch" role="group" aria-label="Findings source"><a class="active" href="#" aria-current="page"><i class="bi bi-cloud me-1"></i>Cloud</a><a href="#"><i class="bi bi-hdd-rack me-1"></i>Servers</a></div></div></div>
+<div class="stat-strip">
+  <a class="card stat-card" href="cloud-findings.html"><div class="stat-label">Open findings</div><div class="stat">311</div><div class="stat-note">in 6 applications</div></a>
+  <a class="card stat-card" href="cloud-findings.html"><div class="stat-label">Critical or High</div><div class="stat is-bad">120</div><div class="stat-note">39% of open</div></a>
+  <a class="card stat-card" href="cloud-findings.html"><div class="stat-label">Past SLO</div><div class="stat is-bad">186</div><div class="stat-note">Salus SLO date passed</div></a>
+  <a class="card stat-card" href="cloud-accounts.html"><div class="stat-label">Reaching nobody</div><div class="stat is-warn">114</div><div class="stat-note">open, without an App ID</div></a>
+  <a class="card stat-card" href="cloud-findings.html"><div class="stat-label">Not seen</div><div class="stat">63</div><div class="stat-note">not reported in 90+ days</div></a>
+  <a class="card stat-card" href="cloud-findings.html"><div class="stat-label">Remediated</div><div class="stat is-good">57</div><div class="stat-note">in the last 30 days</div></a>
+</div>
+<div class="mock-note">Same content as today's dashboard. Tiles keep the old app's big numbers and colour only when the number is bad or good. Severity bars use severity colours. “Reaching nobody” moves up into the tiles because it is the number an Administrator acts on.</div>
+<div class="row g-3 mb-3">
+  <div class="col-xl-5">
+    <div class="card h-100"><div class="card-header"><h2 class="card-title-sm">Open findings by severity</h2></div>
+      <div class="card-body"><div class="sev-bars"><a class="sev-bar-row" href="cloud-findings.html"><span>Critical</span><span class="sev-bar-track"><span class="sev-bar-fill sev-critical" data-width="38"></span></span><span class="sev-bar-value">44</span></a><a class="sev-bar-row" href="cloud-findings.html"><span>High</span><span class="sev-bar-track"><span class="sev-bar-fill sev-high" data-width="65"></span></span><span class="sev-bar-value">76</span></a><a class="sev-bar-row" href="cloud-findings.html"><span>Medium</span><span class="sev-bar-track"><span class="sev-bar-fill sev-medium" data-width="100"></span></span><span class="sev-bar-value">117</span></a><a class="sev-bar-row" href="cloud-findings.html"><span>Low</span><span class="sev-bar-track"><span class="sev-bar-fill sev-low" data-width="63"></span></span><span class="sev-bar-value">74</span></a><a class="sev-bar-row" href="cloud-findings.html"><span>Info</span><span class="sev-bar-track"><span class="sev-bar-fill sev-info" data-width="0"></span></span><span class="sev-bar-value">0</span></a></div>
+        <div class="callout callout-warn mt-3"><div class="callout-title">114 open findings reach nobody</div>They have no App ID, and neither does their cloud account. 42 are Critical or High. <a href="cloud-accounts.html">13 accounts need an App ID</a></div></div></div>
+  </div>
+  <div class="col-xl-7">
+    <div class="card h-100"><div class="card-header d-flex justify-content-between align-items-center"><h2 class="card-title-sm">Found and remediated per week</h2>
+      <div class="viz-legend"><span><span class="viz-key k1"></span>Found</span><span><span class="viz-key k2"></span>Remediated</span></div></div>
+      <div class="card-body"><svg class="viz-chart" viewBox="0 0 660 220" role="img" aria-label="Found and remediated per week"><line class="viz-grid" x1="34" x2="660" y1="190" y2="190"/><text class="viz-tick" x="28" y="194" text-anchor="end">0</text><line class="viz-grid" x1="34" x2="660" y1="101" y2="101"/><text class="viz-tick" x="28" y="105" text-anchor="end">25</text><line class="viz-grid" x1="34" x2="660" y1="12" y2="12"/><text class="viz-tick" x="28" y="16" text-anchor="end">50</text><text class="viz-tick" x="64" y="208" text-anchor="middle">21 Sep</text><text class="viz-tick" x="159" y="208" text-anchor="middle">5 Oct</text><rect class="viz-1" x="235" y="176" width="18" height="14" rx="2"><title>19 Oct: 4 found</title></rect><text class="viz-tick" x="255" y="208" text-anchor="middle">19 Oct</text><rect class="viz-1" x="282" y="94" width="18" height="96" rx="2"><title>26 Oct: 27 found</title></rect><text class="viz-tick" x="350" y="208" text-anchor="middle">2 Nov</text><text class="viz-tick" x="445" y="208" text-anchor="middle">16 Nov</text><rect class="viz-1" x="521" y="51" width="18" height="139" rx="2"><title>30 Nov: 39 found</title></rect><rect class="viz-2" x="541" y="12" width="18" height="178" rx="2"><title>30 Nov: 50 remediated</title></rect><text class="viz-tick" x="541" y="208" text-anchor="middle">30 Nov</text><rect class="viz-1" x="569" y="179" width="18" height="11" rx="2"><title>7 Dec: 3 found</title></rect><rect class="viz-1" x="616" y="176" width="18" height="14" rx="2"><title>14 Dec: 4 found</title></rect><rect class="viz-2" x="636" y="183" width="18" height="7" rx="2"><title>14 Dec: 2 remediated</title></rect><text class="viz-tick" x="636" y="208" text-anchor="middle">14 Dec</text></svg><details class="small mt-2"><summary>Show as a table</summary><p class="mb-0 mt-2 text-body-secondary">The same table as today.</p></details></div></div>
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card"><div class="card-header d-flex justify-content-between"><h2 class="card-title-sm">Top applications · by Critical, then High</h2><a class="card-link-sm" href="applications.html">All applications</a></div>
+      <div class="table-responsive"><table class="table h-table table-hover table-stack"><thead><tr><th>Application</th><th>Open</th><th class="num">Critical</th><th class="num">High</th><th class="num">Medium</th><th class="num">Low</th><th class="num">Past SLO</th><th class="num">Not seen</th></tr></thead><tbody><tr><td data-label="App ID"><a class="row-link" href="app-detail.html">APP-1002</a><div class="cell-sub">Customer Portal</div></td>
+<td data-label="Open by severity"><div class="mini-sev"><div class="sevbar sevbar-sm" role="img" aria-label="12 Critical, 12 High, 23 Medium, 16 Low"><span class="seg sev-critical" data-width="19.0" title="12 Critical"></span><span class="seg sev-high" data-width="19.0" title="12 High"></span><span class="seg sev-medium" data-width="36.5" title="23 Medium"></span><span class="seg sev-low" data-width="25.4" title="16 Low"></span></div><strong>63</strong></div></td>
+<td data-label="Critical" class="num">12</td><td data-label="High" class="num">12</td><td data-label="Medium" class="num">23</td><td data-label="Low" class="num">16</td>
+<td data-label="Past SLO" class="num text-overdue">34</td><td data-label="Not seen" class="num">13</td></tr><tr><td data-label="App ID"><a class="row-link" href="app-detail.html">APP-1001</a><div class="cell-sub">Payments</div></td>
+<td data-label="Open by severity"><div class="mini-sev"><div class="sevbar sevbar-sm" role="img" aria-label="8 Critical, 18 High, 36 Medium, 17 Low"><span class="seg sev-critical" data-width="10.1" title="8 Critical"></span><span class="seg sev-high" data-width="22.8" title="18 High"></span><span class="seg sev-medium" data-width="45.6" title="36 Medium"></span><span class="seg sev-low" data-width="21.5" title="17 Low"></span></div><strong>79</strong></div></td>
+<td data-label="Critical" class="num">8</td><td data-label="High" class="num">18</td><td data-label="Medium" class="num">36</td><td data-label="Low" class="num">17</td>
+<td data-label="Past SLO" class="num text-overdue">53</td><td data-label="Not seen" class="num">15</td></tr><tr><td data-label="App ID"><a class="row-link" href="app-detail.html">APP-1004</a><div class="cell-sub">—</div></td>
+<td data-label="Open by severity"><div class="mini-sev"><div class="sevbar sevbar-sm" role="img" aria-label="4 Critical, 10 High, 12 Medium, 7 Low"><span class="seg sev-critical" data-width="12.1" title="4 Critical"></span><span class="seg sev-high" data-width="30.3" title="10 High"></span><span class="seg sev-medium" data-width="36.4" title="12 Medium"></span><span class="seg sev-low" data-width="21.2" title="7 Low"></span></div><strong>33</strong></div></td>
+<td data-label="Critical" class="num">4</td><td data-label="High" class="num">10</td><td data-label="Medium" class="num">12</td><td data-label="Low" class="num">7</td>
+<td data-label="Past SLO" class="num text-overdue">22</td><td data-label="Not seen" class="num">—</td></tr><tr><td data-label="App ID"><a class="row-link" href="app-detail.html">APP10001</a><div class="cell-sub">Sample Document Portal</div></td>
+<td data-label="Open by severity"><div class="mini-sev"><div class="sevbar sevbar-sm" role="img" aria-label="0 Critical, 8 High, 0 Medium, 0 Low"><span class="seg sev-high" data-width="100.0" title="8 High"></span></div><strong>8</strong></div></td>
+<td data-label="Critical" class="num">—</td><td data-label="High" class="num">8</td><td data-label="Medium" class="num">—</td><td data-label="Low" class="num">—</td>
+<td data-label="Past SLO" class="num">—</td><td data-label="Not seen" class="num">—</td></tr><tr><td data-label="App ID"><a class="row-link" href="app-detail.html">APP-1003</a><div class="cell-sub">Data Platform</div></td>
+<td data-label="Open by severity"><div class="mini-sev"><div class="sevbar sevbar-sm" role="img" aria-label="0 Critical, 5 High, 2 Medium, 6 Low"><span class="seg sev-high" data-width="38.5" title="5 High"></span><span class="seg sev-medium" data-width="15.4" title="2 Medium"></span><span class="seg sev-low" data-width="46.2" title="6 Low"></span></div><strong>13</strong></div></td>
+<td data-label="Critical" class="num">—</td><td data-label="High" class="num">5</td><td data-label="Medium" class="num">2</td><td data-label="Low" class="num">6</td>
+<td data-label="Past SLO" class="num text-overdue">8</td><td data-label="Not seen" class="num">—</td></tr><tr><td data-label="App ID"><a class="row-link" href="app-detail.html">APP10002</a><div class="cell-sub">Sample Network Security</div></td>
+<td data-label="Open by severity"><div class="mini-sev"><div class="sevbar sevbar-sm" role="img" aria-label="0 Critical, 1 High, 0 Medium, 0 Low"><span class="seg sev-high" data-width="100.0" title="1 High"></span></div><strong>1</strong></div></td>
+<td data-label="Critical" class="num">—</td><td data-label="High" class="num">1</td><td data-label="Medium" class="num">—</td><td data-label="Low" class="num">—</td>
+<td data-label="Past SLO" class="num">—</td><td data-label="Not seen" class="num">—</td></tr></tbody></table></div></div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card"><div class="card-header d-flex justify-content-between"><h2 class="card-title-sm">Follow-ups with application teams</h2><a class="card-link-sm" href="notifications.html">All</a></div>
+      <div class="card-body"><div class="row g-2 text-center">
+        <div class="col-6"><div class="stat is-warn">1</div><div class="stat-note">Waiting for the team</div></div>
+        <div class="col-6"><div class="stat">0</div><div class="stat-note">Overdue (7+ days)</div></div>
+        <div class="col-6"><div class="stat">0</div><div class="stat-note">Responded</div></div>
+        <div class="col-6"><div class="stat">0</div><div class="stat-note">Escalated</div></div></div></div></div>
+  </div>
+</div>
+</main>
+<div class="mock-toolbar"><a class="btn btn-sm btn-light border shadow-sm" href="index.html">All mockups</a><button class="btn btn-sm btn-light border shadow-sm" type="button" data-toggle-notes>Hide design notes</button></div>
+</body>
+</html>

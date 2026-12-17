@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings · Herald</title>
+  <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="assets/herald-redesign.css">
+  <link rel="stylesheet" href="assets/mockup-only.css">
+  <script src="assets/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+  <script src="assets/herald-redesign.js" defer></script>
+  <script src="assets/mockup-only.js" defer></script>
+</head>
+<body class="h-app ">
+
+<nav class="navbar navbar-expand-xl h-nav" data-bs-theme="dark" aria-label="Main">
+  <div class="container-fluid px-3 px-xl-4">
+    <a class="navbar-brand" href="dashboard.html"><i class="bi bi-shield-check me-1"></i>Herald</a>
+    <div class="d-flex align-items-center gap-2 order-xl-last ms-auto ms-xl-2">
+      
+    <div class="dropdown">
+      <button class="user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for QA Admin">
+        <span class="avatar">QA</span><span class="user-name d-none d-xxl-inline">QA Admin</span><i class="bi bi-chevron-down small opacity-75"></i>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
+        <li class="px-3 py-2">
+          <div class="d-flex align-items-center gap-2"><span class="avatar">QA</span>
+            <div class="small lh-sm"><div class="fw-semibold text-white">QA Admin</div><div class="text-white-50">qa.admin@example.com</div></div></div>
+          <span class="badge text-bg-secondary mt-2">Superadmin</span>
+        </li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item" href="#"><i class="bi bi-key"></i>Change password</a></li>
+        <li><h6 class="dropdown-header">Theme</h6></li>
+        <li><a class="dropdown-item" href="#" data-theme-choice="light"><i class="bi bi-sun"></i>Light</a></li>
+        <li><a class="dropdown-item" href="#" data-theme-choice="dark"><i class="bi bi-moon-stars"></i>Dark</a></li>
+        <li><a class="dropdown-item active" href="#" data-theme-choice="auto"><i class="bi bi-circle-half"></i>Match my device</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><button class="dropdown-item" type="button"><i class="bi bi-box-arrow-right"></i>Sign out</button></li>
+      </ul>
+    </div>
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Menu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+    </div>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto gap-xl-1"><li class="nav-item"><a class="nav-link" href="dashboard.html"><i class="bi bi-speedometer2 nav-ico"></i>Dashboard</a></li><li class="nav-item"><a class="nav-link" href="applications.html"><i class="bi bi-grid-3x3-gap nav-ico"></i>Applications</a></li><li class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-cloud nav-ico"></i>Cloud<span class="badge text-bg-warning nav-badge" title="Cloud accounts without an App ID whose open findings reach nobody">13</span></a><ul class="dropdown-menu"><li><a class="dropdown-item" href="cloud-findings.html"><i class="bi bi-bug"></i>Cloud findings<span class="item-note">311 open</span></a></li><li><a class="dropdown-item" href="cloud-accounts.html"><i class="bi bi-cloud"></i>Cloud accounts<span class="item-note">18</span></a></li><li><a class="dropdown-item" href="cloud-accounts.html"><i class="bi bi-exclamation-triangle"></i>Accounts that need an App ID<span class="badge text-bg-warning" title="">13</span></a></li><li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a Salus report</a></li></ul></li><li class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-hdd-rack nav-ico"></i>Servers<span class="badge text-bg-warning nav-badge" title="Servers without an App ID, and Qualys hosts not matched to CMDB">1</span></a><ul class="dropdown-menu"><li><a class="dropdown-item" href="server-findings.html"><i class="bi bi-bug"></i>Server findings<span class="item-note">13 open</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-hdd-stack"></i>Servers (CMDB)<span class="item-note">64</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-question-diamond"></i>Unmatched Qualys hosts<span class="item-note">none</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-exclamation-triangle"></i>Servers without an App ID<span class="badge text-bg-warning" title="">1</span></a></li><li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a Qualys report</a></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a CMDB report</a></li></ul></li><li class="nav-item"><a class="nav-link" href="teams.html"><i class="bi bi-people nav-ico"></i>Teams</a></li><li class="nav-item"><a class="nav-link" href="false-positives.html"><i class="bi bi-shield-x nav-ico"></i>False positives</a></li><li class="nav-item"><a class="nav-link" href="notifications.html"><i class="bi bi-envelope-paper nav-ico"></i>Notifications</a></li><li class="nav-item"><a class="nav-link" href="imports.html"><i class="bi bi-upload nav-ico"></i>Imports</a></li><li class="nav-item"><a class="nav-link active" href="settings.html" aria-current="page"><i class="bi bi-gear nav-ico"></i>Settings</a></li></ul>
+    </div>
+  </div>
+</nav>
+<main class="h-main">
+
+
+<div class="page-head"><div><h1 class="page-title">Settings</h1></div><div class="page-actions"></div></div>
+<div class="row g-3">
+  <div class="col-md-3 col-xl-2"><nav class="nav flex-column settings-nav" aria-label="Settings"><div class="nav-group">General</div><a class="nav-link active" href="#"><i class="bi bi-sliders"></i>Findings policy</a><a class="nav-link" href="#"><i class="bi bi-envelope"></i>Email</a><div class="nav-group">Access</div><a class="nav-link" href="#"><i class="bi bi-person"></i>Users</a><a class="nav-link" href="#"><i class="bi bi-person-badge"></i>Roles</a><a class="nav-link" href="#"><i class="bi bi-robot"></i>Service accounts</a><div class="nav-group">Integrations</div><a class="nav-link" href="#"><i class="bi bi-broadcast"></i>Webhooks</a><div class="nav-group">Records</div><a class="nav-link" href="#"><i class="bi bi-journal-text"></i>Audit log</a></nav></div>
+  <div class="col-md-9 col-xl-8">
+    <form>
+    <div class="card mb-3"><div class="card-header"><h2 class="card-title-sm">Server finding SLO</h2></div><div class="card-body">
+      <p class="small text-body-secondary">Days after Qualys first detected it. Qualys gives no due date, so Herald uses these. Cloud findings keep the SLO date Salus gives them. Info findings have no SLO.</p>
+      <div class="slo-grid"><div><label class="form-label small d-flex align-items-center gap-2" for="slo-Critical"><span class="sev sev-critical">Critical</span></label><div class="input-group input-group-sm"><input class="form-control" id="slo-Critical" type="number" value="15"><span class="input-group-text">days</span></div></div><div><label class="form-label small d-flex align-items-center gap-2" for="slo-High"><span class="sev sev-high">High</span></label><div class="input-group input-group-sm"><input class="form-control" id="slo-High" type="number" value="30"><span class="input-group-text">days</span></div></div><div><label class="form-label small d-flex align-items-center gap-2" for="slo-Medium"><span class="sev sev-medium">Medium</span></label><div class="input-group input-group-sm"><input class="form-control" id="slo-Medium" type="number" value="90"><span class="input-group-text">days</span></div></div><div><label class="form-label small d-flex align-items-center gap-2" for="slo-Low"><span class="sev sev-low">Low</span></label><div class="input-group input-group-sm"><input class="form-control" id="slo-Low" type="number" value="180"><span class="input-group-text">days</span></div></div></div></div></div>
+    <div class="card mb-3"><div class="card-header"><h2 class="card-title-sm">Not seen and follow-ups</h2></div><div class="card-body"><div class="row g-3">
+      <div class="col-sm-6"><label class="form-label small fw-semibold" for="ns">Not seen after</label><div class="input-group input-group-sm"><input class="form-control" id="ns" type="number" value="90"><span class="input-group-text">days</span></div>
+        <div class="form-text">An open finding the scanner hasn’t reported for this long counts as Not seen.</div></div>
+      <div class="col-sm-6"><label class="form-label small fw-semibold" for="fo">Follow-up overdue after</label><div class="input-group input-group-sm"><input class="form-control" id="fo" type="number" value="7"><span class="input-group-text">days</span></div>
+        <div class="form-text">A team that hasn’t answered for this long is shown as Overdue.</div></div></div></div></div>
+    <div class="card mb-3"><div class="card-header"><h2 class="card-title-sm">Resolver teams</h2></div><div class="card-body">
+      <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="sh" checked><label class="form-check-label" for="sh">Application teams see findings handed to resolver teams</label></div>
+      <div class="form-text">On: users still see them, marked with the team that fixes them. Off: users see only what their own team must fix. Administrators and Operation always see everything.</div></div></div>
+    <div class="d-flex justify-content-end"><button class="btn btn-primary btn-sm" type="button">Save</button></div>
+    </form>
+  </div>
+</div>
+<div class="mock-note">Settings keeps its side navigation but groups the seven pages (General, Access, Integrations, Records) and puts each policy topic in its own card. SLO days sit next to their severity pill.</div>
+</main>
+<div class="mock-toolbar"><a class="btn btn-sm btn-light border shadow-sm" href="index.html">All mockups</a><button class="btn btn-sm btn-light border shadow-sm" type="button" data-toggle-notes>Hide design notes</button></div>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Herald 2 UI Redesign Proposal · Mockup Gallery</title>
+  <link rel="stylesheet" href="../../../static/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="../../../static/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="herald-redesign.css">
+  <script src="../../../static/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+  <script src="herald-redesign.js" defer></script>
+</head>
+<body class="herald-body">
+  <nav class="navbar navbar-expand-xl navbar-dark herald-navbar">
+    <div class="container-fluid px-4">
+      <a class="herald-brand" href="index.html">
+        <span class="herald-brand-icon"><i class="bi bi-shield-check"></i></span>
+        <span>Herald 2 · UI Redesign Proposal</span>
+      </a>
+      <div class="ms-auto d-flex align-items-center gap-2">
+        <a class="btn btn-sm btn-outline-light" href="nav-states.html">Nav States</a>
+        <a class="btn btn-sm btn-outline-light" href="mobile-showcase.html">Phone (390px)</a>
+        <button class="herald-icon-btn" type="button" data-theme-toggle aria-label="Toggle dark mode"><i class="bi bi-moon-stars"></i></button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container-fluid px-4 py-4 herald-main">
+    <div class="herald-hero-card mb-4">
+      <div class="herald-eyebrow mb-1">Proposal by Antigravity · Pure Bootstrap 5.3 + Local Icons · Strict CSP</div>
+      <h1 class="herald-page-title mb-2">Herald 2 UI Redesign Mockups</h1>
+      <p class="small text-body-secondary mb-0">Static HTML mockups built directly on <code class="mono-id">static/vendor/bootstrap</code> and <code class="mono-id">bootstrap-icons</code> with zero inline styles, zero inline scripts, full 390px phone responsiveness, optional dark mode toggle, and realistic live data from the Herald 2 instance.</p>
+    </div>
+
+    <div class="herald-eyebrow mb-2">Priority 1 · Navigation &amp; Mobile</div>
+    <div class="row g-3 mb-4">
+      <div class="col-md-6">
+        <a class="stat-tile h-100 accent-primary" href="nav-states.html">
+          <span class="stat-label"><i class="bi bi-menu-button-wide"></i>Navigation &amp; Header States</span>
+          <span class="fw-bold fs-6 mt-1">Grouped Navbar (Closed, Cloud/Servers/User Open, Phone 390px)</span>
+          <span class="stat-note">Restores legacy bi-shield-check logo, groups Cloud &amp; Servers with count badges, eliminates 11-item overflow.</span>
+        </a>
+      </div>
+      <div class="col-md-6">
+        <a class="stat-tile h-100 accent-primary" href="mobile-showcase.html">
+          <span class="stat-label"><i class="bi bi-phone"></i>Phone Width Showcase</span>
+          <span class="fw-bold fs-6 mt-1">390px Responsive Detail Views</span>
+          <span class="stat-note">Side-by-side 390px phone frames for Application Detail and Cloud Finding Detail.</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="herald-eyebrow mb-2">Priority 2 · The 4 Redesigned Detail Pages</div>
+    <div class="row g-3 mb-4">
+      <div class="col-md-6 col-xl-3">
+        <a class="stat-tile h-100 accent-high" href="app-detail.html">
+          <span class="stat-label">/applications/APP10001/</span>
+          <span class="fw-bold fs-6 mt-1">Application Detail</span>
+          <span class="stat-note">Hero card, 4-KPI strip, active follow-up banner, tabbed Cloud/Server findings, collapsible Add Contact, activity timeline.</span>
+        </a>
+      </div>
+      <div class="col-md-6 col-xl-3">
+        <a class="stat-tile h-100 accent-warning" href="cloud-account-detail.html">
+          <span class="stat-label">/cloud-accounts/7/</span>
+          <span class="fw-bold fs-6 mt-1">Cloud Account Detail</span>
+          <span class="stat-note">Unassigned alert banner, 3-card Assignment/Posture/App-ID breakdown, inline findings table, attributes &amp; timeline.</span>
+        </a>
+      </div>
+      <div class="col-md-6 col-xl-3">
+        <a class="stat-tile h-100 accent-critical" href="cloud-finding-detail.html">
+          <span class="stat-label">/cloud-findings/ALR-100100/</span>
+          <span class="fw-bold fs-6 mt-1">Cloud Finding Detail</span>
+          <span class="stat-note">Critical hero, Package Upgrade Spotlight (2.9.10 → 2.15.3), container layer terminal, unified Ownership/Handover &amp; SLA timeline.</span>
+        </a>
+      </div>
+      <div class="col-md-6 col-xl-3">
+        <a class="stat-tile h-100 accent-high" href="server-finding-detail.html">
+          <span class="stat-label">/server-findings/4/</span>
+          <span class="fw-bold fs-6 mt-1">Server Finding Detail</span>
+          <span class="stat-note">CISA KEV hero, QDS/TruRisk score meters, Solution callout, Threat chips, Qualys terminal output, CMDB server match.</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="herald-eyebrow mb-2">Priority 3 · Dashboard &amp; Main Pages</div>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+      <div class="col"><a class="stat-tile h-100" href="dashboard.html"><span class="stat-label">Overview</span><span class="fw-bold mt-1">Dashboard</span><span class="stat-note">Cloud/Server switcher, 6 KPIs, severity bars + coverage gaps, weekly SVG chart, top apps with severity pills.</span></a></div>
+      <div class="col"><a class="stat-tile h-100" href="applications.html"><span class="stat-label">Inventory</span><span class="fw-bold mt-1">Applications List</span><span class="stat-note">Coverage filter chips, contact readiness badges, open Cloud/Server counts.</span></a></div>
+      <div class="col"><a class="stat-tile h-100" href="cloud-findings.html"><span class="stat-label">Cloud</span><span class="fw-bold mt-1">Cloud Findings List</span><span class="stat-note">Grouped Cloud sub-nav, severity strip, streamlined filter bar + More filters drawer, bulk actions.</span></a></div>
+      <div class="col"><a class="stat-tile h-100" href="cloud-accounts.html"><span class="stat-label">Cloud</span><span class="fw-bold mt-1">Cloud Accounts List</span><span class="stat-note">Grouped Cloud sub-nav, unassigned warning banner, open finding counts &amp; quick Assign CTA.</span></a></div>
+      <div class="col"><a class="stat-tile h-100" href="server-findings.html"><span class="stat-label">Servers</span><span class="fw-bold mt-1">Server Findings List</span><span class="stat-note">Grouped Servers sub-nav, KEV &amp; QDS urgency badges, streamlined filters &amp; bulk actions.</span></a></div>
+      <div class="col"><a class="stat-tile h-100" href="servers.html"><span class="stat-label">Servers</span><span class="fw-bold mt-1">Servers (CMDB) List</span><span class="stat-note">Grouped Servers sub-nav, operational/retired pills, App ID ownership &amp; environment.</span></a></div>
+      <div class="col"><a class="stat-tile h-100" href="teams.html"><span class="stat-label">Workflow</span><span class="fw-bold mt-1">Resolver Teams</span><span class="stat-note">Teams / Routing rules / Handover history pill tabs, open server &amp; cloud counts.</span></a></div>
+      <div class="col"><a class="stat-tile h-100" href="false-positives.html"><span class="stat-label">Workflow</span><span class="fw-bold mt-1">False Positives &amp; Risk Acceptances</span><span class="stat-note">Status pill tabs with pending count, disposition badges, expiring-soon highlights.</span></a></div>
+      <div class="col"><a class="stat-tile h-100" href="notifications.html"><span class="stat-label">Workflow</span><span class="fw-bold mt-1">Notifications</span><span class="stat-note">Follow-ups / Bulk send / Batches / Sent emails tabs, status tiles, progress table.</span></a></div>
+      <div class="col"><a class="stat-tile h-100" href="imports.html"><span class="stat-label">Data Ingest</span><span class="fw-bold mt-1">Imports</span><span class="stat-note">Dropzone upload card + preview diff history table with pending highlight.</span></a></div>
+      <div class="col"><a class="stat-tile h-100" href="settings.html"><span class="stat-label">Admin</span><span class="fw-bold mt-1">Settings</span><span class="stat-note">Left sidebar navigation + structured Findings Policy card with color-coded SLO inputs.</span></a></div>
+    </div>
+  </main>
+</body>
+</html>

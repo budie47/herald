@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Applications · Herald</title>
+  <link rel="stylesheet" href="../../../static/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="../../../static/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="herald-redesign.css">
+  <script src="../../../static/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+  <script src="herald-redesign.js" defer></script>
+</head>
+<body class="herald-body">
+  <nav class="navbar navbar-expand-xl navbar-dark herald-navbar">
+    <div class="container-fluid px-4">
+      <a class="herald-brand me-3" href="dashboard.html"><span class="herald-brand-icon"><i class="bi bi-shield-check"></i></span><span>Herald</span></a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link" href="dashboard.html"><i class="bi bi-speedometer2 herald-nav-icon"></i>Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link active" href="applications.html"><i class="bi bi-grid-1x2 herald-nav-icon"></i>Applications</a></li>
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown"><i class="bi bi-cloud herald-nav-icon"></i>Cloud <span class="badge text-bg-warning herald-nav-badge">16</span></a>
+            <ul class="dropdown-menu dropdown-menu-dark">
+              <li><a class="dropdown-item" href="cloud-findings.html"><span class="dropdown-item-label"><i class="bi bi-bug"></i>Cloud findings</span><span class="text-white-50 small tabular">311</span></a></li>
+              <li><a class="dropdown-item" href="cloud-accounts.html"><span class="dropdown-item-label"><i class="bi bi-cloud-check"></i>Cloud accounts</span><span class="text-white-50 small tabular">18</span></a></li>
+            </ul>
+          </li>
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown"><i class="bi bi-hdd-rack herald-nav-icon"></i>Servers <span class="badge text-bg-warning herald-nav-badge">1</span></a>
+            <ul class="dropdown-menu dropdown-menu-dark">
+              <li><a class="dropdown-item" href="server-findings.html"><span class="dropdown-item-label"><i class="bi bi-shield-exclamation"></i>Server findings</span><span class="text-white-50 small tabular">13</span></a></li>
+              <li><a class="dropdown-item" href="servers.html"><span class="dropdown-item-label"><i class="bi bi-server"></i>Servers (CMDB)</span><span class="text-white-50 small tabular">64</span></a></li>
+            </ul>
+          </li>
+          <li class="nav-item"><a class="nav-link" href="teams.html"><i class="bi bi-people herald-nav-icon"></i>Teams</a></li>
+          <li class="nav-item"><a class="nav-link" href="false-positives.html"><i class="bi bi-shield-x herald-nav-icon"></i>False positives <span class="badge text-bg-warning herald-nav-badge">2</span></a></li>
+          <li class="nav-item"><a class="nav-link" href="notifications.html"><i class="bi bi-bell herald-nav-icon"></i>Notifications</a></li>
+        </ul>
+        <div class="d-flex align-items-center gap-1 herald-nav-utilities">
+          <a class="nav-link" href="imports.html"><i class="bi bi-cloud-arrow-up"></i>Imports <span class="badge text-bg-warning herald-nav-badge">1</span></a>
+          <a class="nav-link" href="settings.html"><i class="bi bi-gear"></i>Settings</a>
+          <span class="herald-nav-divider"></span>
+          <button class="herald-icon-btn" type="button" data-theme-toggle aria-label="Toggle theme"><i class="bi bi-moon-stars"></i></button>
+          <div class="dropdown ms-1">
+            <button class="herald-user-btn dropdown-toggle" type="button" data-bs-toggle="dropdown"><span class="herald-avatar">AR</span><span>Alex Rivera</span></button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><a class="dropdown-item" href="settings.html">Change password</a></li>
+              <li><a class="dropdown-item text-danger" href="index.html">Sign out</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container-fluid px-4 py-4 herald-main">
+    <div class="herald-page-header align-items-center">
+      <div>
+        <h1 class="herald-page-title">Applications</h1>
+        <p class="small text-body-secondary mb-0 mt-1">19 registered applications across Salus and CMDB · 14 missing support contacts.</p>
+      </div>
+      <div class="d-flex gap-2">
+        <a class="btn btn-primary btn-sm" href="app-detail.html"><i class="bi bi-plus-lg me-1"></i>Register application</a>
+      </div>
+    </div>
+
+    <!-- Quick Coverage Filter Chips -->
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <a class="btn btn-sm btn-dark" href="#">All <span class="badge text-bg-light text-dark ms-1 tabular">19</span></a>
+      <a class="btn btn-sm btn-outline-secondary" href="#">With open findings <span class="badge text-bg-danger ms-1 tabular">9</span></a>
+      <a class="btn btn-sm btn-outline-secondary" href="#">Missing support contact <span class="badge text-bg-warning ms-1 tabular">14</span></a>
+      <a class="btn btn-sm btn-outline-secondary" href="#">No contacts at all <span class="badge text-bg-secondary ms-1 tabular">13</span></a>
+    </div>
+
+    <!-- Filter Bar Card -->
+    <form class="herald-filter-bar mb-3">
+      <div class="row g-2 align-items-center">
+        <div class="col-md">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input class="form-control" type="search" placeholder="Search App ID, name, service or contact email…">
+          </div>
+        </div>
+        <div class="col-sm-6 col-md-3">
+          <select class="form-select form-select-sm" aria-label="Contacts">
+            <option>Any contacts</option>
+            <option>No contacts at all</option>
+            <option>No support team</option>
+            <option>No application owner</option>
+          </select>
+        </div>
+        <div class="col-sm-6 col-md-2">
+          <select class="form-select form-select-sm" aria-label="Source">
+            <option>Any source</option>
+            <option>Salus</option>
+            <option>CMDB</option>
+            <option>Manual</option>
+          </select>
+        </div>
+        <div class="col-md-auto d-flex gap-2">
+          <select class="form-select form-select-sm" aria-label="Per page"><option>25 / page</option><option>50 / page</option></select>
+          <button class="btn btn-sm btn-outline-secondary" type="button">Filter</button>
+        </div>
+      </div>
+    </form>
+
+    <!-- Table Card -->
+    <div class="herald-card">
+      <div class="table-responsive">
+        <table class="table table-hover herald-table tabular">
+          <thead>
+            <tr>
+              <th>App ID</th>
+              <th>Name &amp; Portfolio</th>
+              <th>Contacts</th>
+              <th class="text-end">Open cloud</th>
+              <th class="text-end">Open server</th>
+              <th class="text-end">Servers</th>
+              <th class="text-end">Accounts</th>
+              <th>Source</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a class="fw-bold mono-id text-decoration-none" href="app-detail.html">APP10001</a></td>
+              <td>
+                <div class="fw-medium">Sample Document Portal</div>
+                <div class="small text-body-secondary">Operations · Example Technology</div>
+              </td>
+              <td>
+                <span class="chip-meta chip-success-soft">Support</span>
+                <span class="chip-meta chip-success-soft">Owner</span>
+                <span class="small text-body-secondary ms-1">6</span>
+              </td>
+              <td class="text-end"><a class="sev-count-chip sev-high" href="cloud-findings.html">8</a></td>
+              <td class="text-end text-body-secondary">0</td>
+              <td class="text-end">6</td>
+              <td class="text-end">1</td>
+              <td><span class="chip-meta">Salus</span></td>
+            </tr>
+            <tr>
+              <td><a class="fw-bold mono-id text-decoration-none" href="app-detail.html">APP-1001</a></td>
+              <td>
+                <div class="fw-medium">Payments</div>
+                <div class="small text-body-secondary">Internal</div>
+              </td>
+              <td>
+                <span class="chip-meta chip-success-soft">Support</span>
+                <span class="chip-meta chip-warning-soft">No Owner</span>
+                <span class="small text-body-secondary ms-1">1</span>
+              </td>
+              <td class="text-end"><a class="sev-count-chip sev-critical" href="cloud-findings.html">79</a></td>
+              <td class="text-end text-body-secondary">0</td>
+              <td class="text-end">0</td>
+              <td class="text-end">0</td>
+              <td><span class="chip-meta">Salus</span></td>
+            </tr>
+            <tr>
+              <td><a class="fw-bold mono-id text-decoration-none" href="app-detail.html">APP-1002</a></td>
+              <td>
+                <div class="fw-medium">Customer Portal</div>
+                <div class="small text-body-secondary">Internal</div>
+              </td>
+              <td><span class="chip-meta chip-danger-soft">None</span></td>
+              <td class="text-end"><a class="sev-count-chip sev-critical" href="cloud-findings.html">63</a></td>
+              <td class="text-end text-body-secondary">0</td>
+              <td class="text-end">0</td>
+              <td class="text-end">0</td>
+              <td><span class="chip-meta">Salus</span></td>
+            </tr>
+            <tr>
+              <td><a class="fw-bold mono-id text-decoration-none" href="app-detail.html">APP-DEMO-0001</a></td>
+              <td class="text-body-secondary">—</td>
+              <td>
+                <span class="chip-meta chip-warning-soft">No Support</span>
+                <span class="small text-body-secondary ms-1">1</span>
+              </td>
+              <td class="text-end text-body-secondary">0</td>
+              <td class="text-end"><a class="sev-count-chip sev-high" href="server-findings.html">10</a></td>
+              <td class="text-end">17</td>
+              <td class="text-end">0</td>
+              <td><span class="chip-meta">CMDB</span></td>
+            </tr>
+            <tr>
+              <td><a class="fw-bold mono-id text-decoration-none" href="app-detail.html">APP10002</a></td>
+              <td>
+                <div class="fw-medium">Sample Network Security</div>
+                <div class="small text-body-secondary">Operations · Example Technology</div>
+              </td>
+              <td>
+                <span class="chip-meta chip-success-soft">Support</span>
+                <span class="chip-meta chip-warning-soft">No Owner</span>
+                <span class="small text-body-secondary ms-1">5</span>
+              </td>
+              <td class="text-end"><a class="sev-count-chip sev-high" href="cloud-findings.html">1</a></td>
+              <td class="text-end text-body-secondary">0</td>
+              <td class="text-end">0</td>
+              <td class="text-end">1</td>
+              <td><span class="chip-meta">Salus</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer d-flex justify-content-between align-items-center small text-body-secondary">
+        <span>Showing 1–5 of 19 applications</span>
+        <nav aria-label="Pagination"><ul class="pagination pagination-sm mb-0"><li class="page-item active"><a class="page-link" href="#">1</a></li><li class="page-item"><a class="page-link" href="#">2</a></li></ul></nav>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

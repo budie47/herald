@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cloud accounts · Herald</title>
+  <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="assets/herald-redesign.css">
+  <link rel="stylesheet" href="assets/mockup-only.css">
+  <script src="assets/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+  <script src="assets/herald-redesign.js" defer></script>
+  <script src="assets/mockup-only.js" defer></script>
+</head>
+<body class="h-app ">
+
+<nav class="navbar navbar-expand-xl h-nav" data-bs-theme="dark" aria-label="Main">
+  <div class="container-fluid px-3 px-xl-4">
+    <a class="navbar-brand" href="dashboard.html"><i class="bi bi-shield-check me-1"></i>Herald</a>
+    <div class="d-flex align-items-center gap-2 order-xl-last ms-auto ms-xl-2">
+      
+    <div class="dropdown">
+      <button class="user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for QA Admin">
+        <span class="avatar">QA</span><span class="user-name d-none d-xxl-inline">QA Admin</span><i class="bi bi-chevron-down small opacity-75"></i>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
+        <li class="px-3 py-2">
+          <div class="d-flex align-items-center gap-2"><span class="avatar">QA</span>
+            <div class="small lh-sm"><div class="fw-semibold text-white">QA Admin</div><div class="text-white-50">qa.admin@example.com</div></div></div>
+          <span class="badge text-bg-secondary mt-2">Superadmin</span>
+        </li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item" href="#"><i class="bi bi-key"></i>Change password</a></li>
+        <li><h6 class="dropdown-header">Theme</h6></li>
+        <li><a class="dropdown-item" href="#" data-theme-choice="light"><i class="bi bi-sun"></i>Light</a></li>
+        <li><a class="dropdown-item" href="#" data-theme-choice="dark"><i class="bi bi-moon-stars"></i>Dark</a></li>
+        <li><a class="dropdown-item active" href="#" data-theme-choice="auto"><i class="bi bi-circle-half"></i>Match my device</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><button class="dropdown-item" type="button"><i class="bi bi-box-arrow-right"></i>Sign out</button></li>
+      </ul>
+    </div>
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Menu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+    </div>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto gap-xl-1"><li class="nav-item"><a class="nav-link" href="dashboard.html"><i class="bi bi-speedometer2 nav-ico"></i>Dashboard</a></li><li class="nav-item"><a class="nav-link" href="applications.html"><i class="bi bi-grid-3x3-gap nav-ico"></i>Applications</a></li><li class="nav-item dropdown"><a class="nav-link dropdown-toggle active" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-cloud nav-ico"></i>Cloud<span class="badge text-bg-warning nav-badge" title="Cloud accounts without an App ID whose open findings reach nobody">13</span></a><ul class="dropdown-menu"><li><a class="dropdown-item" href="cloud-findings.html"><i class="bi bi-bug"></i>Cloud findings<span class="item-note">311 open</span></a></li><li><a class="dropdown-item" href="cloud-accounts.html"><i class="bi bi-cloud"></i>Cloud accounts<span class="item-note">18</span></a></li><li><a class="dropdown-item" href="cloud-accounts.html"><i class="bi bi-exclamation-triangle"></i>Accounts that need an App ID<span class="badge text-bg-warning" title="">13</span></a></li><li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a Salus report</a></li></ul></li><li class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-hdd-rack nav-ico"></i>Servers<span class="badge text-bg-warning nav-badge" title="Servers without an App ID, and Qualys hosts not matched to CMDB">1</span></a><ul class="dropdown-menu"><li><a class="dropdown-item" href="server-findings.html"><i class="bi bi-bug"></i>Server findings<span class="item-note">13 open</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-hdd-stack"></i>Servers (CMDB)<span class="item-note">64</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-question-diamond"></i>Unmatched Qualys hosts<span class="item-note">none</span></a></li><li><a class="dropdown-item" href="servers.html"><i class="bi bi-exclamation-triangle"></i>Servers without an App ID<span class="badge text-bg-warning" title="">1</span></a></li><li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a Qualys report</a></li><li><a class="dropdown-item" href="imports.html"><i class="bi bi-upload"></i>Upload a CMDB report</a></li></ul></li><li class="nav-item"><a class="nav-link" href="teams.html"><i class="bi bi-people nav-ico"></i>Teams</a></li><li class="nav-item"><a class="nav-link" href="false-positives.html"><i class="bi bi-shield-x nav-ico"></i>False positives</a></li><li class="nav-item"><a class="nav-link" href="notifications.html"><i class="bi bi-envelope-paper nav-ico"></i>Notifications</a></li><li class="nav-item"><a class="nav-link" href="imports.html"><i class="bi bi-upload nav-ico"></i>Imports</a></li><li class="nav-item"><a class="nav-link" href="settings.html"><i class="bi bi-gear nav-ico"></i>Settings</a></li></ul>
+    </div>
+  </div>
+</nav>
+<main class="h-main">
+
+
+<div class="page-head"><div><h1 class="page-title">Cloud</h1></div><div class="page-actions"><a class="btn btn-outline-secondary btn-sm" href="#"><i class="bi bi-plus-lg me-1"></i>Add cloud account</a></div></div>
+<ul class="nav nav-underline section-tabs"><li class="nav-item"><a class="nav-link" href="cloud-findings.html">Findings<span class="tab-count">311</span></a></li><li class="nav-item"><a class="nav-link active" href="cloud-accounts.html" aria-current="page">Cloud accounts<span class="tab-count">18</span></a></li><li class="nav-item"><a class="nav-link" href="cloud-accounts.html">Need an App ID<span class="tab-count warn">13</span></a></li></ul>
+<div class="callout callout-warn mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2"><div><div class="callout-title">13 accounts need an App ID</div>Their 113 open findings have no App ID of their own, so they reach nobody. 3 more accounts have no App ID but every finding carries one.</div><a class="btn btn-sm btn-warning" href="#">Show the 13</a></div>
+<div class="mock-note">A new “Reaching nobody” column ranks unassigned accounts by how much they matter: legacy-batch (22) before sub-analytics-prod (0). Today’s banner says 16 accounts, counting ones whose findings already reach a team.</div>
+<div class="card">
+  <div class="filter-bar">
+    <input class="form-control form-control-sm search" type="search" placeholder="Account ID, name or App ID" aria-label="Search">
+    <select class="form-select form-select-sm" aria-label="Assigned"><option>Assigned or not</option><option>No App ID</option><option>Needs an App ID</option><option>Has an App ID</option></select>
+    <select class="form-select form-select-sm" aria-label="Provider"><option>Any provider</option><option>AWS</option><option>Azure</option><option>Google Cloud</option><option>Other</option></select>
+    <button class="btn btn-sm btn-dark" type="button">Filter</button>
+  </div>
+  <div class="table-responsive"><table class="table h-table table-hover table-stack">
+    <thead><tr><th>Account</th><th>Environment</th><th>App ID</th><th class="num">Open findings</th><th class="num">Reaching nobody</th><th></th></tr></thead><tbody><tr><td data-label="Account"><i class="bi bi-amazon me-2 text-body-secondary" title="AWS"></i><a class="row-link" href="cloud-account-detail.html">payments-prod</a><div class="cell-sub font-monospace">AWS · 012345678901</div></td>
+<td data-label="Environment">—</td>
+<td data-label="App ID"><span class="badge text-bg-warning">No App ID</span></td>
+<td data-label="Open findings" class="num">17</td>
+<td data-label="Reaching nobody" class="num"><span class="text-overdue">8</span></td>
+<td data-label="" class="text-end"><a class="btn btn-sm btn-outline-primary py-0" href="cloud-account-detail.html">Assign</a></td></tr><tr><td data-label="Account"><i class="bi bi-amazon me-2 text-body-secondary" title="AWS"></i><a class="row-link" href="cloud-account-detail.html">payments-nonprod</a><div class="cell-sub font-monospace">AWS · 012345678902</div></td>
+<td data-label="Environment">—</td>
+<td data-label="App ID"><span class="badge text-bg-warning">No App ID</span></td>
+<td data-label="Open findings" class="num">10</td>
+<td data-label="Reaching nobody" class="num"><span class="text-overdue">4</span></td>
+<td data-label="" class="text-end"><a class="btn btn-sm btn-outline-primary py-0" href="cloud-account-detail.html">Assign</a></td></tr><tr><td data-label="Account"><i class="bi bi-amazon me-2 text-body-secondary" title="AWS"></i><a class="row-link" href="cloud-account-detail.html">network-hub</a><div class="cell-sub font-monospace">AWS · 078901234567</div></td>
+<td data-label="Environment">—</td>
+<td data-label="App ID"><span class="badge text-bg-warning">No App ID</span></td>
+<td data-label="Open findings" class="num">10</td>
+<td data-label="Reaching nobody" class="num"><span class="text-overdue">10</span></td>
+<td data-label="" class="text-end"><a class="btn btn-sm btn-outline-primary py-0" href="cloud-account-detail.html">Assign</a></td></tr><tr><td data-label="Account"><i class="bi bi-amazon me-2 text-body-secondary" title="AWS"></i><a class="row-link" href="cloud-account-detail.html">demo-svc-aws-prd-0000101</a><div class="cell-sub font-monospace">AWS · 111122223333</div></td>
+<td data-label="Environment">PRD</td>
+<td data-label="App ID"><a href="app-detail.html">APP10001</a></td>
+<td data-label="Open findings" class="num">9</td>
+<td data-label="Reaching nobody" class="num">1</td>
+<td data-label="" class="text-end"></td></tr><tr><td data-label="Account"><i class="bi bi-amazon me-2 text-body-secondary" title="AWS"></i><a class="row-link" href="cloud-account-detail.html">payments-nonprod</a><div class="cell-sub font-monospace">AWS · 12345678902</div></td>
+<td data-label="Environment">—</td>
+<td data-label="App ID"><span class="badge text-bg-warning">No App ID</span></td>
+<td data-label="Open findings" class="num">30</td>
+<td data-label="Reaching nobody" class="num"><span class="text-overdue">8</span></td>
+<td data-label="" class="text-end"><a class="btn btn-sm btn-outline-primary py-0" href="cloud-account-detail.html">Assign</a></td></tr><tr><td data-label="Account"><i class="bi bi-amazon me-2 text-body-secondary" title="AWS"></i><a class="row-link" href="cloud-account-detail.html">portal-prod</a><div class="cell-sub font-monospace">AWS · 210987654321</div></td>
+<td data-label="Environment">—</td>
+<td data-label="App ID"><span class="badge text-bg-warning">No App ID</span></td>
+<td data-label="Open findings" class="num">37</td>
+<td data-label="Reaching nobody" class="num"><span class="text-overdue">1</span></td>
+<td data-label="" class="text-end"><a class="btn btn-sm btn-outline-primary py-0" href="cloud-account-detail.html">Assign</a></td></tr><tr><td data-label="Account"><i class="bi bi-amazon me-2 text-body-secondary" title="AWS"></i><a class="row-link" href="cloud-account-detail.html">data-platform-prod</a><div class="cell-sub font-monospace">AWS · 345678901234</div></td>
+<td data-label="Environment">—</td>
+<td data-label="App ID"><span class="badge text-bg-warning">No App ID</span></td>
+<td data-label="Open findings" class="num">13</td>
+<td data-label="Reaching nobody" class="num">—</td>
+<td data-label="" class="text-end"><span class="small text-body-secondary">Findings carry their own</span></td></tr><tr><td data-label="Account"><i class="bi bi-amazon me-2 text-body-secondary" title="AWS"></i><a class="row-link" href="cloud-account-detail.html">demo-svc-aws-npd-0000102</a><div class="cell-sub font-monospace">AWS · 444455556666</div></td>
+<td data-label="Environment">NPD</td>
+<td data-label="App ID"><a href="app-detail.html">APP10002</a></td>
+<td data-label="Open findings" class="num">1</td>
+<td data-label="Reaching nobody" class="num">—</td>
+<td data-label="" class="text-end"></td></tr><tr><td data-label="Account"><i class="bi bi-amazon me-2 text-body-secondary" title="AWS"></i><a class="row-link" href="cloud-account-detail.html">legacy-batch</a><div class="cell-sub font-monospace">AWS · 567890123456</div></td>
+<td data-label="Environment">—</td>
+<td data-label="App ID"><span class="badge text-bg-warning">No App ID</span></td>
+<td data-label="Open findings" class="num">22</td>
+<td data-label="Reaching nobody" class="num"><span class="text-overdue">22</span></td>
+<td data-label="" class="text-end"><a class="btn btn-sm btn-outline-primary py-0" href="cloud-account-detail.html">Assign</a></td></tr><tr><td data-label="Account"><i class="bi bi-microsoft me-2 text-body-secondary" title="Azure"></i><a class="row-link" href="cloud-account-detail.html">sub-payments-dr</a><div class="cell-sub font-monospace">Azure · 7c1e9a52-…-1a2b3c4d5e01</div></td>
+<td data-label="Environment">—</td>
+<td data-label="App ID"><span class="badge text-bg-warning">No App ID</span></td>
+<td data-label="Open findings" class="num">34</td>
+<td data-label="Reaching nobody" class="num"><span class="text-overdue">7</span></td>
+<td data-label="" class="text-end"><a class="btn btn-sm btn-outline-primary py-0" href="cloud-account-detail.html">Assign</a></td></tr><tr><td data-label="Account"><i class="bi bi-microsoft me-2 text-body-secondary" title="Azure"></i><a class="row-link" href="cloud-account-detail.html">sub-analytics-prod</a><div class="cell-sub font-monospace">Azure · 7c1e9a52-…-1a2b3c4d5e03</div></td>
+<td data-label="Environment">—</td>
+<td data-label="App ID"><span class="badge text-bg-warning">No App ID</span></td>
+<td data-label="Open findings" class="num">33</td>
+<td data-label="Reaching nobody" class="num">—</td>
+<td data-label="" class="text-end"><span class="small text-body-secondary">Findings carry their own</span></td></tr><tr><td data-label="Account"><i class="bi bi-microsoft me-2 text-body-secondary" title="Azure"></i><a class="row-link" href="cloud-account-detail.html">sub-sandbox-eu</a><div class="cell-sub font-monospace">Azure · 7c1e9a52-…-1a2b3c4d5e04</div></td>
+<td data-label="Environment">—</td>
+<td data-label="App ID"><span class="badge text-bg-warning">No App ID</span></td>
+<td data-label="Open findings" class="num">16</td>
+<td data-label="Reaching nobody" class="num"><span class="text-overdue">16</span></td>
+<td data-label="" class="text-end"><a class="btn btn-sm btn-outline-primary py-0" href="cloud-account-detail.html">Assign</a></td></tr></tbody></table></div>
+  <div class="list-foot"><span>Showing 12 of 18</span><div class="d-flex gap-2 align-items-center"><select class="form-select form-select-sm w-auto" aria-label="Rows per page"><option>25 per page</option><option>50 per page</option><option>100 per page</option></select><ul class="pagination pagination-sm"><li class="page-item disabled"><span class="page-link">&lsaquo;</span></li><li class="page-item active"><a class="page-link" href="#">1</a></li><li class="page-item"><a class="page-link" href="#">2</a></li><li class="page-item"><a class="page-link" href="#">&rsaquo;</a></li></ul></div></div>
+</div>
+</main>
+<div class="mock-toolbar"><a class="btn btn-sm btn-light border shadow-sm" href="index.html">All mockups</a><button class="btn btn-sm btn-light border shadow-sm" type="button" data-toggle-notes>Hide design notes</button></div>
+</body>
+</html>

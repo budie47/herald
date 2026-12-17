@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QID 386313 · DEMO-SERVER-002 · Server Finding · Herald</title>
+  <link rel="stylesheet" href="../../../static/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="../../../static/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="herald-redesign.css">
+  <script src="../../../static/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+  <script src="herald-redesign.js" defer></script>
+</head>
+<body class="herald-body">
+  <nav class="navbar navbar-expand-xl navbar-dark herald-navbar">
+    <div class="container-fluid px-4">
+      <a class="herald-brand me-3" href="dashboard.html">
+        <span class="herald-brand-icon"><i class="bi bi-shield-check"></i></span>
+        <span>Herald</span>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link" href="dashboard.html"><i class="bi bi-speedometer2 herald-nav-icon"></i>Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link" href="applications.html"><i class="bi bi-grid-1x2 herald-nav-icon"></i>Applications</a></li>
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="bi bi-cloud herald-nav-icon"></i>Cloud <span class="badge text-bg-warning herald-nav-badge">16</span>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-dark">
+              <li><a class="dropdown-item" href="cloud-findings.html"><span class="dropdown-item-label"><i class="bi bi-bug"></i>Cloud findings</span><span class="text-white-50 small tabular">311</span></a></li>
+              <li><a class="dropdown-item" href="cloud-accounts.html"><span class="dropdown-item-label"><i class="bi bi-cloud-check"></i>Cloud accounts</span><span class="text-white-50 small tabular">18</span></a></li>
+            </ul>
+          </li>
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle active" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="bi bi-hdd-rack herald-nav-icon"></i>Servers <span class="badge text-bg-warning herald-nav-badge">1</span>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-dark">
+              <li><span class="dropdown-header">Qualys &amp; CMDB Inventory</span></li>
+              <li><a class="dropdown-item active" href="server-findings.html"><span class="dropdown-item-label"><i class="bi bi-shield-exclamation"></i>Server findings</span><span class="small tabular">13</span></a></li>
+              <li><a class="dropdown-item" href="servers.html"><span class="dropdown-item-label"><i class="bi bi-server"></i>Servers (CMDB)</span><span class="text-white-50 small tabular">64</span></a></li>
+              <li><a class="dropdown-item" href="servers.html"><span class="dropdown-item-label"><i class="bi bi-exclamation-diamond text-warning"></i>Unassigned servers</span><span class="badge text-bg-warning herald-nav-badge">1</span></a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" href="imports.html"><span class="dropdown-item-label"><i class="bi bi-upload"></i>Upload Qualys / CMDB</span></a></li>
+            </ul>
+          </li>
+          <li class="nav-item"><a class="nav-link" href="teams.html"><i class="bi bi-people herald-nav-icon"></i>Teams</a></li>
+          <li class="nav-item"><a class="nav-link" href="false-positives.html"><i class="bi bi-shield-x herald-nav-icon"></i>False positives <span class="badge text-bg-warning herald-nav-badge">2</span></a></li>
+          <li class="nav-item"><a class="nav-link" href="notifications.html"><i class="bi bi-bell herald-nav-icon"></i>Notifications</a></li>
+        </ul>
+        <div class="d-flex align-items-center gap-1 herald-nav-utilities">
+          <a class="nav-link" href="imports.html"><i class="bi bi-cloud-arrow-up"></i>Imports <span class="badge text-bg-warning herald-nav-badge">1</span></a>
+          <a class="nav-link" href="settings.html"><i class="bi bi-gear"></i>Settings</a>
+          <span class="herald-nav-divider"></span>
+          <button class="herald-icon-btn" type="button" data-theme-toggle aria-label="Toggle theme"><i class="bi bi-moon-stars"></i></button>
+          <div class="dropdown ms-1">
+            <button class="herald-user-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><span class="herald-avatar">AR</span><span>Alex Rivera</span></button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><div class="px-3 py-2"><div class="fw-semibold small">Alex Rivera</div><div class="text-body-secondary small">alex.rivera@example.com</div></div></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" href="settings.html">Change password</a></li>
+              <li><a class="dropdown-item text-danger" href="index.html">Sign out</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container-fluid px-4 py-4 herald-main">
+    <!-- Severity & KEV-Accented Hero -->
+    <div class="herald-hero-card accent-high">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+        <div>
+          <div class="herald-breadcrumb"><a href="server-findings.html">Server findings</a> / <span class="mono-id">QID-386313</span></div>
+          <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+            <span class="sev-pill sev-pill-lg sev-high">High</span>
+            <span class="chip-meta chip-kev"><i class="bi bi-fire"></i>CISA KEV</span>
+            <h1 class="herald-page-title">Notepad++ Updater Hijacking Vulnerability</h1>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="chip-meta mono-id" id="qidCopy">QID-386313</span>
+            <button class="btn btn-sm btn-link text-body-secondary p-0" type="button" data-copy-target="#qidCopy" title="Copy QID"><i class="bi bi-clipboard"></i></button>
+            <span class="chip-meta">Confirmed</span>
+            <span class="chip-meta"><i class="bi bi-circle-fill text-danger small"></i>Open · 2 days</span>
+            <span class="chip-meta"><i class="bi bi-hdd-rack"></i>DEMO-HOST-0002</span>
+            <span class="chip-meta chip-warning-soft"><i class="bi bi-archive"></i>Server status: Retired</span>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-sm btn-outline-secondary" href="false-positives.html"><i class="bi bi-shield-x me-1"></i>Mark false positive / risk accepted…</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Risk & Detection Score Strip -->
+    <div class="row row-cols-2 row-cols-lg-4 g-3 mb-4">
+      <div class="col">
+        <div class="stat-tile h-100">
+          <span class="stat-label"><i class="bi bi-speedometer"></i>Qualys QDS</span>
+          <div class="d-flex align-items-baseline gap-2">
+            <span class="stat-value stat-value-sm stat-danger">95</span>
+            <span class="small text-body-secondary">/ 100 · Critical risk</span>
+          </div>
+          <div class="score-track"><div class="score-fill score-fill-high" data-width="95"></div></div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="stat-tile h-100">
+          <span class="stat-label"><i class="bi bi-activity"></i>Asset TruRisk</span>
+          <div class="d-flex align-items-baseline gap-2">
+            <span class="stat-value stat-value-sm">537</span>
+            <span class="small text-body-secondary">/ 1,000</span>
+          </div>
+          <div class="score-track"><div class="score-fill score-fill-medium" data-width="54"></div></div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="stat-tile h-100">
+          <span class="stat-label"><i class="bi bi-alarm"></i>SLO due date</span>
+          <span class="stat-value stat-value-sm">13 Jan 2027</span>
+          <span class="stat-note">28 days remaining (30d High SLO)</span>
+        </div>
+      </div>
+      <div class="col">
+        <div class="stat-tile h-100">
+          <span class="stat-label"><i class="bi bi-broadcast-pin"></i>Detections</span>
+          <span class="stat-value stat-value-sm">11</span>
+          <span class="stat-note">Qualys status: <strong>ACTIVE</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main 2-Column Layout (Vulnerability & Evidence 7 | Host, Ownership & Workflow 5) -->
+    <div class="row g-4">
+      <!-- Left: Solution, Threat, Scan Results -->
+      <div class="col-xl-7">
+        <!-- Actionable Solution Card First -->
+        <div class="herald-card mb-4">
+          <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h2 class="herald-section-title"><i class="bi bi-wrench-adjustable-circle text-success"></i>Solution &amp; Patch Availability</h2>
+            <span class="chip-meta chip-success-soft"><i class="bi bi-patch-check-fill"></i>Patch available</span>
+          </div>
+          <div class="card-body small">
+            <div class="solution-callout mb-3">
+              For more information regarding these vulnerabilities and to download the patched release, refer to
+              <a href="https://notepad-plus-plus.org/downloads/" target="_blank" rel="noopener noreferrer">Notepad++ Downloads <i class="bi bi-box-arrow-up-right"></i></a>.
+            </div>
+            <div class="kv-grid-3 kv-grid">
+              <div class="kv-item">
+                <div class="kv-label">Category</div>
+                <div class="kv-value">Local</div>
+              </div>
+              <div class="kv-item">
+                <div class="kv-label">Published</div>
+                <div class="kv-value tabular">14 Jan 2026</div>
+              </div>
+              <div class="kv-item">
+                <div class="kv-label">Patch released</div>
+                <div class="kv-value tabular">9 Dec 2025</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Threat Intelligence Card -->
+        <div class="herald-card mb-4">
+          <div class="card-header"><h2 class="herald-section-title"><i class="bi bi-shield-exclamation text-danger"></i>Threat Intelligence</h2></div>
+          <div class="card-body small">
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <span class="chip-meta chip-danger-soft"><i class="bi bi-lightning-charge-fill"></i>Easy Exploit</span>
+              <span class="chip-meta chip-danger-soft"><i class="bi bi-globe"></i>Public Exploit</span>
+              <span class="chip-meta chip-kev"><i class="bi bi-fire"></i>CISA Known Exploited Vulnerabilities</span>
+            </div>
+            <p class="mb-0">Successful exploitation of this vulnerability could lead to a security breach or affect integrity, availability, and confidentiality via hijacking of the Notepad++ updater binary.</p>
+          </div>
+        </div>
+
+        <!-- Qualys Scan Results Evidence Box -->
+        <div class="herald-card">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h2 class="herald-section-title"><i class="bi bi-terminal text-body-secondary"></i>Qualys Detection Output</h2>
+            <button class="btn btn-sm btn-outline-secondary py-0 px-2" type="button" data-copy-target="#qualysResults"><i class="bi bi-clipboard me-1"></i>Copy output</button>
+          </div>
+          <div class="card-body">
+            <pre class="evidence-box" id="qualysResults">C:\Program Files\Notepad++\notepad++.exe  Version is  8.6.5.0
+%ProgramFiles%\Notepad++\notepad++.exe  Version is  8.6.5.0</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Server/App Ownership, Resolver, Disposition, Timeline -->
+      <div class="col-xl-5">
+        <!-- Server & Ownership Card -->
+        <div class="herald-card mb-4">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h2 class="herald-section-title"><i class="bi bi-server text-primary"></i>Server &amp; Ownership</h2>
+            <span class="chip-meta chip-success-soft">Matched by IP</span>
+          </div>
+          <div class="card-body small">
+            <div class="mb-3 pb-3 border-bottom">
+              <div class="kv-label">Application</div>
+              <div class="mt-1">
+                <a class="fw-bold fs-6 mono-id text-decoration-none" href="app-detail.html">APP-DEMO-0001</a>
+              </div>
+              <div class="text-body-secondary">Inherited from matched CMDB server</div>
+            </div>
+
+            <div class="kv-grid mb-3">
+              <div class="kv-item">
+                <div class="kv-label">CMDB server</div>
+                <div class="kv-value">
+                  <a class="fw-semibold text-decoration-none" href="servers.html">DEMO-HOST-0002</a>
+                  <div><span class="badge text-bg-secondary mt-1">Retired</span> <span class="badge text-bg-light border mt-1">Staging</span></div>
+                </div>
+              </div>
+              <div class="kv-item">
+                <div class="kv-label">Qualys host</div>
+                <div class="kv-value">
+                  <span class="fw-semibold">DEMO-SERVER-002</span>
+                  <div class="text-body-secondary mono-id">ID 900000002</div>
+                </div>
+              </div>
+              <div class="kv-item">
+                <div class="kv-label">IP address</div>
+                <div class="kv-value mono-id">192.0.2.11</div>
+              </div>
+              <div class="kv-item">
+                <div class="kv-label">Ports</div>
+                <div class="kv-value text-body-secondary">— (Local check)</div>
+              </div>
+            </div>
+            <div class="pt-2 border-top">
+              <div class="kv-label">Operating system</div>
+              <div class="kv-value">Microsoft Windows Server 2019 Datacenter 10.0.17763 64-bit (Build 17763 UBR 9625)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resolver Routing Card -->
+        <div class="herald-card mb-4">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h2 class="herald-section-title"><i class="bi bi-people text-body-secondary"></i>Who Fixes It</h2>
+            <button class="btn btn-sm btn-outline-primary py-0 px-2" type="button" data-bs-toggle="collapse" data-bs-target="#srvHandover" aria-expanded="false">
+              <i class="bi bi-arrow-left-right me-1"></i>Hand over
+            </button>
+          </div>
+          <div class="card-body small">
+            <div class="fw-semibold mb-1">Application team</div>
+            <div class="text-body-secondary">No resolver team override or routing rule matched.</div>
+            <div class="collapse mt-3" id="srvHandover">
+              <form class="p-3 rounded border bg-body-tertiary">
+                <div class="mb-2">
+                  <select class="form-select form-select-sm" aria-label="Hand to">
+                    <option value="">Hand to resolver team…</option>
+                    <option>Windows Patching Team</option>
+                    <option>Endpoint Security Ops</option>
+                  </select>
+                </div>
+                <div class="mb-2"><input class="form-control form-control-sm" type="text" placeholder="Reason (required)"></div>
+                <button class="btn btn-sm btn-primary" type="button">Apply</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- Disposition Card -->
+        <div class="herald-card mb-4">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h2 class="herald-section-title"><i class="bi bi-shield-check text-body-secondary"></i>False Positive / Risk Acceptance</h2>
+            <span class="chip-meta">Counted</span>
+          </div>
+          <div class="card-body small">
+            <p class="mb-2">Currently counted. Previous risk acceptance request <a class="fw-semibold" href="false-positives.html">#3</a> was <span class="badge text-bg-danger">Rejected</span>.</p>
+            <a class="btn btn-sm btn-outline-secondary" href="false-positives.html"><i class="bi bi-shield-x me-1"></i>Submit new request…</a>
+          </div>
+        </div>
+
+        <!-- Detection Timeline -->
+        <div class="herald-card">
+          <div class="card-header"><h2 class="herald-section-title"><i class="bi bi-calendar3 text-body-secondary"></i>Detection Timeline</h2></div>
+          <div class="card-body small tabular">
+            <div class="milestone-strip mb-3">
+              <div class="milestone-box">
+                <div class="kv-label">First detected</div>
+                <div class="fw-semibold">14 Dec 2026</div>
+                <div class="text-body-secondary">16:52 UTC</div>
+              </div>
+              <div class="milestone-box">
+                <div class="kv-label">Last detected</div>
+                <div class="fw-semibold">16 Dec 2026</div>
+                <div class="text-body-secondary">04:43 UTC</div>
+              </div>
+              <div class="milestone-box">
+                <div class="kv-label">SLO due</div>
+                <div class="fw-semibold">13 Jan 2027</div>
+                <div class="text-body-secondary">30d window</div>
+              </div>
+            </div>
+            <div class="pt-2 border-top d-flex justify-content-between">
+              <span class="text-body-secondary">Latest import</span>
+              <a class="text-decoration-none fw-semibold" href="imports.html">Qualys import #33</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

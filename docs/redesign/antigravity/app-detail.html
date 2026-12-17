@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>APP10001 · Sample Document Portal · Herald</title>
+  <link rel="stylesheet" href="../../../static/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="../../../static/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="herald-redesign.css">
+  <script src="../../../static/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
+  <script src="herald-redesign.js" defer></script>
+</head>
+<body class="herald-body">
+  <nav class="navbar navbar-expand-xl navbar-dark herald-navbar">
+    <div class="container-fluid px-4">
+      <a class="herald-brand me-3" href="dashboard.html">
+        <span class="herald-brand-icon"><i class="bi bi-shield-check"></i></span>
+        <span>Herald</span>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link" href="dashboard.html"><i class="bi bi-speedometer2 herald-nav-icon"></i>Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link active" href="applications.html"><i class="bi bi-grid-1x2 herald-nav-icon"></i>Applications</a></li>
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="bi bi-cloud herald-nav-icon"></i>Cloud <span class="badge text-bg-warning herald-nav-badge">16</span>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-dark">
+              <li><span class="dropdown-header">Salus &amp; Cloud Estate</span></li>
+              <li><a class="dropdown-item" href="cloud-findings.html"><span class="dropdown-item-label"><i class="bi bi-bug"></i>Cloud findings</span><span class="text-white-50 small tabular">311</span></a></li>
+              <li><a class="dropdown-item" href="cloud-accounts.html"><span class="dropdown-item-label"><i class="bi bi-cloud-check"></i>Cloud accounts</span><span class="text-white-50 small tabular">18</span></a></li>
+              <li><a class="dropdown-item" href="cloud-accounts.html"><span class="dropdown-item-label"><i class="bi bi-cloud-slash text-warning"></i>Unassigned accounts</span><span class="badge text-bg-warning herald-nav-badge">16</span></a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" href="imports.html"><span class="dropdown-item-label"><i class="bi bi-upload"></i>Upload Salus report</span></a></li>
+            </ul>
+          </li>
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="bi bi-hdd-rack herald-nav-icon"></i>Servers <span class="badge text-bg-warning herald-nav-badge">1</span>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-dark">
+              <li><span class="dropdown-header">Qualys &amp; CMDB Inventory</span></li>
+              <li><a class="dropdown-item" href="server-findings.html"><span class="dropdown-item-label"><i class="bi bi-shield-exclamation"></i>Server findings</span><span class="text-white-50 small tabular">13</span></a></li>
+              <li><a class="dropdown-item" href="servers.html"><span class="dropdown-item-label"><i class="bi bi-server"></i>Servers (CMDB)</span><span class="text-white-50 small tabular">64</span></a></li>
+              <li><a class="dropdown-item" href="servers.html"><span class="dropdown-item-label"><i class="bi bi-exclamation-diamond text-warning"></i>Unassigned servers</span><span class="badge text-bg-warning herald-nav-badge">1</span></a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" href="imports.html"><span class="dropdown-item-label"><i class="bi bi-upload"></i>Upload Qualys / CMDB</span></a></li>
+            </ul>
+          </li>
+          <li class="nav-item"><a class="nav-link" href="teams.html"><i class="bi bi-people herald-nav-icon"></i>Teams</a></li>
+          <li class="nav-item"><a class="nav-link" href="false-positives.html"><i class="bi bi-shield-x herald-nav-icon"></i>False positives <span class="badge text-bg-warning herald-nav-badge">2</span></a></li>
+          <li class="nav-item"><a class="nav-link" href="notifications.html"><i class="bi bi-bell herald-nav-icon"></i>Notifications</a></li>
+        </ul>
+        <div class="d-flex align-items-center gap-1 herald-nav-utilities">
+          <a class="nav-link" href="imports.html"><i class="bi bi-cloud-arrow-up"></i>Imports <span class="badge text-bg-warning herald-nav-badge">1</span></a>
+          <a class="nav-link" href="settings.html"><i class="bi bi-gear"></i>Settings</a>
+          <span class="herald-nav-divider" aria-hidden="true"></span>
+          <button class="herald-icon-btn" type="button" data-theme-toggle aria-label="Toggle theme"><i class="bi bi-moon-stars"></i></button>
+          <div class="dropdown ms-1">
+            <button class="herald-user-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <span class="herald-avatar">AR</span><span>Alex Rivera</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><div class="px-3 py-2"><div class="fw-semibold small">Alex Rivera</div><div class="text-body-secondary small">alex.rivera@example.com</div><span class="badge text-bg-dark mt-1">Superadmin</span></div></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" href="settings.html"><span class="dropdown-item-label"><i class="bi bi-key"></i>Change password</span></a></li>
+              <li><a class="dropdown-item text-danger" href="index.html"><span class="dropdown-item-label"><i class="bi bi-box-arrow-right"></i>Sign out</span></a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container-fluid px-4 py-4 herald-main">
+    <!-- Hero Header Card -->
+    <div class="herald-hero-card">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+        <div>
+          <div class="herald-breadcrumb"><a href="applications.html">Applications</a> / <span class="mono-id">APP10001</span></div>
+          <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+            <span class="badge text-bg-dark fs-6 mono-id" id="appIdCopy">APP10001</span>
+            <h1 class="herald-page-title">Sample Document Portal</h1>
+            <button class="btn btn-sm btn-link text-body-secondary p-0 ms-1" type="button" data-copy-target="#appIdCopy" title="Copy App ID"><i class="bi bi-clipboard"></i></button>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="chip-meta"><i class="bi bi-cloud-download"></i>Source: Salus</span>
+            <span class="chip-meta chip-info-soft"><i class="bi bi-person-check"></i>Contacts managed in Herald</span>
+            <span class="chip-meta"><i class="bi bi-globe2"></i>Data classification: Public</span>
+            <span class="chip-meta"><i class="bi bi-diagram-3"></i>Operations · Example Technology</span>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#notifyModal">
+            <i class="bi bi-send me-1"></i>Send reminder
+          </button>
+          <a class="btn btn-outline-secondary btn-sm" href="#edit"><i class="bi bi-pencil me-1"></i>Edit</a>
+          <div class="dropdown">
+            <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More actions">
+              <i class="bi bi-three-dots"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><a class="dropdown-item" href="cloud-findings.html"><i class="bi bi-download me-2"></i>Export findings CSV</a></li>
+              <li><a class="dropdown-item" href="notifications.html"><i class="bi bi-clock-history me-2"></i>View notification log</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item text-danger" href="#delete"><i class="bi bi-trash me-2"></i>Delete application</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Posture KPI Strip -->
+    <div class="row row-cols-2 row-cols-lg-4 g-3 mb-4">
+      <div class="col">
+        <a class="stat-tile h-100 accent-high" href="cloud-findings.html">
+          <span class="stat-label"><i class="bi bi-cloud"></i>Open cloud findings</span>
+          <span class="stat-value">8</span>
+          <div class="d-flex flex-wrap gap-1 mt-2">
+            <span class="sev-pill sev-high">8 High</span>
+            <span class="chip-meta">0 Critical</span>
+          </div>
+        </a>
+      </div>
+      <div class="col">
+        <a class="stat-tile h-100 accent-success" href="server-findings.html">
+          <span class="stat-label"><i class="bi bi-hdd-rack"></i>Open server findings</span>
+          <span class="stat-value stat-success">0</span>
+          <span class="stat-note">6 active servers · all clear</span>
+        </a>
+      </div>
+      <div class="col">
+        <a class="stat-tile h-100" href="cloud-findings.html">
+          <span class="stat-label"><i class="bi bi-alarm"></i>Due soon / Past SLO</span>
+          <span class="stat-value stat-warning">4</span>
+          <span class="stat-note">4 High due 20 Dec 2026 (in 4 days)</span>
+        </a>
+      </div>
+      <div class="col">
+        <div class="stat-tile h-100">
+          <span class="stat-label"><i class="bi bi-broadcast"></i>Notification readiness</span>
+          <span class="stat-value stat-value-sm stat-success mt-2"><i class="bi bi-check-circle-fill me-1"></i>Ready</span>
+          <span class="stat-note">Support team &amp; Owner set · 6 contacts</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Follow-Up Banner (Legacy pattern upgraded for Herald 2) -->
+    <div class="herald-card accent-warning mb-4">
+      <div class="card-body py-3 d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div class="d-flex align-items-start gap-3">
+          <span class="chip-meta chip-warning-soft mt-1"><i class="bi bi-hourglass-split"></i>Waiting</span>
+          <div>
+            <div class="fw-semibold small">Cloud findings follow-up open since 16 Dec 2026 · 2 reminders sent</div>
+            <div class="small text-body-secondary">
+              To <code class="mono-id">app10001.support@example.com</code>, <code class="mono-id">technical.owner@example.com</code> · CC <code class="mono-id">app10001.cc@example.com</code>
+            </div>
+          </div>
+        </div>
+        <div class="d-flex gap-2">
+          <a class="btn btn-sm btn-outline-secondary" href="notifications.html">Open follow-up</a>
+          <button class="btn btn-sm btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#notifyModal"><i class="bi bi-send me-1"></i>Send reminder</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main 2-Column Workspace -->
+    <div class="row g-4">
+      <!-- Primary Column (Findings + Estate) -->
+      <div class="col-xl-8">
+        <!-- Findings Overview & Inline Preview -->
+        <div class="herald-card mb-4">
+          <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <ul class="nav nav-pills herald-subnav-pills" role="tablist">
+              <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="tab-cloud" data-bs-toggle="tab" data-bs-target="#pane-cloud" type="button" role="tab">
+                  <i class="bi bi-cloud me-1"></i>Cloud findings <span class="badge text-bg-danger ms-1 tabular">8</span>
+                </button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-server" data-bs-toggle="tab" data-bs-target="#pane-server" type="button" role="tab">
+                  <i class="bi bi-hdd-rack me-1"></i>Server findings <span class="badge text-bg-secondary ms-1 tabular">0</span>
+                </button>
+              </li>
+            </ul>
+            <a class="small fw-semibold text-decoration-none" href="cloud-findings.html">Open full findings list <i class="bi bi-arrow-right"></i></a>
+          </div>
+          <div class="tab-content">
+            <div class="tab-pane fade show active" id="pane-cloud" role="tabpanel">
+              <div class="px-3 py-2 border-bottom bg-body-tertiary d-flex justify-content-between align-items-center flex-wrap gap-2 small">
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                  <span class="text-body-secondary">Severity breakdown:</span>
+                  <a class="sev-count-chip sev-high" href="cloud-findings.html">8 High</a>
+                  <span class="chip-meta">0 Not counted</span>
+                </div>
+                <span class="text-body-secondary">Showing open findings for <strong class="mono-id">APP10001</strong></span>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover herald-table tabular">
+                  <thead>
+                    <tr>
+                      <th>Severity</th>
+                      <th>CVE</th>
+                      <th>Asset type</th>
+                      <th>Package</th>
+                      <th>SLO due</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><span class="sev-pill sev-high">High</span></td>
+                      <td><a class="fw-semibold mono-id text-decoration-none" href="cloud-finding-detail.html">CVE-2026-101917</a></td>
+                      <td>Serverless</td>
+                      <td><code class="mono-id">pyjwt</code></td>
+                      <td class="text-nowrap text-warning-emphasis fw-semibold">20 Dec 2026</td>
+                      <td><span class="chip-meta">Open</span></td>
+                    </tr>
+                    <tr>
+                      <td><span class="sev-pill sev-high">High</span></td>
+                      <td><a class="fw-semibold mono-id text-decoration-none" href="cloud-finding-detail.html">CVE-2026-102274</a></td>
+                      <td>Serverless</td>
+                      <td><code class="mono-id">pyjwt</code></td>
+                      <td class="text-nowrap text-warning-emphasis fw-semibold">20 Dec 2026</td>
+                      <td><span class="chip-meta">Open</span></td>
+                    </tr>
+                    <tr>
+                      <td><span class="sev-pill sev-high">High</span></td>
+                      <td><a class="fw-semibold mono-id text-decoration-none" href="cloud-finding-detail.html">CVE-2026-102275</a></td>
+                      <td>Serverless</td>
+                      <td><code class="mono-id">pyjwt</code></td>
+                      <td class="text-nowrap text-warning-emphasis fw-semibold">20 Dec 2026</td>
+                      <td><span class="chip-meta">Open</span></td>
+                    </tr>
+                    <tr>
+                      <td><span class="sev-pill sev-high">High</span></td>
+                      <td><a class="fw-semibold mono-id text-decoration-none" href="cloud-finding-detail.html">CVE-2026-21441</a></td>
+                      <td>Serverless</td>
+                      <td><code class="mono-id">urllib3</code></td>
+                      <td class="text-nowrap text-warning-emphasis fw-semibold">20 Dec 2026</td>
+                      <td><span class="chip-meta">Open</span></td>
+                    </tr>
+                    <tr>
+                      <td><span class="sev-pill sev-high">High</span></td>
+                      <td><a class="fw-semibold mono-id text-decoration-none" href="cloud-finding-detail.html">CVE-2026-109518</a></td>
+                      <td>Deployed Image</td>
+                      <td><code class="mono-id">apt</code></td>
+                      <td class="text-nowrap">13 Feb 2027</td>
+                      <td><span class="chip-meta">Open</span></td>
+                    </tr>
+                    <tr>
+                      <td><span class="sev-pill sev-high">High</span></td>
+                      <td><a class="fw-semibold mono-id text-decoration-none" href="cloud-finding-detail.html">CVE-2026-111497</a></td>
+                      <td>Deployed Image</td>
+                      <td><code class="mono-id">brotli</code></td>
+                      <td class="text-nowrap">13 Feb 2027</td>
+                      <td><span class="chip-meta">Open</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="card-footer d-flex justify-content-between align-items-center small">
+                <span class="text-body-secondary">Showing 6 of 8 open cloud findings</span>
+                <a class="fw-semibold text-decoration-none" href="cloud-findings.html">See all 8 cloud findings →</a>
+              </div>
+            </div>
+            <div class="tab-pane fade" id="pane-server" role="tabpanel">
+              <div class="p-4 text-center">
+                <i class="bi bi-check-circle text-success fs-3 d-block mb-2"></i>
+                <div class="fw-semibold mb-1">No open server findings</div>
+                <p class="small text-body-secondary mb-0">All 6 operational servers for APP10001 currently have zero open Qualys findings.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Infrastructure: Cloud Accounts & Servers -->
+        <div class="herald-card mb-4">
+          <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h2 class="herald-section-title"><i class="bi bi-cloud-check text-primary"></i>Linked Cloud Accounts <span class="badge text-bg-light border tabular">1</span></h2>
+            <a class="small text-decoration-none" href="cloud-accounts.html">All cloud accounts</a>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover herald-table tabular">
+              <thead>
+                <tr>
+                  <th>Provider</th>
+                  <th>Account ID</th>
+                  <th>Account Name</th>
+                  <th>Environment</th>
+                  <th>Assigned</th>
+                  <th class="text-end">Open findings</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="chip-meta"><i class="bi bi-cloud"></i>AWS</span></td>
+                  <td><a class="fw-semibold mono-id text-decoration-none" href="cloud-account-detail.html">111122223333</a></td>
+                  <td>demo-svc-aws-prd-0000101</td>
+                  <td><span class="badge text-bg-dark">PRD</span></td>
+                  <td class="text-body-secondary">16 Dec 2026</td>
+                  <td class="text-end fw-semibold"><a class="text-decoration-none" href="cloud-findings.html">9</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="herald-card mb-4">
+          <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h2 class="herald-section-title"><i class="bi bi-server text-primary"></i>CMDB Servers <span class="badge text-bg-light border tabular">6</span></h2>
+            <a class="small text-decoration-none" href="servers.html">View all 6 in inventory</a>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover herald-table tabular">
+              <thead>
+                <tr>
+                  <th>Server Name</th>
+                  <th>Environment</th>
+                  <th>Operating System</th>
+                  <th>IP Address</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><a class="fw-semibold text-decoration-none" href="servers.html">web01.corp.example</a></td>
+                  <td><span class="badge text-bg-dark">PRD</span></td>
+                  <td>Ubuntu 24.04</td>
+                  <td class="mono-id">192.0.2.210</td>
+                  <td><span class="chip-meta chip-success-soft">Operational</span></td>
+                </tr>
+                <tr>
+                  <td><a class="fw-semibold text-decoration-none" href="servers.html">WEB01-BARE</a></td>
+                  <td><span class="badge text-bg-dark">PRD</span></td>
+                  <td>Ubuntu 24.04</td>
+                  <td class="mono-id">192.0.2.211</td>
+                  <td><span class="chip-meta chip-success-soft">Operational</span></td>
+                </tr>
+                <tr>
+                  <td><a class="fw-semibold text-decoration-none" href="servers.html">web02.east.example</a></td>
+                  <td><span class="badge text-bg-dark">PRD</span></td>
+                  <td>Ubuntu 24.04</td>
+                  <td class="mono-id">192.0.2.212</td>
+                  <td><span class="chip-meta chip-success-soft">Operational</span></td>
+                </tr>
+                <tr>
+                  <td><a class="fw-semibold text-decoration-none" href="servers.html">web02.west.example</a></td>
+                  <td><span class="badge text-bg-dark">PRD</span></td>
+                  <td>Ubuntu 24.04</td>
+                  <td class="mono-id">192.0.2.213</td>
+                  <td><span class="chip-meta chip-success-soft">Operational</span></td>
+                </tr>
+                <tr>
+                  <td><a class="fw-semibold text-decoration-none" href="servers.html">dupci-1</a></td>
+                  <td><span class="badge text-bg-dark">PRD</span></td>
+                  <td>Ubuntu 24.04</td>
+                  <td class="mono-id">192.0.2.214</td>
+                  <td><span class="chip-meta chip-success-soft">Operational</span></td>
+                </tr>
+                <tr>
+                  <td><a class="fw-semibold text-decoration-none" href="servers.html">dupci-2</a></td>
+                  <td><span class="badge text-bg-dark">PRD</span></td>
+                  <td>Ubuntu 24.04</td>
+                  <td class="mono-id">192.0.2.215</td>
+                  <td><span class="chip-meta chip-success-soft">Operational</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Context Sidebar (Metadata, Contacts, Activity Timeline) -->
+      <div class="col-xl-4">
+        <!-- Application Metadata -->
+        <div class="herald-card mb-4">
+          <div class="card-header"><h2 class="herald-section-title"><i class="bi bi-info-circle text-body-secondary"></i>Application Details</h2></div>
+          <div class="card-body">
+            <div class="kv-grid">
+              <div class="kv-item">
+                <div class="kv-label">Business service</div>
+                <div class="kv-value text-body-secondary">—</div>
+              </div>
+              <div class="kv-item">
+                <div class="kv-label">Portfolio</div>
+                <div class="kv-value">Operations</div>
+              </div>
+              <div class="kv-item">
+                <div class="kv-label">Service area</div>
+                <div class="kv-value">Example Technology</div>
+              </div>
+              <div class="kv-item">
+                <div class="kv-label">Data classification</div>
+                <div class="kv-value">Public</div>
+              </div>
+            </div>
+            <div class="mt-3 pt-3 border-top">
+              <div class="kv-label">Notes</div>
+              <div class="kv-value text-body-secondary small">Customer-facing portal hosted on AWS PRD account 111122223333 and 6 Ubuntu web nodes.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Contacts Card (Add form tucked inside collapsible panel!) -->
+        <div class="herald-card mb-4">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h2 class="herald-section-title"><i class="bi bi-people text-body-secondary"></i>Contacts <span class="badge text-bg-light border tabular">6</span></h2>
+            <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#addContactCollapse" aria-expanded="false">
+              <i class="bi bi-person-plus me-1"></i>Add
+            </button>
+          </div>
+          <div class="card-body">
+            <div class="collapse mb-3" id="addContactCollapse">
+              <form class="p-3 rounded border bg-body-tertiary">
+                <div class="herald-eyebrow mb-2">New contact</div>
+                <div class="mb-2">
+                  <select class="form-select form-select-sm" aria-label="Role">
+                    <option>Support team</option>
+                    <option>Application owner</option>
+                    <option>Technical contact</option>
+                    <option>Group / DL</option>
+                    <option>Financial owner</option>
+                    <option>Other (CC)</option>
+                  </select>
+                </div>
+                <div class="mb-2"><input class="form-control form-control-sm" type="email" placeholder="Email address"></div>
+                <div class="mb-2"><input class="form-control form-control-sm" type="text" placeholder="Name (optional)"></div>
+                <div class="d-flex justify-content-end gap-2">
+                  <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#addContactCollapse">Cancel</button>
+                  <button class="btn btn-sm btn-primary" type="button">Save contact</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="contact-role-group">
+              <div class="herald-eyebrow mb-1">Support team <span class="text-success">· Primary To</span></div>
+              <div class="contact-row">
+                <div class="text-break">
+                  <div class="fw-medium">app10001.support@example.com</div>
+                  <div class="small text-body-secondary">APP10001 support</div>
+                </div>
+                <button class="btn btn-sm btn-link text-danger p-0" type="button" aria-label="Remove"><i class="bi bi-x-lg"></i></button>
+              </div>
+            </div>
+
+            <div class="contact-role-group">
+              <div class="herald-eyebrow mb-1">Application owner <span class="text-warning-emphasis">· Escalation</span></div>
+              <div class="contact-row">
+                <div class="text-break">
+                  <div class="fw-medium">app10001.owner@example.com</div>
+                  <div class="small text-body-secondary">APP10001 owner</div>
+                </div>
+                <button class="btn btn-sm btn-link text-danger p-0" type="button" aria-label="Remove"><i class="bi bi-x-lg"></i></button>
+              </div>
+            </div>
+
+            <div class="contact-role-group">
+              <div class="herald-eyebrow mb-1">Technical &amp; Operations</div>
+              <div class="contact-row">
+                <div class="text-break">technical.owner@example.com <span class="badge text-bg-light border">Salus</span></div>
+                <button class="btn btn-sm btn-link text-danger p-0" type="button" aria-label="Remove"><i class="bi bi-x-lg"></i></button>
+              </div>
+              <div class="contact-row">
+                <div class="text-break">portal.operations@example.com <span class="badge text-bg-light border">Salus</span></div>
+                <button class="btn btn-sm btn-link text-danger p-0" type="button" aria-label="Remove"><i class="bi bi-x-lg"></i></button>
+              </div>
+            </div>
+
+            <div class="contact-role-group">
+              <div class="herald-eyebrow mb-1">Financial &amp; Additional CC</div>
+              <div class="contact-row">
+                <div class="text-break">finance.owner@example.com <span class="badge text-bg-light border">Salus</span></div>
+                <button class="btn btn-sm btn-link text-danger p-0" type="button" aria-label="Remove"><i class="bi bi-x-lg"></i></button>
+              </div>
+              <div class="contact-row">
+                <div class="text-break">app10001.cc@example.com <span class="small text-body-secondary">(APP10001 other)</span></div>
+                <button class="btn btn-sm btn-link text-danger p-0" type="button" aria-label="Remove"><i class="bi bi-x-lg"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Activity Timeline (Legacy-style vertical timeline replacing raw code list) -->
+        <div class="herald-card">
+          <div class="card-header"><h2 class="herald-section-title"><i class="bi bi-clock-history text-body-secondary"></i>Recent Activity</h2></div>
+          <div class="card-body">
+            <div class="herald-timeline small">
+              <div class="herald-timeline-item tl-warning">
+                <div class="fw-semibold">Reminder #2 sent (Cloud findings)</div>
+                <div class="text-body-secondary">16 Dec 2026 14:10 · alex.rivera@example.com · 8 open findings</div>
+              </div>
+              <div class="herald-timeline-item tl-success">
+                <div class="fw-semibold">Cloud account 111122223333 assigned</div>
+                <div class="text-body-secondary">16 Dec 2026 11:11 · qa.admin@example.com</div>
+              </div>
+              <div class="herald-timeline-item">
+                <div class="fw-semibold">Support &amp; Owner contacts added</div>
+                <div class="text-body-secondary">16 Dec 2026 10:42 · qa.admin@example.com</div>
+              </div>
+              <div class="herald-timeline-item">
+                <div class="fw-semibold">Application created via Salus import #12</div>
+                <div class="text-body-secondary">15 Dec 2026 09:05 · system</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Clean Bootstrap Modal for Sending Reminder (replaces raw <details> disclosure) -->
+  <div class="modal fade" id="notifyModal" tabindex="-1" aria-labelledby="notifyModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h6 fw-bold" id="notifyModalLabel"><i class="bi bi-send me-2"></i>Send Cloud Findings Reminder · APP10001</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body small">
+          <div class="p-2 rounded bg-body-tertiary border mb-3">
+            <div><strong>To:</strong> app10001.support@example.com, technical.owner@example.com</div>
+            <div><strong>CC:</strong> app10001.cc@example.com</div>
+            <div class="text-body-secondary mt-1">Includes 8 open High cloud findings (4 due 20 Dec 2026).</div>
+          </div>
+          <label class="form-label fw-semibold" for="reminderRemark">Message for the team (optional)</label>
+          <textarea class="form-control form-control-sm" id="reminderRemark" rows="3" placeholder="Add context or prioritization note…"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-sm btn-primary" data-bs-dismiss="modal"><i class="bi bi-send me-1"></i>Send reminder</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
