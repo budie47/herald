@@ -756,3 +756,65 @@ def test_bulk_send_batch_controls_and_follow_up_filters(cloud_app, server_app, a
     )
     assert b"APP-1" in esc_page.content
     assert b"APP-S" not in esc_page.content
+
+
+def test_copy_list_gets_every_team_email_as_bcc_by_default(cloud_app, administrator, smtp):
+    smtp.copy_emails = "Security.Reports@example.com\nsupport@example.com"
+    smtp.save()
+    _run(services.queue(actor=administrator, source=Source.CLOUD, app_ids=["APP-1"]))
+    first = mail.outbox[0]
+    # Bcc, so the team doesn't see it; someone already on the email isn't added twice.
+    assert first.bcc == ["security.reports@example.com"] and "security.reports@example.com" not in first.cc
+    sent = FollowUp.objects.get(application=cloud_app).emails.get()
+    assert sent.bcc == ["security.reports@example.com"]
+
+    # Escalations to the owner get the copy too.
+    mail.outbox.clear()
+    _run(
+        services.queue(
+            actor=administrator, source=Source.CLOUD, app_ids=["APP-1"], escalate=True, remark="Late"
+        )
+    )
+    assert mail.outbox[0].to == ["owner@example.com"] and mail.outbox[0].bcc == [
+        "security.reports@example.com"
+    ]
+
+
+def test_copy_list_as_cc_is_visible_to_the_team(cloud_app, administrator, smtp):
+    smtp.copy_emails, smtp.copy_as = "security.reports@example.com", "cc"
+    smtp.save()
+    _run(services.queue(actor=administrator, source=Source.CLOUD, app_ids=["APP-1"]))
+    assert "security.reports@example.com" in mail.outbox[0].cc and mail.outbox[0].bcc == []
+
+
+def test_copy_list_is_set_and_checked_in_email_settings(administrator, smtp):
+    client = signed_in(administrator)
+    form = {"smtp_host": "smtp.example.com", "smtp_port": 587, "smtp_security": "none", "smtp_sender": "h@example.com",
+            "smtp_timeout": 20, "emails_per_minute": 20, "max_attachment_mb": 10, "copy_as": "bcc"}  # fmt: skip
+    response = client.post(reverse("settings:email"), {**form, "copy_emails": "a@example.com, not-an-email"})
+    assert "not-an-email isn&#x27;t an email address" in response.content.decode()
+    client.post(
+        reverse("settings:email"), {**form, "copy_emails": "A@example.com; b@example.com\na@example.com"}
+    )
+    assert SiteSettings.load().copy_email_list() == ["a@example.com", "b@example.com"]
+
+
+def test_application_page_shows_follow_up_timeline_by_source(cloud_app, administrator, smtp):
+    _run(services.queue(actor=administrator, source=Source.CLOUD, app_ids=["APP-1"], remark="Please patch"))
+    f = FollowUp.objects.get(application=cloud_app, source=Source.CLOUD)
+    client = signed_in(administrator)
+    page = client.get(reverse("applications:detail", args=["APP-1"])).content.decode()
+    assert "Support follow-up" in page and f"Follow-up #{f.pk}" in page
+    assert "Please patch" in page and "Included in the email" in page
+    # The findings tabs and the side cards switch together (herald.js) and open on cloud here.
+    assert page.count('data-source="cloud"') == 3 and page.count('data-source="server"') == 3
+    assert 'id="respond-cloud"' in page and 'id="respond-server"' not in page
+
+    # Actions on the page come back to it.
+    response = client.post(
+        reverse("notifications:remark", args=[f.pk]),
+        {"text": "Chased on Teams", "next": reverse("applications:detail", args=["APP-1"])},
+    )
+    assert response.url == reverse("applications:detail", args=["APP-1"])
+    page = client.get(reverse("applications:detail", args=["APP-1"])).content.decode()
+    assert "Chased on Teams" in page and "Internal, not emailed" in page

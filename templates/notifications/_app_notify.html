@@ -11,7 +11,7 @@
   </div>
   {% if can.notifications_send and counts.total %}
     {% if to.0 %}
-    <div class="small mt-1 text-break">To <strong>{{ to.0|join:", " }}</strong>{% if to.1 %}, cc {{ to.1|join:", " }}{% endif %}</div>
+    <div class="small mt-1 text-break">To <strong>{{ to.0|join:", " }}</strong>{% if to.1 %}, cc {{ to.1|join:", " }}{% endif %}{% if copies %}, {{ copy_as }} {{ copies|join:", " }} <span class="text-body-secondary">(Settings &gt; Email)</span>{% endif %}</div>
     <details class="mt-2">
       <summary class="small text-primary">{% if f %}Send a reminder…{% else %}Notify the team…{% endif %}</summary>
       <form method="post" action="{% url 'notifications:notify_app' app.app_id %}" class="mt-2">

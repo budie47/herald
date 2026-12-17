@@ -20,7 +20,7 @@
           </div>
           {% if e.kind == 'response' %}<div class="text-body-secondary">{{ e.responder|default:"The team" }}{% if e.responded_on %}, {{ e.responded_on|date:"j M Y" }}{% endif %}</div>{% endif %}
           {% if e.text %}<div class="mt-1 text-break white-space-pre">{{ e.text }}</div>{% if e.in_email %}<div class="text-body-secondary">(included in the email)</div>{% endif %}{% endif %}
-          {% if e.notification %}<div class="text-body-secondary">To {{ e.notification.to|join:", " }}{% if e.notification.cc %}; copy {{ e.notification.cc|join:", " }}{% endif %} · {{ e.notification.open_count }} open, {{ e.notification.attachment }}</div>{% endif %}
+          {% if e.notification %}<div class="text-body-secondary">To {{ e.notification.to|join:", " }}{% if e.notification.cc %}; copy {{ e.notification.cc|join:", " }}{% endif %}{% if e.notification.bcc %}; bcc {{ e.notification.bcc|join:", " }}{% endif %} · {{ e.notification.open_count }} open, {{ e.notification.attachment }}</div>{% endif %}
         </li>
         {% endfor %}
       </ul>
@@ -39,7 +39,7 @@
     <div class="card shadow-sm mb-3">
       <div class="card-header bg-body"><h2 class="h6 mb-0">Send a reminder</h2></div>
       <div class="card-body">
-        <p class="small text-body-secondary">Goes to {% if next_to.0 %}{{ next_to.0|join:", " }}{% else %}nobody: no contact email{% endif %}{% if next_to.1 %}, copying {{ next_to.1|join:", " }}{% endif %}, with the findings open now.</p>
+        <p class="small text-body-secondary">Goes to {% if next_to.0 %}{{ next_to.0|join:", " }}{% else %}nobody: no contact email{% endif %}{% if next_to.1 %}, copying {{ next_to.1|join:", " }}{% endif %}{% if site.copy_email_list %}, and {{ site.copy_as }} {{ site.copy_email_list|join:", " }}{% endif %}, with the findings open now.</p>
         <form method="post" action="{% url 'notifications:remind' f.pk %}">{% csrf_token %}{% include "_form_errors.html" with form=notify_form %}{{ notify_form.source }}{% include "_field.html" with field=notify_form.remark %}<button class="btn btn-primary btn-sm" type="submit" {% if not next_to.0 %}disabled{% endif %}><i class="bi bi-bell me-1"></i>Send reminder</button></form>
       </div>
     </div>

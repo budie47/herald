@@ -40,7 +40,7 @@
     <form method="post" action="{% url 'teams:notify' team.pk %}">{% csrf_token %}
       <input type="hidden" name="source" value="{{ source }}">
       {{ notify_form.remark }}
-      <p class="small text-body-secondary my-2">Goes to {% if next_to.0 %}{{ next_to.0|join:", " }}{% else %}nobody: {% if follow_up.status == 'escalated' %}no escalation email{% else %}no team email{% endif %}{% endif %}{% if next_to.1 %}, copying {{ next_to.1|join:", " }}{% endif %}.</p>
+      <p class="small text-body-secondary my-2">Goes to {% if next_to.0 %}{{ next_to.0|join:", " }}{% else %}nobody: {% if follow_up.status == 'escalated' %}no escalation email{% else %}no team email{% endif %}{% endif %}{% if next_to.1 %}, copying {{ next_to.1|join:", " }}{% endif %}{% if site.copy_email_list %}, and {{ site.copy_as }} {{ site.copy_email_list|join:", " }}{% endif %}.</p>
       <button class="btn btn-primary btn-sm" type="submit" {% if not next_to.0 or not summary.counts.total %}disabled{% endif %}><i class="bi bi-envelope me-1"></i>{% if follow_up %}Send reminder{% else %}Email the team{% endif %}</button>
       {% if follow_up and follow_up.status != 'escalated' and team.escalation_email %}<button class="btn btn-outline-danger btn-sm" type="submit" name="escalate" value="1" data-confirm="Email {{ team.escalation_email }}, the team's escalation contact?">Escalate</button>{% endif %}
     </form>

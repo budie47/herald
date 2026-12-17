@@ -1,0 +1,43 @@
+{# The follow-up forms of one source on an application's page, as modals. Include them outside the sticky side column. #}
+{% with f=n.follow_up %}{% if f and can.notifications_send %}
+<div class="modal fade" id="respond-{{ source }}" tabindex="-1" aria-labelledby="respond-{{ source }}-title" aria-hidden="true">
+  <div class="modal-dialog"><form class="modal-content" method="post" action="{% url 'notifications:respond' f.pk %}">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <div class="modal-header"><h2 class="modal-title fs-5" id="respond-{{ source }}-title">Record the team's response · {{ label }}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">
+      <div class="row"><div class="col-sm-7">{% include "_field.html" with field=n.response_form.responder %}</div><div class="col-sm-5">{% include "_field.html" with field=n.response_form.responded_on %}</div></div>
+      {% include "_field.html" with field=n.response_form.text %}
+      {% include "_field.html" with field=n.response_form.close %}
+    </div>
+    <div class="modal-footer"><button class="btn btn-sm btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-success" type="submit">Record response</button></div>
+  </form></div>
+</div>
+<div class="modal fade" id="remark-{{ source }}" tabindex="-1" aria-labelledby="remark-{{ source }}-title" aria-hidden="true">
+  <div class="modal-dialog"><form class="modal-content" method="post" action="{% url 'notifications:remark' f.pk %}">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <div class="modal-header"><h2 class="modal-title fs-5" id="remark-{{ source }}-title">Add a remark · {{ label }}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">{% include "_field.html" with field=n.remark_form.text %}</div>
+    <div class="modal-footer"><button class="btn btn-sm btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-primary" type="submit">Add remark</button></div>
+  </form></div>
+</div>
+{% if f.status != 'escalated' and not n.escalation_problem %}
+<div class="modal fade" id="escalate-{{ source }}" tabindex="-1" aria-labelledby="escalate-{{ source }}-title" aria-hidden="true">
+  <div class="modal-dialog"><form class="modal-content" method="post" action="{% url 'notifications:escalate' f.pk %}">{% csrf_token %}
+    <div class="modal-header"><h2 class="modal-title fs-5" id="escalate-{{ source }}-title">Escalate to the application owner · {{ label }}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">
+      <p class="small text-body-secondary">Goes to {{ n.owner_to|join:", " }}, copying the team. Later reminders go to the owner too.</p>
+      {% include "_field.html" with field=n.escalate_form.remark %}
+    </div>
+    <div class="modal-footer"><button class="btn btn-sm btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-danger" type="submit"><i class="bi bi-arrow-up-circle me-1"></i>Escalate</button></div>
+  </form></div>
+</div>
+{% endif %}
+<div class="modal fade" id="close-{{ source }}" tabindex="-1" aria-labelledby="close-{{ source }}-title" aria-hidden="true">
+  <div class="modal-dialog"><form class="modal-content" method="post" action="{% url 'notifications:close' f.pk %}">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <div class="modal-header"><h2 class="modal-title fs-5" id="close-{{ source }}-title">Close the follow-up · {{ label }}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body"><p class="small text-body-secondary">The next email to {{ app.app_id }} about {{ label|lower }} starts a new follow-up.</p>{% include "_field.html" with field=n.close_form.text %}</div>
+    <div class="modal-footer"><button class="btn btn-sm btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-dark" type="submit">Close follow-up</button></div>
+  </form></div>
+</div>
+{% endif %}{% endwith %}

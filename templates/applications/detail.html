@@ -51,15 +51,15 @@
     <div class="card" id="findings">
       <div class="card-header pb-0 border-0">
         <ul class="nav nav-underline section-tabs mb-0" role="tablist">
-          <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-cloud" type="button" role="tab" aria-controls="tab-cloud" aria-selected="true">Cloud findings<span class="tab-count">{{ cloud_counts.total }}</span></button></li>
-          <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-server" type="button" role="tab" aria-controls="tab-server" aria-selected="false">Server findings<span class="tab-count">{{ server_counts.total }}</span></button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link {% if initial_source == 'cloud' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#tab-cloud" data-source="cloud" type="button" role="tab" aria-controls="tab-cloud" aria-selected="{% if initial_source == 'cloud' %}true{% else %}false{% endif %}">Cloud findings<span class="tab-count">{{ cloud_counts.total }}</span></button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link {% if initial_source == 'server' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#tab-server" data-source="server" type="button" role="tab" aria-controls="tab-server" aria-selected="{% if initial_source == 'server' %}true{% else %}false{% endif %}">Server findings<span class="tab-count">{{ server_counts.total }}</span></button></li>
           <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-servers" type="button" role="tab" aria-controls="tab-servers" aria-selected="false">Servers<span class="tab-count">{{ server_count }}</span></button></li>
           <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-accounts" type="button" role="tab" aria-controls="tab-accounts" aria-selected="false">Cloud accounts<span class="tab-count">{{ accounts|length }}</span></button></li>
           <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-history" type="button" role="tab" aria-controls="tab-history" aria-selected="false">History</button></li>
         </ul>
       </div>
       <div class="tab-content">
-        <div class="tab-pane fade show active" id="tab-cloud" role="tabpanel">
+        <div class="tab-pane fade {% if initial_source == 'cloud' %}show active{% endif %}" id="tab-cloud" role="tabpanel">
           {% if cloud_counts.total or cloud_counts.excluded %}
           <div class="filter-chips">{% url 'cloud_findings:list' as list_url %}{% with base=list_url|add:"?app_id="|add:app.app_id|add:"&" %}{% include "findings/_open_counts.html" with counts=cloud_counts %}{% endwith %}</div>
           {% if cloud_handed %}<p class="small text-body-secondary px-3 py-2 mb-0 border-bottom"> Handled by other teams: {% for row in cloud_handed %}<a href="{% url 'cloud_findings:list' %}?app_id={{ app.app_id|urlencode }}&amp;team={{ row.resolver_team }}">{{ row.resolver_team__name }} {{ row.n }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}. The application team's email only counts these.</p>{% endif %}
@@ -73,7 +73,7 @@
           <div class="empty"><i class="bi bi-check2-circle"></i><div class="empty-title">No open cloud findings</div><a class="small" href="{% url 'cloud_findings:list' %}?app_id={{ app.app_id|urlencode }}&amp;status=all">See remediated ones</a></div>
           {% endif %}
         </div>
-        <div class="tab-pane fade" id="tab-server" role="tabpanel">
+        <div class="tab-pane fade {% if initial_source == 'server' %}show active{% endif %}" id="tab-server" role="tabpanel">
           {% if server_counts.total or server_counts.excluded %}
           <div class="filter-chips">{% url 'server_findings:list' as list_url %}{% with base=list_url|add:"?app_id="|add:app.app_id|add:"&" %}{% include "findings/_open_counts.html" with counts=server_counts %}{% endwith %}</div>
           {% if server_handed %}<p class="small text-body-secondary px-3 py-2 mb-0 border-bottom"> Handled by other teams: {% for row in server_handed %}<a href="{% url 'server_findings:list' %}?app_id={{ app.app_id|urlencode }}&amp;team={{ row.resolver_team }}">{{ row.resolver_team__name }} {{ row.n }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}. The application team's email only counts these.</p>{% endif %}
@@ -128,13 +128,27 @@
   </div>
 
   <div class="col-lg-4">
-    <div class="side-sticky d-flex flex-column gap-3">
+    {# Not sticky: with the follow-up timeline this column is often taller than the screen. #}
+    <div class="d-flex flex-column gap-3">
       {% if can.notifications_view %}
+      <div class="card" id="follow-up">
+        <div class="card-header pb-0">
+          <div class="d-flex justify-content-between align-items-center"><h2 class="card-title-sm">Support follow-up</h2><a class="card-link-sm" href="{% url 'notifications:follow_ups' %}?q={{ app.app_id|urlencode }}&amp;status=all">All follow-ups</a></div>
+          {% include "notifications/_source_tabs.html" with group="follow-up" %}
+        </div>
+        <div class="card-body tab-content">
+          <div class="tab-pane fade {% if initial_source == 'cloud' %}show active{% endif %}" id="follow-up-cloud" role="tabpanel">{% include "notifications/_app_follow_up.html" with source="cloud" n=notify.cloud overdue_days=notify.overdue_days counts=cloud_own %}</div>
+          <div class="tab-pane fade {% if initial_source == 'server' %}show active{% endif %}" id="follow-up-server" role="tabpanel">{% include "notifications/_app_follow_up.html" with source="server" n=notify.server overdue_days=notify.overdue_days counts=server_own %}</div>
+        </div>
+      </div>
       <div class="card" id="notify">
-        <div class="card-header d-flex justify-content-between align-items-center"><h2 class="card-title-sm">Notifications</h2><a class="card-link-sm" href="{% url 'notifications:log' %}?app_id={{ app.app_id|urlencode }}">Sent emails</a></div>
-        <div class="card-body">
-          {% include "notifications/_app_notify.html" with source="cloud" label="Cloud findings" icon="bi-cloud" f=notify.cloud.follow_up to=notify.cloud.to last_email=notify.cloud.last counts=cloud_own %}
-          {% include "notifications/_app_notify.html" with source="server" label="Server findings" icon="bi-hdd-rack" f=notify.server.follow_up to=notify.server.to last_email=notify.server.last counts=server_own %}
+        <div class="card-header pb-0">
+          <div class="d-flex justify-content-between align-items-center"><h2 class="card-title-sm">Notifications</h2><a class="card-link-sm" href="{% url 'notifications:log' %}?app_id={{ app.app_id|urlencode }}">Sent emails</a></div>
+          {% include "notifications/_source_tabs.html" with group="notify" %}
+        </div>
+        <div class="card-body tab-content">
+          <div class="tab-pane fade {% if initial_source == 'cloud' %}show active{% endif %}" id="notify-cloud" role="tabpanel">{% include "notifications/_app_notify.html" with source="cloud" label="Cloud findings" icon="bi-cloud" f=notify.cloud.follow_up to=notify.cloud.to last_email=notify.cloud.last counts=cloud_own copies=notify.copies copy_as=notify.copy_as %}</div>
+          <div class="tab-pane fade {% if initial_source == 'server' %}show active{% endif %}" id="notify-server" role="tabpanel">{% include "notifications/_app_notify.html" with source="server" label="Server findings" icon="bi-hdd-rack" f=notify.server.follow_up to=notify.server.to last_email=notify.server.last counts=server_own copies=notify.copies copy_as=notify.copy_as %}</div>
         </div>
       </div>
       {% endif %}
@@ -185,4 +199,8 @@
     </div>
   </div>
 </div>
+{% if can.notifications_send %}
+{% include "notifications/_app_follow_up_modals.html" with source="cloud" label="Cloud findings" n=notify.cloud %}
+{% include "notifications/_app_follow_up_modals.html" with source="server" label="Server findings" n=notify.server %}
+{% endif %}
 {% endblock %}

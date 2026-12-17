@@ -231,6 +231,9 @@ class Notification(models.Model):
     )
     to = models.JSONField(default=list, blank=True)
     cc = models.JSONField(default=list, blank=True)
+    bcc = models.JSONField(
+        default=list, blank=True, help_text="Settings > Email > copy every notification to."
+    )
     subject = models.CharField(max_length=300, blank=True)
     open_count = models.PositiveIntegerField(default=0)
     overdue_count = models.PositiveIntegerField(default=0)

@@ -287,9 +287,10 @@ def send_one(item, connection, throttle, site):
         to, cc = content.recipients(app, to_owner)
         if not to:
             return _skip(item, content.missing_recipient_reason(app, to_owner))
-        item.kind, item.to, item.cc, item.follow_up = kind, to, cc, follow_up
+        cc, bcc = content.with_copies(site, to, cc)
+        item.kind, item.to, item.cc, item.bcc, item.follow_up = kind, to, cc, bcc, follow_up
         item.status = NotificationStatus.SENDING
-        item.save(update_fields=["kind", "to", "cc", "follow_up", "status"])
+        item.save(update_fields=["kind", "to", "cc", "bcc", "follow_up", "status"])
     try:
         message, meta = content.build(
             app=app,
@@ -297,6 +298,7 @@ def send_one(item, connection, throttle, site):
             kind=kind,
             to=to,
             cc=cc,
+            bcc=bcc,
             sender=item.created_by.email if item.created_by else site.smtp_sender,
             remark=item.remark,
             follow_up=follow_up,

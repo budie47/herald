@@ -22,7 +22,7 @@
           <td>{{ n.get_source_display }}</td>
           <td>{{ n.get_kind_display|default:n.get_requested_display }}</td>
           <td>{% include "notifications/_email_status.html" %}</td>
-          <td class="text-break">{{ n.to|join:", " }}{% if n.cc %}<div class="text-body-secondary">copy {{ n.cc|join:", " }}</div>{% endif %}</td>
+          <td class="text-break">{{ n.to|join:", " }}{% if n.cc %}<div class="text-body-secondary">copy {{ n.cc|join:", " }}</div>{% endif %}{% if n.bcc %}<div class="text-body-secondary">bcc {{ n.bcc|join:", " }}</div>{% endif %}</td>
           <td class="text-break">{% if n.status == 'sent' %}{{ n.subject }}{% if n.attachment %} <span class="text-body-secondary">· {{ n.attachment }}</span>{% endif %}{% else %}{{ n.reason }}{% endif %}</td>
           <td><a href="{% url 'notifications:batch' n.batch_id %}">#{{ n.batch_id }}</a></td>
         </tr>

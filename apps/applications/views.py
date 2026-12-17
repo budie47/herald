@@ -91,6 +91,9 @@ def app_detail(request, app_id):
         **team_context(request),
     }
     context["summary"] = _summary(context)
+    # The findings tab, follow-up and notifications cards open on cloud, or on server when only it has findings.
+    only_server = not context["cloud_counts"]["total"] and context["server_counts"]["total"]
+    context["initial_source"] = "server" if only_server else "cloud"
     return render(request, "applications/detail.html", context)
 
 
@@ -164,24 +167,56 @@ def _finding_counts(request, app):
 
 
 def _notify_context(request, app):
-    """Follow-up status and who the next email would reach, per source (staff only)."""
+    """Per source (staff only): the open follow-up and its state, who the next email would reach, the follow-up
+    timeline, and the forms for its actions."""
     if not request.user.has_capability("notifications.view"):
         return {}
-    from apps.notifications.content import recipients
-    from apps.notifications.models import Notification, NotificationStatus, Source
-    from apps.notifications.services import open_follow_up
+    from apps.core.models import SiteSettings
+    from apps.notifications import content, services
+    from apps.notifications.forms import CloseForm, EscalateForm, RemarkForm, ResponseForm
+    from apps.notifications.models import (
+        FollowUpEvent,
+        FollowUpStatus,
+        Notification,
+        NotificationStatus,
+        Source,
+    )
 
-    out = {}
+    site = SiteSettings.load()
+    out = {
+        "overdue_days": site.follow_up_overdue_days,
+        "copies": site.copy_email_list(),
+        "copy_as": site.copy_as,
+    }
     for source in Source.values:
-        follow_up = open_follow_up(app, source)
+        follow_up = services.open_follow_up(app, source)
+        escalated = getattr(follow_up, "status", "") == FollowUpStatus.ESCALATED
+        ids = f"{source}-%s"  # two sets of the same forms on one page
+        events = list(
+            FollowUpEvent.objects.filter(follow_up__application=app, follow_up__source=source)
+            .select_related("actor", "notification")
+            .order_by("-created_at", "-id")[: TIMELINE_EVENTS + 1]
+        )
         out[source] = {
             "follow_up": follow_up,
-            "to": recipients(app, getattr(follow_up, "status", "") == "escalated"),
+            "overdue": follow_up is not None and follow_up.is_overdue(site.follow_up_overdue_days),
+            "to": content.recipients(app, escalated),
+            "owner_to": content.recipients(app, True)[0],
+            "escalation_problem": services.escalation_problem(follow_up, "reason") if follow_up else None,
             "last": Notification.objects.filter(
                 application=app, source=source, status=NotificationStatus.SENT
             ).first(),
+            "events": events[:TIMELINE_EVENTS],
+            "more_events": len(events) > TIMELINE_EVENTS,
+            "response_form": ResponseForm(auto_id=ids),
+            "remark_form": RemarkForm(auto_id=ids),
+            "escalate_form": EscalateForm(auto_id=ids),
+            "close_form": CloseForm(auto_id=ids),
         }
     return out
+
+
+TIMELINE_EVENTS = 10
 
 
 @capability_required("applications.manage")

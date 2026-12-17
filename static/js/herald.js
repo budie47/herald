@@ -92,6 +92,16 @@ document.addEventListener("DOMContentLoaded", () => {
   syncBulk();
   document.body.addEventListener("htmx:afterSettle", syncBulk);
 
+  // Tabs marked data-source="cloud|server" move together: choosing Cloud findings on an application's page also
+  // shows the cloud follow-up and notifications, and the other way round.
+  document.addEventListener("shown.bs.tab", (event) => {
+    const source = event.target.dataset.source;
+    if (!source || !window.bootstrap) return;
+    for (const tab of document.querySelectorAll(`[data-bs-toggle="tab"][data-source="${CSS.escape(source)}"]`)) {
+      if (tab !== event.target && !tab.classList.contains("active")) window.bootstrap.Tab.getOrCreateInstance(tab).show();
+    }
+  });
+
   // Theme choice in the user menu: <a data-theme-choice="light|dark|auto">. theme.js applied it at load.
   const media = window.matchMedia("(prefers-color-scheme: dark)");
   let theme = "auto";

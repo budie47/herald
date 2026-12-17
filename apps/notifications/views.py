@@ -68,6 +68,7 @@ def _follow_up_context(request, follow_up, **forms):
         "overdue": follow_up.is_overdue(site.follow_up_overdue_days),
         "overdue_days": site.follow_up_overdue_days,
         "next_to": content.recipients(target, to_owner) if target else ([], []),
+        "site": site,
         "owner_to": content.recipients(target, True)[0] if target else [],
         "escalation_problem": services.escalation_problem(follow_up, "reason") if follow_up.is_open else None,
         "notify_form": forms.get("notify_form") or NotifyForm(initial={"source": follow_up.source}),
@@ -95,11 +96,13 @@ def _follow_up_action(request, pk, form_class, form_name, action, success):
             apply_errors(form, exc)
         else:
             messages.success(request, success(result) if callable(success) else success)
-            return (
-                redirect("notifications:batch", result.pk)
-                if isinstance(result, SendBatch)
-                else redirect("notifications:follow_up", follow_up.pk)
-            )
+            if isinstance(result, SendBatch):
+                return redirect("notifications:batch", result.pk)
+            # Forms on an application's page come back to it.
+            next_url = request.POST.get("next", "")
+            if next_url.startswith("/") and not next_url.startswith("//"):
+                return redirect(next_url)
+            return redirect("notifications:follow_up", follow_up.pk)
     context = _follow_up_context(request, follow_up, **{form_name: form})
     return render(request, "notifications/follow_up.html", context, status=400)
 

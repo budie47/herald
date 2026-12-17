@@ -1,7 +1,7 @@
 from django import forms
 
 from .forms import StyledFormMixin
-from .models import SiteSettings
+from .models import CopyAs, SiteSettings, split_emails
 
 
 class EmailSettingsForm(StyledFormMixin, forms.ModelForm):
@@ -24,7 +24,31 @@ class EmailSettingsForm(StyledFormMixin, forms.ModelForm):
             "smtp_timeout",
             "emails_per_minute",
             "max_attachment_mb",
+            "copy_emails",
+            "copy_as",
         ]
+        widgets = {
+            "copy_emails": forms.Textarea(attrs={"rows": 3, "placeholder": "security.reports@example.com"})
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["copy_as"].required = False
+
+    def clean_copy_as(self):
+        return self.cleaned_data.get("copy_as") or CopyAs.BCC
+
+    def clean_copy_emails(self):
+        emails = split_emails(self.cleaned_data["copy_emails"])
+        field = forms.EmailField()
+        for email in emails:
+            try:
+                field.clean(email)
+            except forms.ValidationError as exc:
+                raise forms.ValidationError(f"{email} isn't an email address.") from exc
+        if len(emails) > 20:
+            raise forms.ValidationError("Enter at most 20 addresses. Use a mailing list for more.")
+        return "\n".join(emails)
 
     def clean(self):
         data = super().clean()

@@ -15,7 +15,7 @@
             <td>{% if n.follow_up %}<a href="{% url 'notifications:follow_up' n.follow_up.pk %}">{{ n.label }}</a>{% else %}{{ n.label }}{% endif %}</td>
             <td>{{ n.get_kind_display|default:n.get_requested_display }}</td>
             <td>{% include "notifications/_email_status.html" %}</td>
-            <td class="text-break">{{ n.to|join:", " }}{% if n.cc %}<div class="text-body-secondary">copy {{ n.cc|join:", " }}</div>{% endif %}</td>
+            <td class="text-break">{{ n.to|join:", " }}{% if n.cc %}<div class="text-body-secondary">copy {{ n.cc|join:", " }}</div>{% endif %}{% if n.bcc %}<div class="text-body-secondary">bcc {{ n.bcc|join:", " }}</div>{% endif %}</td>
             <td class="text-end">{% if n.open_count %}{{ n.open_count }}{% endif %}</td>
             <td>{{ n.attachment }}</td>
             <td class="text-break">{{ n.reason }}</td>

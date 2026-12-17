@@ -1,0 +1,35 @@
+{# One source's follow-up on an application's page. Needs app, source, n (notify[source]), overdue_days, counts. #}
+{% with f=n.follow_up %}
+{% if f %}
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <a class="text-decoration-none" href="{% url 'notifications:follow_up' f.pk %}">{% include "notifications/_status.html" %}</a>
+    {% if n.overdue %}<span class="badge text-bg-warning"><i class="bi bi-hourglass-split me-1"></i>Overdue</span>{% endif %}
+    <a class="small ms-auto" href="{% url 'notifications:follow_up' f.pk %}">Follow-up #{{ f.pk }}</a>
+  </div>
+  <p class="small text-body-secondary mb-2">First emailed {{ f.opened_at|date:"j M Y" }}{% if f.opened_by %} by {{ f.opened_by.email }}{% endif %} · {{ f.reminders }} reminder{{ f.reminders|pluralize }}{% if f.status != 'responded' %} · waiting {{ f.days_waiting }} day{{ f.days_waiting|pluralize }}, overdue after {{ overdue_days }}{% endif %} · open findings {{ f.first_open }} → {{ f.last_open }}{% if f.last_open < f.first_open %} <i class="bi bi-arrow-down-right text-success" title="Going down"></i>{% elif f.last_open > f.first_open %} <i class="bi bi-arrow-up-right text-danger" title="Going up"></i>{% endif %}</p>
+  {% if can.notifications_send %}
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <button class="btn btn-sm btn-outline-success" type="button" data-bs-toggle="modal" data-bs-target="#respond-{{ source }}"><i class="bi bi-chat-left-text me-1"></i>Record response</button>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#remark-{{ source }}"><i class="bi bi-pencil-square me-1"></i>Add remark</button>
+    {% if f.status != 'escalated' %}<span {% if n.escalation_problem %}title="{{ n.escalation_problem }}"{% endif %}><button class="btn btn-sm btn-outline-danger" type="button" data-bs-toggle="modal" data-bs-target="#escalate-{{ source }}" {% if n.escalation_problem %}disabled{% endif %}><i class="bi bi-arrow-up-circle me-1"></i>Escalate to owner</button></span>{% endif %}
+    <button class="btn btn-sm btn-outline-dark" type="button" data-bs-toggle="modal" data-bs-target="#close-{{ source }}"><i class="bi bi-check2-circle me-1"></i>Close</button>
+  </div>
+  {% endif %}
+{% else %}
+  <p class="small text-body-secondary mb-2">No open follow-up. {% if counts.total %}{% if can.notifications_send %}Notify the team below to start one.{% else %}It starts with the first email to the team.{% endif %}{% else %}Nothing open to follow up.{% endif %}</p>
+{% endif %}
+{% endwith %}
+{% if n.events %}
+<ul class="timeline mt-2">
+  {% for e in n.events %}
+  <li class="timeline-item {% if e.kind == 'escalated' %}is-bad{% elif e.kind == 'closed' %}is-muted{% elif e.kind == 'remark' %}is-muted{% elif e.kind == 'reminder' %}is-warn{% endif %}">
+    <div class="timeline-when">{{ e.created_at|date:"j M Y H:i" }}{% if e.actor %} · {{ e.actor.email }}{% endif %}{% if e.follow_up_id != n.follow_up.pk %} · <a href="{% url 'notifications:follow_up' e.follow_up_id %}">#{{ e.follow_up_id }}</a>{% endif %}</div>
+    <div class="timeline-what">{% if e.kind == 'sent' %}<i class="bi bi-envelope me-1"></i>{% elif e.kind == 'reminder' %}<i class="bi bi-bell me-1"></i>{% elif e.kind == 'escalated' %}<i class="bi bi-arrow-up-circle me-1"></i>{% elif e.kind == 'response' %}<i class="bi bi-chat-left-text me-1"></i>{% elif e.kind == 'closed' %}<i class="bi bi-check2-circle me-1"></i>{% else %}<i class="bi bi-pencil me-1"></i>{% endif %}{{ e.get_kind_display }}</div>
+    {% if e.kind == 'response' %}<div class="small">{{ e.responder|default:"The team" }}{% if e.responded_on %}, {{ e.responded_on|date:"j M Y" }}{% endif %}</div>{% endif %}
+    {% if e.text %}<div class="small text-break white-space-pre">{{ e.text }}</div><div class="small text-body-secondary">{% if e.in_email %}Included in the email{% elif e.kind == 'remark' %}Internal, not emailed{% endif %}</div>{% endif %}
+    {% if e.notification %}<div class="small text-body-secondary text-break">To {{ e.notification.to|join:", " }}{% if e.notification.cc %} · cc {{ e.notification.cc|join:", " }}{% endif %}{% if e.notification.bcc %} · bcc {{ e.notification.bcc|join:", " }}{% endif %} · {{ e.notification.open_count }} open</div>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% if n.more_events %}<a class="small" href="{% url 'notifications:follow_ups' %}?q={{ app.app_id|urlencode }}&amp;source={{ source }}&amp;status=all">Earlier events on the follow-up pages <i class="bi bi-arrow-right"></i></a>{% endif %}
+{% endif %}

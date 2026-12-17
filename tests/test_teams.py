@@ -451,6 +451,8 @@ def test_application_with_only_handed_findings_is_not_emailed(administrator, ope
 
 
 def test_team_email_follow_up_reminder_and_escalation(administrator, operation, agents, estate, smtp):
+    smtp.copy_emails = "security.reports@example.com"
+    smtp.save()
     services.hand_over(
         actor=operation, source="server", ids=[estate["s100"].pk, estate["s100b"].pk], team=agents, reason="x"
     )
@@ -462,6 +464,7 @@ def test_team_email_follow_up_reminder_and_escalation(administrator, operation, 
     notify.run_batch(batch_id, sleep=lambda _: None)
     message = mail.outbox[0]
     assert message.to == ["agents@example.com", "agents2@example.com"] and message.cc == ["watch@example.com"]
+    assert message.bcc == ["security.reports@example.com"]  # Settings > Email > copy every notification to
     assert message.subject.startswith("[Herald] Security Agents: 2 open server findings")
     assert "Hello Security Agents team" in message.body and "By application" in message.body
     assert "APP-1: 1" in message.body and "APP-2: 1" in message.body and "Please patch" in message.body

@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from apps.applications.models import ContactRole
 from apps.core.csvsafe import safe
+from apps.core.models import CopyAs
 from apps.findings import policy
 from apps.findings.exports import CLOUD_ORDER, SERVER_ORDER, cloud_rows, server_rows
 from apps.findings.models import CloudFinding, FindingStatus, ServerFinding, Severity
@@ -72,6 +73,14 @@ def recipients(app, to_owner=False):
     else:
         to, cc = team, also
     return to, [e for e in dict.fromkeys(cc) if e not in to]
+
+
+def with_copies(site, to, cc):
+    """(cc, bcc) with Settings > Email > copy every notification to added, as Cc or Bcc, without repeating anyone."""
+    copies = [e for e in site.copy_email_list() if e not in to and e not in cc]
+    if site.copy_as == CopyAs.CC:
+        return cc + copies, []
+    return cc, copies
 
 
 def missing_recipient_reason(app, to_owner=False):
@@ -195,7 +204,7 @@ def attach_csv(message, app, source, limit_mb, now):
     return False, f"Link only ({_size(len(data))})"
 
 
-def build(*, app, source, kind, to, cc, sender, remark="", follow_up=None, site):
+def build(*, app, source, kind, to, cc, sender, remark="", follow_up=None, site, bcc=()):
     """The email for one application. Raises NotSent when there is nothing to send."""
     now = timezone.now()
     numbers = counts(app, source)
@@ -252,7 +261,7 @@ def build(*, app, source, kind, to, cc, sender, remark="", follow_up=None, site)
         f"finding{'s' if numbers['total'] != 1 else ''} ({numbers['overdue']} past SLO)"
     )
     message = EmailMultiAlternatives(
-        subject=subject, from_email=site.smtp_sender, to=to, cc=cc, reply_to=[sender]
+        subject=subject, from_email=site.smtp_sender, to=to, cc=cc, bcc=list(bcc), reply_to=[sender]
     )
     context["attached"], attachment = attach_csv(message, app, source, site.max_attachment_mb, now)
     message.body = render_to_string("emails/findings.txt", context)

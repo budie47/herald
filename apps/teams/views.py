@@ -104,6 +104,7 @@ def team_detail(request, pk):
         "summary": _summary(team, source),
         "follow_up": follow_up,
         "next_to": recipients(team, to_owner),
+        "site": SiteSettings.load(),
         "notify_form": NotifyTeamForm(),
         "emails": Notification.objects.filter(team=team, source=source)[:10],
         "rules": team.routing_rules.filter(source=source).order_by("position"),

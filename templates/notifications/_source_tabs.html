@@ -1,0 +1,5 @@
+{# Cloud | Server tabs in a side card on an application's page. Kept in step with the findings tabs by herald.js. #}
+<ul class="nav nav-underline section-tabs mb-0 mt-1" role="tablist">
+  <li class="nav-item" role="presentation"><button class="nav-link py-2 {% if initial_source == 'cloud' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#{{ group }}-cloud" data-source="cloud" type="button" role="tab" aria-controls="{{ group }}-cloud" aria-selected="{% if initial_source == 'cloud' %}true{% else %}false{% endif %}"><i class="bi bi-cloud me-1"></i>Cloud</button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link py-2 {% if initial_source == 'server' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#{{ group }}-server" data-source="server" type="button" role="tab" aria-controls="{{ group }}-server" aria-selected="{% if initial_source == 'server' %}true{% else %}false{% endif %}"><i class="bi bi-hdd-rack me-1"></i>Server</button></li>
+</ul>

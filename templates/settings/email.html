@@ -29,6 +29,9 @@
             <div class="col-md-6">{% include "_field.html" with field=form.emails_per_minute %}</div>
             <div class="col-md-6">{% include "_field.html" with field=form.max_attachment_mb %}</div>
           </div>
+          <h3 class="h6 mt-3">Copies</h3>
+          {% include "_field.html" with field=form.copy_emails %}
+          {% include "_field.html" with field=form.copy_as %}
           <button class="btn btn-primary" type="submit">Save</button>
         </form>
       </div>

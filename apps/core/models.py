@@ -1,3 +1,5 @@
+import re
+
 from django.conf import settings
 from django.db import models
 
@@ -6,6 +8,16 @@ class SmtpSecurity(models.TextChoices):
     NONE = "none", "None"
     STARTTLS = "starttls", "STARTTLS"
     SSL = "ssl", "SSL/TLS"
+
+
+class CopyAs(models.TextChoices):
+    BCC = "bcc", "Bcc (hidden from the team)"
+    CC = "cc", "Cc (visible to the team)"
+
+
+def split_emails(text):
+    """'a@x.com, B@x.com\nc@x.com' -> ['a@x.com', 'b@x.com', 'c@x.com'], without repeats."""
+    return list(dict.fromkeys(e.strip().lower() for e in re.split(r"[,;\s]+", text or "") if e.strip()))
 
 
 class SiteSettings(models.Model):
@@ -27,6 +39,19 @@ class SiteSettings(models.Model):
         "largest attachment (MB)",
         default=10,
         help_text="A bigger findings CSV is zipped; if still too big, the email links to Herald instead.",
+    )
+    copy_emails = models.TextField(
+        "copy every notification to",
+        blank=True,
+        help_text="These addresses get a copy of every email to an application or resolver team: notifications, "
+        "reminders and escalations. Separate them with commas or new lines.",
+    )
+    copy_as = models.CharField(
+        "copy as",
+        max_length=3,
+        choices=CopyAs.choices,
+        default=CopyAs.BCC,
+        help_text="Bcc: teams don't see the list. Cc: teams see it, and replies to all reach it.",
     )
     follow_up_overdue_days = models.PositiveIntegerField(
         "follow-up overdue after (days)",
@@ -86,6 +111,9 @@ class SiteSettings(models.Model):
             3: self.slo_medium_days,
             2: self.slo_low_days,
         }
+
+    def copy_email_list(self):
+        return split_emails(self.copy_emails)
 
     @property
     def email_configured(self):
