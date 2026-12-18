@@ -230,3 +230,51 @@ def test_unchanged_file_changes_nothing(administrator):
     import_qualys(rows, administrator)
     run = read(qualys_upload(rows), administrator, kind="qualys")
     assert run.summary["unchanged"] == 2 and run.summary["new"] == 0 and run.summary["remediated"] == 0
+
+
+# Real exports and CMDBs hold values the database columns can't take as they are. Apply must not fail on them.
+
+
+def test_many_ports_on_one_finding_apply(administrator):
+    rows = [qualys_row("1", 100, Port=str(port), Protocol="TCP") for port in range(10000, 10100)]
+    run = apply(read(qualys_upload(rows), administrator, kind="qualys"), administrator)
+    assert run.status == ImportStatus.APPLIED, run.error
+    ports = find("1", 100).ports
+    assert ports.startswith("10000/TCP, 10001/TCP") and ports.endswith("10099/TCP")
+
+
+def test_ip_shared_by_many_cmdb_servers_apply(administrator):
+    for n in range(40):
+        make_server(f"shared-virtual-ip-member-{n:02}", ip_addresses=["192.0.2.99"])
+    rows = [qualys_row("1", 100, Asset_Name="unknown-box", Asset_IPV4="192.0.2.99")]
+    run = read(qualys_upload(rows), administrator, kind="qualys")
+    note = run.summary["unmatched_hosts"][0]["note"]
+    assert note.startswith("IP 192.0.2.99 belongs to 40 CMDB servers (") and len(note) <= 255
+    run = apply(run, administrator)
+    assert run.status == ImportStatus.APPLIED, run.error
+    host = QualysHost.objects.get()
+    assert host.server is None and host.match_note == note
+
+
+def test_overlong_asset_id_is_rejected_not_fatal(administrator):
+    rows = [qualys_row("9" * 60, 100), qualys_row("1", 100)]
+    run = read(qualys_upload(rows), administrator, kind="qualys")
+    assert run.summary["rejected"] == 1 and run.summary["new"] == 1
+    assert "longer than 50" in run.rows.get(action=RowAction.REJECTED).reason
+    run = apply(run, administrator)
+    assert run.status == ImportStatus.APPLIED, run.error
+    assert list(QualysHost.objects.values_list("qualys_id", flat=True)) == ["1"]
+
+
+def test_long_name_shared_by_cmdb_servers_apply(administrator):
+    long_name = "a" * 240
+    make_server(long_name)
+    make_server(f"{long_name}.corp")
+    run = apply(import_qualys_run([qualys_row("1", 100, Asset_Name=long_name)], administrator), administrator)
+    assert run.status == ImportStatus.APPLIED, run.error
+    note = QualysHost.objects.get().match_note
+    assert note.startswith("2 CMDB servers are called aaa") and len(note) == 255 and note.endswith("…")
+
+
+def import_qualys_run(rows, user):
+    return read(qualys_upload(rows), user, kind="qualys")

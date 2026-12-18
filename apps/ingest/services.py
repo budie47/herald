@@ -179,7 +179,7 @@ def apply_run(run_id):
         message = (
             str(exc)
             if isinstance(exc, ImportRefused)
-            else f"Apply failed ({type(exc).__name__}). Nothing was changed."
+            else f"Apply failed ({type(exc).__name__}). Nothing was changed. The worker log has the details."
         )
         ImportRun.objects.filter(pk=run_id).update(status=ImportStatus.PREVIEW, error=message)
 
