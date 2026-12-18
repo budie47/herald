@@ -166,7 +166,8 @@ Rules run:
 - whenever a rule is saved, turned on or off, moved, or deleted, and when a team with rules is deleted. This runs in the
   background, and a note on the rules page shows while it's running;
 - after a cloud account is assigned to an App ID or cleared, when a container rule has an **App ID** condition (from
-  `db88440`), because its untagged alerts change App ID. A server's App ID change runs the server rules the same way.
+  `db88440`), because its untagged alerts change App ID. This includes accounts a Salus import assigns. A server's App
+  ID change runs the server rules the same way.
 
 ### Add or edit a rule
 

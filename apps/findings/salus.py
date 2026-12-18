@@ -12,13 +12,17 @@ Rules:
   severities present in the file can be closed, so a High-only export never closes Critical findings. A rejected
   row is never proof of a fix: its alert, or its whole asset when the alert is unknown, stays open.
 - Rows older than what Herald already has are skipped, so uploading an old file changes nothing.
+- Cloud accounts: an account that has never had an App ID gets one when all its open alerts that carry an App ID
+  (after this file) carry the same one, and there are at least Settings' minimum of them. An account someone
+  assigned or cleared is never touched. This can be turned off in Settings > Findings policy.
 """
 
 import hashlib
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from django.db.models import Count
+from django.db.models.functions import Upper
 from django.utils import timezone
 
 from apps.applications.models import (
@@ -30,6 +34,8 @@ from apps.applications.models import (
     validate_app_id,
 )
 from apps.applications.models import Source as AppRecordSource
+from apps.applications.services import auto_assign_cloud_account
+from apps.core.models import SiteSettings
 from apps.ingest.adapters import Adapter
 from apps.ingest.models import RowAction, StagedRecord, StagedRow
 from apps.ingest.reader import Columns
@@ -119,6 +125,9 @@ MAX = {
     "key": Vulnerability._meta.get_field("key").max_length,
     "account_id": CloudAccount._meta.get_field("account_id").max_length,
 }
+
+# Rows that leave their finding open once applied.
+LIVE = [RowAction.NEW, RowAction.UPDATED, RowAction.UNCHANGED, RowAction.REOPENED]
 
 PROVIDERS = {"aws": Provider.AWS, "amazon": Provider.AWS, "azure": Provider.AZURE, "gcp": Provider.GCP}
 
@@ -232,6 +241,34 @@ SNAPSHOT_VALUES = [
     *FINDING_FIELDS,
     *DATE_FIELDS,
 ]
+
+
+def agreed_app_ids(tags, minimum):
+    """{account: Counter(App ID in capitals: open alerts)} -> {account: (App ID, alerts)} for the accounts whose
+    alerts with an App ID all carry the same one, at least `minimum` of them. Alerts without an App ID don't count."""
+    agreed = {}
+    for account, counts in tags.items():
+        if len(counts) == 1:
+            ((app_id, n),) = counts.items()
+            if n >= minimum:
+                agreed[account] = (app_id, n)
+    return agreed
+
+
+def _open_tags(findings, key):
+    """Open findings with an App ID of their own -> {key(account values): Counter(App ID in capitals)}."""
+    tags = defaultdict(Counter)
+    rows = (
+        findings.filter(status=FindingStatus.OPEN)
+        .exclude(salus_app_id="")
+        .annotate(app=Upper("salus_app_id"))
+        .values("account_id", "account__provider", "account__account_id", "app")
+        .annotate(n=Count("id"))
+        .order_by()
+    )
+    for row in rows:
+        tags[key(row)][row["app"]] += row["n"]
+    return tags
 
 
 def _fingerprint(data):
@@ -510,11 +547,16 @@ class SalusAdapter(Adapter):
             }
         new_app_ids = sorted(collector.apps[k]["app_id"] for k in collector.apps if k not in known_apps)
 
-        accounts = {
-            account_key(p, a): app
-            for p, a, app in CloudAccount.objects.values_list("provider", "account_id", "application__app_id")
+        in_herald = {
+            account_key(p, a): (pk, app, assigned_at)
+            for pk, p, a, app, assigned_at in CloudAccount.objects.values_list(
+                "pk", "provider", "account_id", "application__app_id", "assigned_at"
+            )
         }
+        accounts = {k: app for k, (_, app, _) in in_herald.items()}
         new_accounts = sorted(k for k in collector.accounts if k not in accounts)
+        site = SiteSettings.load()
+        auto_assign = self._plan_auto_assign(run, collector, in_herald, site)
 
         differences = []
         managed = [
@@ -543,10 +585,16 @@ class SalusAdapter(Adapter):
 
         unassigned = (
             run.rows.filter(action__in=[RowAction.NEW, RowAction.REOPENED], data__salus_app_id="")
-            .exclude(data__account__in=[k for k, app in accounts.items() if app])
+            .exclude(
+                data__account__in=[k for k, app in accounts.items() if app]
+                + [a["account"] for a in auto_assign]
+            )
             .count()
         )
         return {
+            "auto_assign": {"on": site.auto_assign_accounts, "min_alerts": site.auto_assign_min_alerts},
+            "auto_assigned": auto_assign[:LIST_LIMIT],
+            "auto_assigned_count": len(auto_assign),
             "new_app_ids": new_app_ids[:LIST_LIMIT],
             "new_app_count": len(new_app_ids),
             "new_accounts": new_accounts[:LIST_LIMIT],
@@ -554,6 +602,52 @@ class SalusAdapter(Adapter):
             "contact_differences": differences,
             "unassigned_new": unassigned,
         }
+
+    def _plan_auto_assign(self, run, collector, in_herald, site):
+        """The cloud accounts that applying this file will give an App ID (see agreed_app_ids), as a list of
+        {account, name, app_id, alerts}. _apply_auto_assign does the same with the findings once applied."""
+        if not site.auto_assign_accounts:
+            return []
+        # Only accounts that never had an App ID: new ones, and ones nobody has assigned or cleared.
+        candidates = [
+            k for k in collector.accounts if k not in in_herald or not (in_herald[k][1] or in_herald[k][2])
+        ]
+        if not candidates:
+            return []
+        # The alerts open once this file is applied: the file's own...
+        tags = defaultdict(Counter)
+        rows = run.rows.filter(action__in=LIVE, data__account__in=candidates).exclude(data__salus_app_id="")
+        for account, app_id in rows.values_list("data__account", "data__salus_app_id").iterator(
+            chunk_size=BATCH
+        ):
+            tags[account][app_id.upper()] += 1
+        # ...and Herald's open findings that this file neither lists nor closes.
+        untouched = CloudFinding.objects.filter(
+            account_id__in=[in_herald[k][0] for k in candidates if k in in_herald]
+        ).exclude(alert_id__in=run.rows.filter(action__in=[*LIVE, RowAction.REMEDIATED]).values("key"))
+        for account, counts in _open_tags(
+            untouched, lambda r: account_key(r["account__provider"], r["account__account_id"])
+        ).items():
+            tags[account].update(counts)
+
+        agreed = agreed_app_ids(tags, site.auto_assign_min_alerts)
+        spelled = {k: a["app_id"] for k, a in collector.apps.items()}
+        spelled.update(
+            Application.objects.annotate(key=Upper("app_id"))
+            .filter(key__in={app_id for app_id, _ in agreed.values()})
+            .values_list("key", "app_id")
+        )
+        return [
+            {
+                "account": account,
+                "name": collector.accounts[account]["name"],
+                "app_id": spelled[app_id],
+                "alerts": n,
+            }
+            for account, (app_id, n) in sorted(agreed.items())
+            # Not an App ID that was deleted from Herald and that this file doesn't register again.
+            if app_id in spelled
+        ]
 
     # Applying ----------------------------------------------------------------------------------------------
 
@@ -564,6 +658,7 @@ class SalusAdapter(Adapter):
         vulns = self._apply_vulnerabilities(run)
         self._apply_rows(run, accounts, apps, vulns)
         self._apply_remediations(run)
+        self._apply_auto_assign(run, summary, accounts, apps)
         return summary
 
     def _apply_accounts(self, run, summary):
@@ -773,3 +868,45 @@ class SalusAdapter(Adapter):
                     remediated_import=run,
                     updated_at=timezone.now(),
                 )
+
+    def _apply_auto_assign(self, run, summary, accounts, apps):
+        """Give App IDs to the accounts whose open alerts now agree on one. Settings are read again, and the
+        findings as they are now applied, so this does what the preview says unless something changed since."""
+        site = SiteSettings.load()
+        summary["auto_assign"] = {"on": site.auto_assign_accounts, "min_alerts": site.auto_assign_min_alerts}
+        summary["auto_assigned"], summary["auto_assigned_count"] = [], 0
+        if not site.auto_assign_accounts:
+            return
+        in_file = [accounts[k][0] for k in run.records.filter(kind="account").values_list("key", flat=True)]
+        candidates = {
+            a.pk: a
+            for a in CloudAccount.objects.filter(
+                pk__in=in_file, application__isnull=True, assigned_at__isnull=True
+            )
+        }
+        tags = _open_tags(
+            CloudFinding.objects.filter(account_id__in=list(candidates)), lambda r: r["account_id"]
+        )
+        agreed = agreed_app_ids(tags, site.auto_assign_min_alerts)
+        applications = {
+            a.pk: a for a in Application.objects.filter(pk__in=[apps.get(a) for a, _ in agreed.values()])
+        }
+        assigned = []
+        for pk, (app_id, n) in sorted(agreed.items()):
+            application = applications.get(apps.get(app_id))
+            if application is None:
+                continue
+            account = candidates[pk]
+            if auto_assign_cloud_account(account=account, application=application, run=run, alerts=n):
+                assigned.append(
+                    {
+                        "pk": account.pk,
+                        "account": account_key(account.provider, account.account_id),
+                        "name": account.name,
+                        "app_id": application.app_id,
+                        "alerts": n,
+                    }
+                )
+        assigned.sort(key=lambda a: a["account"])
+        summary["auto_assigned"] = assigned[:LIST_LIMIT]
+        summary["auto_assigned_count"] = len(assigned)

@@ -120,7 +120,7 @@ KEPT = (
     ),
     Group(
         "Settings",
-        "Findings policy (SLO days, Not seen, follow-up overdue) and email (SMTP server, password, "
+        "Findings policy (SLO days, Not seen, follow-up overdue, Salus account assignment) and email (SMTP server, password, "
         "sender, copy list).",
         (SiteSettings,),
     ),

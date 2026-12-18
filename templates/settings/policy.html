@@ -30,6 +30,14 @@
     <div class="card-header"><h2 class="card-title-sm">Resolver teams</h2></div>
     <div class="card-body pb-1">{% include "_field.html" with field=form.show_handed_over switch=True %}</div>
   </div>
+  <div class="card mb-3">
+    <div class="card-header"><h2 class="card-title-sm">Cloud accounts</h2></div>
+    <div class="card-body pb-1">
+      {% include "_field.html" with field=form.auto_assign_accounts switch=True %}
+      <div class="row g-3"><div class="col-sm-6">{% include "_field.html" with field=form.auto_assign_min_alerts %}</div></div>
+      <p class="small text-body-secondary">An account that someone assigned or cleared is never changed by an import, and neither is one whose alerts carry more than one App ID.</p>
+    </div>
+  </div>
   <div class="d-flex justify-content-end"><button class="btn btn-primary btn-sm" type="submit">Save</button></div>
 </form>
 {% endblock %}

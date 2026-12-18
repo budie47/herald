@@ -275,6 +275,7 @@ def test_policy_settings(administrator, jobs, django_capture_on_commit_callbacks
         "slo_low_days": 180,
         "not_seen_days": 45,
         "follow_up_overdue_days": 7,
+        "auto_assign_min_alerts": 3,
     }
     with django_capture_on_commit_callbacks(execute=True):
         response = client.post(reverse("settings:policy"), data, follow=True)

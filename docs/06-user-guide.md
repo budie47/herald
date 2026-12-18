@@ -291,6 +291,28 @@ that application. **An alert with its own App ID keeps it.**
 Open it from **Cloud Accounts > Cloud accounts** (every account) or **Cloud Accounts > Needs assignment** (where to
 start). Both open the same page on a different tab.
 
+### Accounts the Salus import assigns for you
+
+When a Salus import is applied, Herald assigns an account itself if **all** of these are true:
+
+- the account has **never had an App ID**: it is new, or nobody has assigned or cleared it;
+- every **open** alert in it that has an App ID has the **same** App ID (capitals don't matter);
+- there are at least **3** such alerts (you can change the number in Settings).
+
+Alerts without an App ID don't count, and don't stop it. Herald looks at the account's open alerts as they will be once
+the file is applied: the ones in the file, plus the ones already in Herald that the file doesn't close. Fixed alerts
+don't count, because they show who owned the account before, not now.
+
+The import preview lists the accounts it **will assign** and to which App ID, and the finished import says how many it
+assigned. The account's untagged alerts then follow the App ID, exactly as if you had assigned it.
+
+Everything else stays for you: accounts with alerts for **more than one App ID**, accounts with **too few** alerts, and
+accounts that someone assigned or cleared. Herald never changes an assignment a person made.
+
+The account's page says **assigned automatically by Salus import N**, with a link to the import, and its history shows
+the import instead of a person. If it's wrong, choose another App ID or clear it there. A cleared account is never
+assigned by an import again.
+
 ![Cloud Accounts page](images/cloud-accounts.png)
 
 | Tab | Shows |
@@ -319,7 +341,7 @@ The picker shows if an application has contacts. You **can** assign to an App ID
 email it until one is added.
 
 To undo an assignment, select the account, choose **Remove assignment**, and confirm. Each account's page shows who
-changed its assignment and when.
+changed its assignment and when, or which Salus import assigned it.
 
 ## 6.7 Managing applications
 
@@ -671,6 +693,8 @@ button wakes up only when you change something, and the bar says **All changes s
 | | **Default SLO by severity** | 15, 30, 90, 180 days | Used **only** if the upload has no SLO Date. Counted from first seen |
 | **Notifications and follow-ups** | **Flag a follow-up as Overdue after** | 5 days | Calendar days without a response |
 | **Resolver teams** | **Show handed-over vulnerabilities to application teams** | On | Off: Users see only what their own team must fix. See [10.6](10-resolver-teams.md#106-what-application-teams-see) |
+| **Cloud accounts** | **Salus imports assign cloud accounts** | On | A Salus import gives an account that never had an App ID the one App ID all its open alerts carry. See [6.6](#66-assigning-cloud-accounts) |
+| | **Only with at least (alerts)** | 3 | Accounts with fewer open alerts carrying that App ID stay for you to assign |
 | **Data retention** | **Keep full details of remediated alerts for** | 90 days | After this, fixed alerts keep a compact record |
 | | **Archive automatically every night** | Off | Runs retention automatically. **Archive now** runs it once |
 
@@ -728,6 +752,12 @@ again too.
 
 **Why does the dashboard show alerts with no owner?**
 They have no App ID, and their cloud account isn't assigned. See [Assigning cloud accounts](#66-assigning-cloud-accounts).
+
+**Why did an import assign a cloud account, and how do I stop it?**
+All its open alerts with an App ID carried the same one, and there were enough of them. See
+[Accounts the Salus import assigns for you](#accounts-the-salus-import-assigns-for-you). To change it, assign another App
+ID or clear it on the account's page; imports leave it alone after that. To stop it for every account, turn off
+**Salus imports assign cloud accounts** in Settings.
 
 **Can one cloud account belong to several App IDs?**
 Its alerts can. Tagged alerts keep their own App ID. Untagged alerts follow the single App ID assigned to the account.

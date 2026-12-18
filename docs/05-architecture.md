@@ -257,6 +257,28 @@ flowchart TD
 
 **An alert's own App ID always wins.** Assigning an account only affects its untagged alerts.
 
+### Accounts assigned by a Salus import
+
+`apps/findings/salus.py` assigns an account when an import is applied, if the account has no App ID **and no
+`assigned_at`**, all its open alerts with an App ID agree on one (`agreed_app_ids`, capitals ignored), and there are at
+least `SiteSettings.auto_assign_min_alerts` of them (default 3). `SiteSettings.auto_assign_accounts` (default on) turns it
+off.
+
+- **Never overwrite, never undo a person.** `assigned_at` is set by every assignment and every clearing, so an account
+  someone cleared (or whose App ID was deleted) is told apart from one that never had an App ID, with no extra state.
+- **Open alerts only.** Remediated alerts show past ownership. Counting them would block accounts that changed hands for
+  good, so only alerts open once the file is applied count: the file's rows, plus Herald's open findings the file
+  neither lists nor closes.
+- **The preview and apply use the same rule.** The preview works out that set from the staged rows
+  (`_plan_auto_assign`); apply runs after the findings are written and reads them from the database
+  (`_apply_auto_assign`), with the settings read again. An account assigned by hand between preview and apply is left
+  alone.
+- **One code path with manual assignment.** `auto_assign_cloud_account` and `assign_cloud_account` share
+  `_set_account_application`, which moves the untagged findings, queues the dashboard refresh, routing and disposition
+  sync, writes the `cloud_account.assigned` audit entry and sends the `ownership.changed` webhook. An import sets
+  `assigned_import` instead of `assigned_by`, and the audit entry's actor is **Salus import N** with `import_id` and
+  `alerts` in its details. Any later manual change clears `assigned_import`.
+
 ### Resolver teams and false positives
 
 These tables serve both modules. `SERVER_FINDING` has the same links as `VULNERABILITY`.
@@ -443,7 +465,7 @@ the answer in `AlertSummary`, and pages read the small table instead. The dashbo
 ```mermaid
 flowchart LR
     A[Import finalized] --> R[Rebuild summaries]
-    B[Account assigned] --> R
+    B[Account assigned, by hand or by an import] --> R
     C[New UTC day] --> R
     D[Retention run] --> R
     T[Hand-over or decision] --> R

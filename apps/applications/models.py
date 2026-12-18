@@ -100,6 +100,10 @@ class CloudAccount(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     assigned_at = models.DateTimeField(null=True, blank=True)
+    # Set when a Salus import assigned the account (assigned_by is then empty); cleared by any manual change.
+    assigned_import = models.ForeignKey(
+        "ingest.ImportRun", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
     notes = models.TextField(blank=True)
     source = models.CharField(max_length=20, choices=Source.choices, default=Source.MANUAL)
     # Organisation columns from the latest Salus import (CSB ID, CMS, function, firm, country).

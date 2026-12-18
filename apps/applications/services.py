@@ -184,14 +184,44 @@ def assign_cloud_account(*, actor, account, app_id, request=None):
         application = find_application(app_id)
         if application is None:
             raise ValidationError(f"{app_id} isn't a registered App ID.")
+    _set_account_application(account, application, actor=actor, request=request)
+    return account
+
+
+@transaction.atomic
+def auto_assign_cloud_account(*, account, application, run, alerts):
+    """A Salus import gives the account the App ID all its open alerts carry (see apps.findings.salus).
+
+    Only an account that has never had an App ID: one that someone assigned or cleared (assigned_at is set) is left
+    to people. Returns whether the account was assigned."""
+    account = CloudAccount.objects.select_for_update().get(pk=account.pk)
+    if account.application_id or account.assigned_at:
+        return False
+    _set_account_application(
+        account,
+        application,
+        actor=None,
+        import_run=run,
+        actor_label=f"Salus import {run.pk}",
+        import_id=run.pk,
+        alerts=alerts,
+    )
+    return True
+
+
+def _set_account_application(account, application, *, actor, request=None, import_run=None, **details):
+    """Change a locked account's App ID, move the findings that follow it and record who did it.
+
+    actor is the person, or None with import_run (and an actor_label for the audit) when an import did it."""
     old = account.application.app_id if account.application else None
     new = application.app_id if application else None
     if old == new:
-        return account
+        return
     account.application = application
     account.assigned_by = actor
+    account.assigned_import = import_run
     account.assigned_at = timezone.now()
-    account.save(update_fields=["application", "assigned_by", "assigned_at", "updated_at"])
+    account.save(update_fields=["application", "assigned_by", "assigned_import", "assigned_at", "updated_at"])
     # Findings without an App ID of their own follow the account.
     moved = (
         CloudFinding.objects.filter(account=account)
@@ -212,6 +242,7 @@ def assign_cloud_account(*, actor, account, app_id, request=None):
         request=request,
         app_id=[old, new],
         findings=moved,
+        **details,
     )
     webhooks.emit(
         "ownership.changed",
@@ -223,4 +254,3 @@ def assign_cloud_account(*, actor, account, app_id, request=None):
             "findings_moved": moved,
         },
     )
-    return account
