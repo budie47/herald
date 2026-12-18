@@ -1,0 +1,8 @@
+{% extends "_import.html" %}
+{% block title %}Import applications{% endblock %}
+{% block back %}<a class="page-back" href="{% url 'applications:list' %}"><i class="bi bi-arrow-left"></i>Applications</a>{% endblock %}
+{% block heading_text %}Import applications{% endblock %}
+{% block sub %}Add or update many applications and their notification contacts from a CSV or Excel file.{% endblock %}
+{% block skip_help %}Only add App IDs that aren't in Herald yet.{% endblock %}
+{% block template_intro %}The columns match the Add application form. Only <strong>App ID</strong> is required; one row per App ID.{% endblock %}
+{% block import_step %}Changes are made as if by hand, so they are in the audit log. Changed contacts are managed in Herald from then on: Salus imports stop overwriting them.{% endblock %}

@@ -19,6 +19,7 @@ class Application(models.Model):
     app_id = models.CharField("App ID", max_length=64, validators=[validate_app_id])
     name = models.CharField(max_length=200, blank=True)
     service = models.CharField("business service", max_length=200, blank=True)
+    department = models.CharField(max_length=200, blank=True)
     portfolio = models.CharField("service portfolio", max_length=200, blank=True)
     service_area = models.CharField("service area", max_length=200, blank=True)
     data_classification = models.CharField("data classification", max_length=100, blank=True)
@@ -51,11 +52,7 @@ class Application(models.Model):
 class ContactRole(models.TextChoices):
     SUPPORT = "support", "Support team"
     OWNER = "owner", "Application owner"
-    TECHNICAL = "technical", "Technical contact"
-    BUSINESS = "business", "Business contact"
-    CMS = "cms", "CMS contact"
     GROUP = "group", "Group contact"
-    FINANCIAL = "financial", "Financial contact"
     OTHER = "other", "Also notify"
 
 

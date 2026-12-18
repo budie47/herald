@@ -2,8 +2,11 @@
 {% block title %}{{ team.name }}{% endblock %}
 {% block content %}
 <div class="small text-body-secondary"><a href="{% url 'teams:list' %}">Resolver teams</a></div>
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-  <h1 class="h3 mb-0">{{ team.name }} <span class="badge text-bg-light border fs-6 align-middle">resolver team</span></h1>
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-0">{{ team.name }} <span class="badge text-bg-light border fs-6 align-middle">resolver team</span></h1>
+    {% if team.description %}<div class="page-sub white-space-pre" id="team-description">{{ team.description }}</div>{% endif %}
+  </div>
   {% if can.teams_manage %}
   <div class="d-flex gap-2">
     <a class="btn btn-outline-secondary btn-sm" href="{% url 'teams:edit' team.pk %}"><i class="bi bi-pencil me-1"></i>Edit</a>
@@ -16,15 +19,18 @@
   <li class="nav-item"><a class="nav-link {% if source == 'cloud' %}active{% endif %}" href="?source=cloud"><i class="bi bi-cloud me-1"></i>Cloud findings</a></li>
 </ul>
 <div class="row g-4 mb-4">
-  <div class="col-lg-4"><div class="card shadow-sm h-100"><div class="card-body">
-    <h2 class="h6">Contacts</h2>
-    <dl class="row small mb-0">
-      <dt class="col-5">Team email</dt><dd class="col-7">{% if team.has_email %}{{ team.email_list|join:", " }}{% else %}<span class="badge text-bg-warning">Not set</span>{% endif %}</dd>
-      <dt class="col-5">Escalation</dt><dd class="col-7">{{ team.escalation_name|default:"—" }}{% if team.escalation_email %}<br>{{ team.escalation_email }}{% endif %}</dd>
-      <dt class="col-5">Also notify</dt><dd class="col-7">{{ team.extra_email_list|join:", "|default:"—" }}</dd>
-      {% if team.description %}<dt class="col-5">Fixes</dt><dd class="col-7 white-space-pre">{{ team.description }}</dd>{% endif %}
-    </dl>
-  </div></div></div>
+  <div class="col-lg-4"><div class="card shadow-sm h-100" id="contacts">
+    <div class="card-header d-flex justify-content-between align-items-center"><h2 class="card-title-sm">Notification contacts</h2>
+      {% if can.teams_manage %}<a class="btn btn-sm btn-outline-primary py-0" href="{% url 'teams:edit' team.pk %}#contacts"><i class="bi bi-pencil me-1"></i>Edit</a>{% endif %}</div>
+    <div class="card-body">
+      <div class="contact-role">Team email</div>
+      {% for email in team.email_list %}{% include "teams/_contact.html" %}{% empty %}<div class="contact-empty">No team email. Herald can't email the team until there is one.</div>{% endfor %}
+      <div class="contact-role">Escalation contact{% if team.escalation_name %} · <span class="text-body">{{ team.escalation_name }}</span>{% endif %}</div>
+      {% if team.escalation_email %}{% include "teams/_contact.html" with email=team.escalation_email name=team.escalation_name %}{% else %}<div class="contact-empty">No escalation contact email. Escalations need one.</div>{% endif %}
+      <div class="contact-role">Also notify <span class="fw-normal text-lowercase">(additional emails)</span></div>
+      {% for email in team.extra_email_list %}{% include "teams/_contact.html" %}{% empty %}<div class="contact-empty">None</div>{% endfor %}
+    </div>
+  </div></div>
   <div class="col-lg-4"><div class="card shadow-sm h-100"><div class="card-body">
     <h2 class="h6">Open {{ source }} findings</h2>
     {% with counts=summary.counts base=findings_url|add:"&" %}{% include "findings/_open_counts.html" %}{% endwith %}

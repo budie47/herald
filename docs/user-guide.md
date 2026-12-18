@@ -68,6 +68,9 @@ Search by App ID, name, service or contact email. Filter by contacts, source or 
 past-SLO findings**). Sort by most Critical and High (the default), most past SLO, or App ID. The finding counts are
 as fresh as the dashboard; the bottom of the list says when they were counted.
 
+Administrators also have **Import** and **Add application** at the top of the list: see the
+[Administrator guide](admin-guide.md).
+
 ### An application's page
 
 - **Header**: App ID and name, where it came from, portfolio and data classification. Administrators have **Edit**
@@ -90,9 +93,10 @@ as fresh as the dashboard; the bottom of the list says when they were counted.
 - The tabs move together: choosing **Cloud findings** or **Server findings** switches both cards to that source, and
   switching a card's tab switches the findings too. The page opens on cloud, or on server when only server findings
   are open.
-- **Contacts**, grouped by role. Contacts that came from Salus are marked **Salus**. Administrators add contacts with
-  **Add** and remove them with ×.
-- **Details**: business service, portfolio, service area, data classification, source and notes.
+- **Notification contacts**, laid out like the form: Support team (name and emails), Application owner (name and
+  email), Additional emails (also notify), and any Group contact from Salus. Contacts that came from Salus are marked
+  **Salus**. Administrators change them with **Edit**.
+- **Details**: business service, department, portfolio, service area, data classification, source and notes.
 
 ## Findings lists
 
@@ -183,8 +187,10 @@ name empty to go back to automatic matching.
 
 ## Resolver teams
 
-**Teams** lists the resolver teams you can see (Users: the teams their email is on). A team's page shows its emails,
-its open cloud and server findings from every application, its follow-ups, and its routing rules.
+**Teams** lists the resolver teams you can see (Users: the teams whose team email, escalation contact email or Also
+notify includes theirs), with each team's contacts. A team's page shows what it handles under its name, its
+**Notification contacts** (team email, escalation contact, also notify), its open cloud and server findings from every
+application, its follow-ups, and its routing rules.
 
 ## Asking for a false positive
 

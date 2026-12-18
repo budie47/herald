@@ -86,8 +86,9 @@ One row per Salus alert, matched by **Alert ID**. Required columns: `Alert ID`, 
 Herald also reads, when present: account name and cloud provider, asset type, alert opened, SLO date, CVE description
 and link, cluster, instance, registry, repository, image, package, current and recommended versions, package path,
 layer ID and instruction, OS, OS version and end of life, environment, App ID, application name, service portfolio,
-service area, data classification, CSB ID, CMS, function, participating firm, country, and the OMNI Technical,
-Business, CMS, Group and Financial contacts.
+service area, data classification, CSB ID, CMS, function, participating firm, country, and the OMNI Technical and
+Group contacts. The OMNI Technical contact fills the application's **Support team** when Herald has none of its own;
+the OMNI Group contact is kept as a **Group contact**. OMNI Business, CMS and Financial contacts are ignored.
 
 - New App IDs and cloud accounts are registered.
 - Salus contacts fill an application's contacts until someone edits them in Herald. After that, the preview only
@@ -119,14 +120,52 @@ nobody" tile. Operation staff and Administrators fix them:
 | Cloud account without an App ID, with findings that have none of their own | **Cloud > Accounts that need an App ID** | Open the account and give it an App ID. **Use it** applies the App ID its findings carry. Its unassigned findings follow |
 | Qualys host not matched to a CMDB server | **Servers > Unmatched Qualys hosts** | Type the CMDB server's name and **Match**. Herald keeps the match |
 | CMDB server without an App ID, with open findings | **Servers > Servers without an App ID** | Open the server and give it an App ID (or fix it in CMDB) |
-| Application without a Support team | **Applications**, filter **No support team** | Add a Support team contact on the application's page |
+| Application without a Support team | **Applications**, filter **No support team** | **Edit** the application and fill in **Support team email** |
 
-**Applications** (Administrators): **Register application** adds one by hand; **Edit** changes its details and
+**Applications** (Administrators): **Add application** adds one by hand; **Edit** changes its details and
 **Delete application** removes it. Its servers, cloud accounts and findings stay, without an App ID, and API clients
 see them as changed.
 
-**Contacts**: add them on the application's page with a role and email. Once someone edits an application's contacts
-in Herald, Salus stops changing them.
+The **Add application** and **Edit** forms have three sections:
+
+| Section | Fields |
+|---|---|
+| **Application** | App ID (locked after adding), Name, Business service, Department |
+| **Notification contacts** | Support team name, Support team email (receives the notifications; several allowed), Application owner, Application owner email (receives escalations), Additional emails (Also notify: copied on every email) |
+| **Notes** | Notes (internal, never emailed) |
+
+A Support team name or Application owner needs an email beside it (the name is kept on its emails), and every email
+address can be at most 254 characters. An App ID that is already in Herald, in any capitals, is refused on the App ID
+box. Emails are a set: the same addresses in another order are no change.
+
+Service portfolio, service area and data classification come from Salus and are shown on the application's page.
+Once someone changes an application's contacts in Herald, Salus stops changing them.
+
+**Import** (left of **Add application**) adds or updates many applications and their contacts from a CSV or Excel
+(.xlsx) file:
+
+1. Download the **Excel template** or **CSV template**. Its columns match the form: App ID, Name, Business service,
+   Department, Support team name, Support team email, Application owner, Application owner email, Additional emails
+   (Also notify) and Notes. Only **App ID** is required, one row per App ID. Several emails in one cell are separated
+   by commas or semicolons.
+2. Choose what happens to **App IDs already in Herald**:
+   - **Update them** (the default): a filled cell replaces the current value, an empty cell keeps it. A filled email
+     cell replaces that role's emails (to remove a contact, edit the application). An email cell holding only commas
+     or semicolons counts as empty. A Support team name or Application owner needs an email: in its own cell, or
+     already on the application.
+   - **Skip them**: only App IDs that aren't in Herald yet are added.
+3. **Upload and check**. Herald checks every row the way the form does (App ID, lengths, email addresses, the same
+   App ID twice in the file) and lists what each row would do: **New**, **Update** (with what changes), **No change**,
+   **Skipped** or **Error** (with the reason). Nothing is saved yet. If any row has an error nothing can be imported:
+   fix the file and upload it again.
+4. **Import**. Each change is made as if by hand, so it is in the audit log and the application's history (plus one
+   `applications.imported` event for the file), and contacts changed this way are managed in Herald from then on.
+   If anything the file touches changed after the check (someone edited one of its applications, say), Herald shows
+   the check again instead of importing, so nobody's edit is overwritten unseen. **Cancel** throws the check away.
+
+Up to 5,000 rows and 10 MB per file: CSV (UTF-8, Windows-1252 or Excel's UTF-16 "Unicode text"), `.xlsx` or `.xlsm`.
+For Excel, the first worksheet is read. The same emails in another order, or notes whose lines end differently, are
+**No change**.
 
 **Cloud accounts**: **Cloud > Cloud accounts > Add cloud account** adds one by hand (Salus adds them too).
 
@@ -144,8 +183,7 @@ Herald emails each application team about its open findings, then follows up unt
 - It counts only findings the application team must fix. Findings handed to resolver teams are mentioned as "Handled
   by other teams". Findings that don't count (approved false positives) are left out, and requests waiting for approval
   are mentioned. Server findings on retired servers are left out.
-- **To** the **Support team** contacts, or the **Technical** contacts when there is no Support team; **copying** Also
-  notify. Escalations go **to** the **Application owner**, copying the team.
+- **To** the **Support team** contacts; **copying** Also notify (Additional emails). Escalations go **to** the **Application owner**, copying the team.
 - **Copy list**: every email to an application or resolver team (notices, reminders and escalations) also goes to
   **Settings > Email > Copy every notification to**, as Bcc (the default, hidden from the team) or Cc (visible, so
   replies to all reach it). Someone already on the email isn't added twice. **Sent emails** and the follow-up
@@ -184,10 +222,37 @@ so you can see whether the team is making progress.
 
 **Teams** (Administrators) holds the teams that fix findings for many applications.
 
-- **Add team**: name, team email (several allowed), escalation contact and email, also notify, and what they fix.
-  People whose email is on a team see its page and its findings.
+- **Add team** and **Edit** use a form in two sections, as in the first Herald:
+
+  | Section | Fields |
+  |---|---|
+  | **Team details** | Team name (unique, ignoring capitals), Description (what the team handles; shown on the list and searchable) |
+  | **Notification contacts** | Team email (receives the team's emails; several allowed, **needed before Herald can email the team**), Escalation contact name and Escalation contact email (receives escalations, with the team copied; one address), Also notify (additional emails copied on every email, as on applications) |
+
+  People whose email is in any of these see the team's page and its findings. The team's page shows the same
+  sections: the description under its name, and a **Notification contacts** card. The list shows each team's
+  contacts (team email, escalation contact, how many are also notified) and flags a team with no team email. The
+  list is in name order. When upgrading to this version, teams whose names differed only in capitals keep them except
+  the newer ones, which get the first free " (2)", " (3)"... that no other team already uses: rename them as you like.
+- **Import** (left of **Add team**) adds or updates many teams from a CSV or Excel (.xlsx) file, the same way as the
+  application import:
+  1. Download the **Excel template** or **CSV template**. Its columns match the form: Team name, Description, Team
+     email, Escalation contact name, Escalation contact email and Also notify. Only **Team name** is required, one row
+     per team. Several emails in one cell are separated by commas or semicolons.
+  2. Choose what happens to **Teams already in Herald** (same name, ignoring capitals): **Update them** (a filled cell
+     replaces the current value, an empty cell keeps it; an email cell holding only commas or semicolons counts as
+     empty) or **Skip them**. An import never renames a team.
+  3. **Upload and check**: every row is checked the way the form does (name length, email addresses, one escalation
+     address, the same team twice in the file) and shown as **New**, **Update**, **No change**, **Skipped** or
+     **Error**. If any row has an error nothing can be imported.
+  4. **Import**: each change is made as if by hand (`team.created` / `team.updated` in the audit log, plus one
+     `teams.imported` event for the file). Importing teams doesn't hand them any findings: add routing rules for that.
+     As with applications, a team changed since the check means the check is shown again.
+
+  Up to 5,000 rows and 10 MB per file. For Excel, the first worksheet is read.
 - **Email the team** on its page sends its open findings from every application, grouped by application, with a CSV
-  that includes the App ID. It has its own follow-up, reminders and **Escalate** (to the escalation email), on the same
+  that includes the App ID. It goes **to** the team email, copying Also notify. It has its own follow-up, reminders and
+  **Escalate** (**to** the escalation contact email, copying the team email and Also notify), on the same
   Notifications pages.
 - **Deleting a team** sends its findings back to their application teams (with history), closes and keeps its
   follow-ups, and deletes its rules.
@@ -261,4 +326,47 @@ findings it covers, the reason, evidence or RITM, and the review date.
 **Records**
 
 - **Audit log**: every sign-in, user, settings, token, ownership, import, notification and false-positive change, with
-  who, when and from where. Filter by action, person and dates. Nothing in it can be changed or deleted.
+  who, when and from where. Filter by action, person and dates. Nothing in it can be changed or deleted, except by
+  **Purge all data**.
+
+**Danger zone** (Superadmin)
+
+- **Purge all data**: see [Purging all data](#purging-all-data).
+
+## Purging all data
+
+**Settings > Purge all data** deletes every record Herald holds, so it is like a new install, but keeps what it needs
+to work. Use it to clear out test or trial data before going live, or to start again from fresh reports. Only a
+**Superadmin** sees the page; other roles get "403 Forbidden".
+
+| Deleted | Kept |
+|---|---|
+| Applications and their contacts | Every user account, including yours, with its role and password (you stay signed in) |
+| Cloud accounts and servers (CMDB inventory) | **Settings**: findings policy and email (SMTP server, stored password, sender, copy list) |
+| Cloud findings, server findings, Qualys hosts and vulnerabilities | Service accounts and API tokens |
+| Resolver teams, routing rules and hand-over history | Webhooks (receivers, events, signing secrets) |
+| False positives and risk acceptances, with evidence files and history | Sign-in lockout records |
+| Send batches, sent emails, follow-ups and their history | |
+| Imports, staged rows and the uploaded files on disk | |
+| Dashboard totals and weekly trends (recounted, empty) | |
+| The webhook delivery log | |
+| The whole audit log (one new entry records the purge) | |
+
+The page shows how many records each group holds now, and warns if an import or a send is still running.
+
+1. **Take a backup first** (see the [Operations runbook](operations.md#3-backups-restore-and-disaster-recovery)).
+   Herald can't back itself up from the page, and a backup is the only way back.
+2. Type **PURGE ALL DATA** (in capitals), enter your password (single sign-on users have none to enter), and tick
+   **I have a recent backup**.
+3. Choose **Purge all data** and confirm. The button works once: a second click, or the same page sent again, doesn't
+   purge again (it would delete the first purge's audit entry). Load the page again to purge again.
+
+Everything is deleted in one database transaction, so a purge either finishes or changes nothing. IDs start again
+from 1. Queued jobs that point at deleted records (import reads and applies, sends, false-positive emails, webhook
+deliveries) are cancelled. Afterwards the audit log holds a single `data.purged` entry with who purged, when, from
+which address, and how many records of each kind were deleted. A wrong password is recorded as
+`data.purge_refused` (an empty password box is just an unfinished form, and isn't). If another task holds the records for more than 15 seconds (a large import being applied, for
+example), the purge gives up and nothing is deleted: wait and try again.
+
+To fill Herald again, import CMDB, Salus and Qualys reports as usual, and the application and resolver team
+spreadsheets.

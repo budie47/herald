@@ -56,7 +56,9 @@ class EscalateForm(StyledFormMixin, forms.Form):
 class ResponseForm(StyledFormMixin, forms.Form):
     responder = forms.CharField(label="Who responded", max_length=200, required=False)
     responded_on = forms.DateField(
-        label="On", initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"})
+        label="On",
+        initial=timezone.localdate,
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
     )
     text = forms.CharField(label="What they said", max_length=5000, widget=forms.Textarea(attrs={"rows": 3}))
     close = forms.BooleanField(label="This settles it: close the follow-up", required=False)

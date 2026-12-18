@@ -9,10 +9,10 @@
   <p class="small text-body-secondary mb-2">First emailed {{ f.opened_at|date:"j M Y" }}{% if f.opened_by %} by {{ f.opened_by.email }}{% endif %} · {{ f.reminders }} reminder{{ f.reminders|pluralize }}{% if f.status != 'responded' %} · waiting {{ f.days_waiting }} day{{ f.days_waiting|pluralize }}, overdue after {{ overdue_days }}{% endif %} · open findings {{ f.first_open }} → {{ f.last_open }}{% if f.last_open < f.first_open %} <i class="bi bi-arrow-down-right text-success" title="Going down"></i>{% elif f.last_open > f.first_open %} <i class="bi bi-arrow-up-right text-danger" title="Going up"></i>{% endif %}</p>
   {% if can.notifications_send %}
   <div class="d-flex flex-wrap gap-2 mb-3">
-    <button class="btn btn-sm btn-outline-success" type="button" data-bs-toggle="modal" data-bs-target="#respond-{{ source }}"><i class="bi bi-chat-left-text me-1"></i>Record response</button>
-    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#remark-{{ source }}"><i class="bi bi-pencil-square me-1"></i>Add remark</button>
-    {% if f.status != 'escalated' %}<span {% if n.escalation_problem %}title="{{ n.escalation_problem }}"{% endif %}><button class="btn btn-sm btn-outline-danger" type="button" data-bs-toggle="modal" data-bs-target="#escalate-{{ source }}" {% if n.escalation_problem %}disabled{% endif %}><i class="bi bi-arrow-up-circle me-1"></i>Escalate to owner</button></span>{% endif %}
-    <button class="btn btn-sm btn-outline-dark" type="button" data-bs-toggle="modal" data-bs-target="#close-{{ source }}"><i class="bi bi-check2-circle me-1"></i>Close</button>
+    <button class="btn btn-sm btn-outline-success" type="button" data-bs-toggle="modal" data-bs-target="#follow-up-respond-{{ source }}"><i class="bi bi-chat-left-text me-1"></i>Record response</button>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#follow-up-remark-{{ source }}"><i class="bi bi-pencil-square me-1"></i>Add remark</button>
+    {% if f.status != 'escalated' %}<span {% if n.escalation_problem %}title="{{ n.escalation_problem }}"{% endif %}><button class="btn btn-sm btn-outline-danger" type="button" data-bs-toggle="modal" data-bs-target="#follow-up-escalate-{{ source }}" {% if n.escalation_problem %}disabled{% endif %}><i class="bi bi-arrow-up-circle me-1"></i>Escalate to owner</button></span>{% endif %}
+    <button class="btn btn-sm btn-outline-dark" type="button" data-bs-toggle="modal" data-bs-target="#follow-up-close-{{ source }}"><i class="bi bi-check2-circle me-1"></i>Close</button>
   </div>
   {% endif %}
 {% else %}

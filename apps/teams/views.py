@@ -9,12 +9,13 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import capability_required
+from apps.core import bulk_import
 from apps.core.forms import apply_errors
 from apps.core.models import SiteSettings
 from apps.findings import policy
 from apps.findings.selectors import open_counts as finding_counts
 
-from . import routing, services
+from . import importer, routing, services
 from .forms import NotifyTeamForm, TeamForm
 from .models import FIELDS, Op, ResolverTeam, RoutingRule, Source, TeamChange
 from .selectors import open_counts, visible_teams
@@ -37,11 +38,21 @@ def team_list(request):
     from apps.notifications.models import OPEN_STATUSES, FollowUp
 
     q = request.GET.get("q", "").strip()
-    teams = visible_teams(request.user).annotate(
-        rules=Count("routing_rules", filter=Q(routing_rules__enabled=True))
+    # Ordered again: Django drops Meta.ordering from a query with GROUP BY, such as this annotate().
+    teams = (
+        visible_teams(request.user)
+        .annotate(rules=Count("routing_rules", filter=Q(routing_rules__enabled=True)))
+        .order_by("name")
     )
     if q:
-        teams = teams.filter(Q(name__icontains=q) | Q(description__icontains=q) | Q(emails__icontains=q))
+        teams = teams.filter(
+            Q(name__icontains=q)
+            | Q(description__icontains=q)
+            | Q(emails__icontains=q)
+            | Q(escalation_name__icontains=q)
+            | Q(escalation_email__icontains=q)
+            | Q(extra_emails__icontains=q)
+        )
     teams = list(teams)
     counts = open_counts(teams)
     days = SiteSettings.load().follow_up_overdue_days
@@ -172,6 +183,46 @@ def team_notify(request, pk):
         return redirect(f"{reverse('teams:detail', args=[team.pk])}?source={source}")
     messages.success(request, f"Email to team {team.name} queued.")
     return redirect("notifications:batch", batch.pk)
+
+
+# Import -----------------------------------------------------------------------------------------------------------
+
+IMPORT = bulk_import.ImportPages(
+    importer=importer,
+    session_key="teams_import",
+    template="teams/import.html",
+    urls={"upload": "teams:import", "apply": "teams:import_apply", "template": "teams:import_template"},
+    noun="team",
+    nouns="teams",
+    key_label="Team",
+    existing_label="Teams already in Herald",
+    done_url="teams:list",
+    changed_notice="Resolver teams changed since the file was checked. Look over the result again.",
+)
+
+
+@capability_required("teams.manage")
+def team_import(request):
+    """Upload a CSV or Excel file of resolver teams and their contacts, and see what importing it would do."""
+    return IMPORT.upload(request)
+
+
+@require_POST
+@capability_required("teams.manage")
+def team_import_apply(request):
+    return IMPORT.apply(request)
+
+
+@capability_required("teams.manage")
+def team_import_template(request, fmt):
+    """An empty file with the import's columns, as CSV or Excel."""
+    return bulk_import.template_response(
+        fmt,
+        file_stem="herald-resolver-teams-template",
+        columns=importer.COLUMNS,
+        sheet_title="Resolver teams",
+        notes=importer.TEMPLATE_NOTES,
+    )
 
 
 # Handing findings over --------------------------------------------------------------------------------------------

@@ -226,14 +226,14 @@ Back up the database. It holds everything except uploaded import files: applicat
 users, false-positive evidence and the job queue.
 
 ```bash
-docker compose exec -T db pg_dump -U herald -Fc herald > herald-$(date +%F).dump
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > herald-$(date +%F).dump
 ```
 
 Restore into an empty database:
 
 ```bash
 docker compose stop web worker
-docker compose exec -T db pg_restore -U herald -d herald --clean --if-exists < herald-2026-12-17.dump
+docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < herald-2026-12-17.dump
 docker compose start web worker
 ```
 

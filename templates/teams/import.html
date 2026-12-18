@@ -1,0 +1,8 @@
+{% extends "_import.html" %}
+{% block title %}Import resolver teams{% endblock %}
+{% block back %}<a class="page-back" href="{% url 'teams:list' %}"><i class="bi bi-arrow-left"></i>Resolver teams</a>{% endblock %}
+{% block heading_text %}Import resolver teams{% endblock %}
+{% block sub %}Add or update many resolver teams and their notification contacts from a CSV or Excel file.{% endblock %}
+{% block skip_help %}Only add teams that aren't in Herald yet.{% endblock %}
+{% block template_intro %}The columns match the Add team form. Only <strong>Team name</strong> is required; one row per team. A row updates the team with the same name, ignoring capitals.{% endblock %}
+{% block import_step %}Changes are made as if by hand, so they are in the audit log. An import never renames a team or hands it findings: add routing rules for that.{% endblock %}

@@ -56,6 +56,16 @@ def follow_ups(request):
     )
 
 
+# The follow-up page has several forms with the same field names (remark, text): each gets its own ids.
+FORM_IDS = {
+    "notify_form": "remind-%s",
+    "escalate_form": "escalate-%s",
+    "response_form": "respond-%s",
+    "remark_form": "remark-%s",
+    "close_form": "close-%s",
+}
+
+
 def _follow_up_context(request, follow_up, **forms):
     site = SiteSettings.load()
     target = follow_up.target
@@ -71,11 +81,12 @@ def _follow_up_context(request, follow_up, **forms):
         "site": site,
         "owner_to": content.recipients(target, True)[0] if target else [],
         "escalation_problem": services.escalation_problem(follow_up, "reason") if follow_up.is_open else None,
-        "notify_form": forms.get("notify_form") or NotifyForm(initial={"source": follow_up.source}),
-        "escalate_form": forms.get("escalate_form") or EscalateForm(),
-        "response_form": forms.get("response_form") or ResponseForm(),
-        "remark_form": forms.get("remark_form") or RemarkForm(),
-        "close_form": forms.get("close_form") or CloseForm(),
+        "notify_form": forms.get("notify_form")
+        or NotifyForm(initial={"source": follow_up.source}, auto_id=FORM_IDS["notify_form"]),
+        "escalate_form": forms.get("escalate_form") or EscalateForm(auto_id=FORM_IDS["escalate_form"]),
+        "response_form": forms.get("response_form") or ResponseForm(auto_id=FORM_IDS["response_form"]),
+        "remark_form": forms.get("remark_form") or RemarkForm(auto_id=FORM_IDS["remark_form"]),
+        "close_form": forms.get("close_form") or CloseForm(auto_id=FORM_IDS["close_form"]),
         "emails": follow_up.emails.order_by("-created_at")[:20],
     }
 
@@ -88,7 +99,7 @@ def follow_up_detail(request, pk):
 
 def _follow_up_action(request, pk, form_class, form_name, action, success):
     follow_up = get_object_or_404(FollowUp.objects.select_related("application", "team"), pk=pk)
-    form = form_class(request.POST)
+    form = form_class(request.POST, auto_id=FORM_IDS[form_name])
     if form.is_valid():
         try:
             result = action(follow_up, form.cleaned_data)

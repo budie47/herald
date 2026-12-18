@@ -6,6 +6,8 @@ from datetime import date, datetime
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 
+from apps.core.text import EMAIL_MAX_LENGTH
+
 DATE_FORMATS = [
     "%d %B %Y",  # Salus: 15 December 2026
     "%d %b %Y",
@@ -56,6 +58,8 @@ def split_emails(text):
         try:
             validate_email(token)
         except ValidationError:
+            continue
+        if len(token) > EMAIL_MAX_LENGTH:  # validate_email doesn't check the whole length
             continue
         if token not in emails:
             emails.append(token)

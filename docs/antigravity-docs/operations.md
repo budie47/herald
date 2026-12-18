@@ -47,7 +47,7 @@ docker compose up -d --build
 
 ```bash
 cd /opt/herald
-docker compose exec -T db pg_dump -U "${POSTGRES_USER:-herald}" -Fc "${POSTGRES_DB:-herald}" > herald-$(date -u +%F).dump
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > herald-$(date -u +%F).dump
 ```
 
 ### Restore into the database
@@ -57,7 +57,7 @@ Stop `web` and `worker` first so no open connections or background jobs interfer
 ```bash
 cd /opt/herald
 docker compose stop web worker
-docker compose exec -T db pg_restore -U "${POSTGRES_USER:-herald}" -d "${POSTGRES_DB:-herald}" --clean --if-exists < herald-2026-12-17.dump
+docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < herald-2026-12-17.dump
 docker compose start web worker
 ```
 
@@ -150,7 +150,7 @@ If a release introduced a schema migration, **you must restore the pre-upgrade d
 cd /opt/herald
 docker compose stop web worker
 git checkout "$(cat /tmp/herald-before-upgrade.sha)"
-docker compose exec -T db pg_restore -U "${POSTGRES_USER:-herald}" -d "${POSTGRES_DB:-herald}" --clean --if-exists < /var/backups/herald/<pre-upgrade>.dump
+docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < /var/backups/herald/<pre-upgrade>.dump
 docker compose up -d --build
 ```
 

@@ -1,0 +1,84 @@
+{% extends "settings/_base.html" %}
+{% load humanize %}
+{% block title %}Purge all data{% endblock %}
+{% block settings_content %}
+<h2 class="h5 mb-1">Purge all data</h2>
+<p class="text-body-secondary small mb-3">Deletes every record Herald holds, so it is like a new install, but keeps the users, settings and integrations it needs to work. Use it to clear out test data before going live, or to start again from fresh reports.</p>
+
+<div class="callout callout-danger mb-3">
+  <div class="callout-title"><i class="bi bi-exclamation-octagon me-1"></i>This can't be undone</div>
+  {{ total|intcomma }} record{{ total|pluralize }} and {{ files|intcomma }} uploaded file{{ files|pluralize }} will be deleted for good. The only way back is to restore a backup.
+</div>
+
+<div class="callout callout-warn mb-3">
+  <div class="callout-title"><i class="bi bi-database-down me-1"></i>Take a backup first</div>
+  Herald can't back itself up from this page. Ask whoever runs the server to run the scheduled backup now, or to take one by hand, and to check it finished:
+  <pre class="mb-1 mt-2"><code>cd /opt/herald
+sudo install -d -m 700 /var/backups/herald
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' \
+  | sudo tee /var/backups/herald/herald-before-purge-$(date -u +%F).dump &gt; /dev/null</code></pre>
+  The single quotes matter: the database name and user come from the <code>db</code> container, as set in <code>.env</code>.
+  The <em>Operations runbook &rsaquo; Backups</em> section of the documentation (<code>docs/operations.md</code>) explains how to restore it.
+</div>
+
+{% if busy.imports or busy.batches %}
+<div class="callout callout-warn mb-3">
+  <div class="callout-title"><i class="bi bi-hourglass-split me-1"></i>Work in progress</div>
+  {% if busy.imports %}{{ busy.imports }} import{{ busy.imports|pluralize }} {{ busy.imports|pluralize:"is,are" }} being read or applied. {% endif %}{% if busy.batches %}{{ busy.batches }} send batch{{ busy.batches|pluralize:"es" }} {{ busy.batches|pluralize:"is,are" }} sending. {% endif %}A purge stops {{ busy.imports|add:busy.batches|pluralize:"it,them" }}; wait for {{ busy.imports|add:busy.batches|pluralize:"it,them" }} to finish if you need the result.
+</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title-sm text-danger"><i class="bi bi-trash me-1"></i>Deleted</h3></div>
+      <ul class="list-group list-group-flush" id="purge-deleted">
+        {% for group, n in purged %}
+        <li class="list-group-item d-flex justify-content-between align-items-start gap-3">
+          <div><div class="fw-semibold small">{{ group.label }}</div><div class="small text-body-secondary">{{ group.description }}</div></div>
+          <span class="badge text-bg-light border">{{ n|intcomma }}</span>
+        </li>
+        {% endfor %}
+        <li class="list-group-item d-flex justify-content-between align-items-start gap-3">
+          <div><div class="fw-semibold small">Uploaded files</div><div class="small text-body-secondary">The import files on disk.</div></div>
+          <span class="badge text-bg-light border">{{ files|intcomma }}</span>
+        </li>
+        <li class="list-group-item">
+          <div class="fw-semibold small">Queued jobs for deleted records</div><div class="small text-body-secondary">Waiting import reads and applies, sends, false-positive emails and webhook deliveries are cancelled.</div>
+        </li>
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title-sm text-success"><i class="bi bi-shield-check me-1"></i>Kept</h3></div>
+      <ul class="list-group list-group-flush" id="purge-kept">
+        {% for group in kept %}
+        <li class="list-group-item"><div class="fw-semibold small">{{ group.label }}</div><div class="small text-body-secondary">{{ group.description }}</div></li>
+        {% endfor %}
+      </ul>
+      <div class="card-body small text-body-secondary border-top">IDs start again from 1. The next CMDB, Salus and Qualys imports, and the application and team imports, fill Herald again.</div>
+    </div>
+  </div>
+</div>
+
+<div class="card border-danger">
+  <div class="card-header bg-danger-subtle"><h3 class="card-title-sm text-danger-emphasis"><i class="bi bi-radioactive me-1"></i>Danger zone</h3></div>
+  <div class="card-body">
+    <form method="post" novalidate class="col-xl-8" data-confirm="Delete all Herald data now? This can't be undone." data-submit-once>
+      {% csrf_token %}
+      {{ form.token }}
+      {% include "_form_errors.html" %}
+      {% if form.token.errors %}<div class="alert alert-danger">{% for error in form.token.errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+      <div class="mb-3">
+        <label class="form-label" for="{{ form.confirm.id_for_label }}">Type <strong class="font-monospace user-select-all">{{ phrase }}</strong> to confirm</label>
+        {{ form.confirm }}
+        {% for error in form.confirm.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      </div>
+      {% if form.password %}{% include "_field.html" with field=form.password %}{% else %}<p class="small text-body-secondary">You sign in with single sign-on, so Herald has no password to ask for.</p>{% endif %}
+      {% include "_field.html" with field=form.backup %}
+      <button class="btn btn-danger" type="submit"><i class="bi bi-trash me-1"></i>Purge all data</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

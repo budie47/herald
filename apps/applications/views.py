@@ -6,19 +6,19 @@ from django.db.models import Count
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.utils.html import format_html_join
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.decorators import capability_required
+from apps.core import bulk_import
 from apps.core.forms import apply_errors
 from apps.core.models import AuditEvent
 from apps.core.pagination import PAGE_SIZES, paginate
 from apps.findings.selectors import open_counts
 from apps.findings.team_context import team_context
 
-from . import services
-from .forms import ApplicationForm, ContactForm
-from .models import Application, Contact, ContactRole, Source
+from . import importer, services
+from .forms import ApplicationForm, contacts_changed
+from .models import Application, ContactRole, Source
 from .selectors import application_list, visible_applications
 
 DUE_SOON = timedelta(days=7)
@@ -72,15 +72,13 @@ def app_list(request):
 def app_detail(request, app_id):
     app = _get_visible(request, app_id)
     contacts = list(app.contacts.all())
-    by_role = [(label, [c for c in contacts if c.role == value]) for value, label in ContactRole.choices]
     servers = app.servers.order_by("name_key")
     accounts = app.cloud_accounts.order_by("provider", "account_id")
     history = AuditEvent.objects.filter(target_type="applications.application", target_id=str(app.pk))[:20]
     context = {
         "app": app,
-        "contacts_by_role": [(label, items) for label, items in by_role if items],
+        "contacts": _contact_sections(contacts),
         "contact_count": len(contacts),
-        "contact_form": ContactForm(),
         "server_count": servers.count(),
         "servers": servers[:50],
         "accounts": accounts,
@@ -95,6 +93,26 @@ def app_detail(request, app_id):
     only_server = not context["cloud_counts"]["total"] and context["server_counts"]["total"]
     context["initial_source"] = "server" if only_server else "cloud"
     return render(request, "applications/detail.html", context)
+
+
+def _contact_sections(contacts):
+    """The Contacts card, in the order of the form's Notification contacts section."""
+
+    def of(role):
+        return [c for c in contacts if c.role == role]
+
+    def name(items):
+        return next((c.name for c in items if c.name), "")
+
+    support, owners = of(ContactRole.SUPPORT), of(ContactRole.OWNER)
+    return {
+        "support_name": name(support),
+        "support": support,
+        "owner_name": name(owners),
+        "owners": owners,
+        "extra": of(ContactRole.OTHER),
+        "group": of(ContactRole.GROUP),
+    }
 
 
 ROWS_ON_PAGE = 25
@@ -191,7 +209,9 @@ def _notify_context(request, app):
     for source in Source.values:
         follow_up = services.open_follow_up(app, source)
         escalated = getattr(follow_up, "status", "") == FollowUpStatus.ESCALATED
-        ids = f"{source}-%s"  # two sets of the same forms on one page
+        # Two sets of the same forms on one page, and several share field names (text): each needs its own ids, or
+        # a label focuses another form's field.
+        ids = f"follow-up-{source}-%s-%%s"
         events = list(
             FollowUpEvent.objects.filter(follow_up__application=app, follow_up__source=source)
             .select_related("actor", "notification")
@@ -208,10 +228,10 @@ def _notify_context(request, app):
             ).first(),
             "events": events[:TIMELINE_EVENTS],
             "more_events": len(events) > TIMELINE_EVENTS,
-            "response_form": ResponseForm(auto_id=ids),
-            "remark_form": RemarkForm(auto_id=ids),
-            "escalate_form": EscalateForm(auto_id=ids),
-            "close_form": CloseForm(auto_id=ids),
+            "response_form": ResponseForm(auto_id=ids % "respond"),
+            "remark_form": RemarkForm(auto_id=ids % "remark"),
+            "escalate_form": EscalateForm(auto_id=ids % "escalate"),
+            "close_form": CloseForm(auto_id=ids % "close"),
         }
     return out
 
@@ -223,12 +243,15 @@ TIMELINE_EVENTS = 10
 def app_create(request):
     form = ApplicationForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
+        fields = {k: v for k, v in form.cleaned_data.items() if k not in form.CONTACT_FIELDS}
         try:
-            app = services.create_application(actor=request.user, request=request, **form.cleaned_data)
+            app = services.create_application(
+                actor=request.user, request=request, contacts=form.contact_data(), **fields
+            )
         except ValidationError as exc:
             apply_errors(form, exc)
         else:
-            messages.success(request, f"{app.app_id} was registered. Add its contacts next.")
+            messages.success(request, f"{app.app_id} was added.")
             return redirect("applications:detail", app_id=app.app_id)
     return render(request, "applications/form.html", {"form": form, "creating": True})
 
@@ -238,9 +261,11 @@ def app_edit(request, app_id):
     app = get_object_or_404(Application, app_id__iexact=app_id)
     form = ApplicationForm(request.POST or None, instance=app, editing=True)
     if request.method == "POST" and form.is_valid():
-        fields = {k: form.cleaned_data[k] for k in services.APP_FIELDS}
+        fields = {k: form.cleaned_data[k] for k in services.APP_FIELDS if k in form.cleaned_data}
         app.refresh_from_db()
         services.update_application(actor=request.user, application=app, request=request, **fields)
+        if contacts_changed(app, form.contact_data()):
+            services.set_contacts(actor=request.user, application=app, request=request, **form.contact_data())
         messages.success(request, f"{app.app_id} was updated.")
         return redirect("applications:detail", app_id=app.app_id)
     return render(request, "applications/form.html", {"form": form, "app": app})
@@ -257,33 +282,6 @@ def app_delete(request, app_id):
     return render(request, "applications/delete.html", context)
 
 
-@require_POST
-@capability_required("applications.manage")
-def contact_add(request, app_id):
-    app = get_object_or_404(Application, app_id__iexact=app_id)
-    form = ContactForm(request.POST)
-    if form.is_valid():
-        try:
-            services.add_contact(actor=request.user, application=app, request=request, **form.cleaned_data)
-        except ValidationError as exc:
-            messages.error(request, " ".join(exc.messages))
-        else:
-            messages.success(request, f"{form.cleaned_data['email']} was added.")
-    else:
-        errors = format_html_join(" ", "{}", ((e,) for errs in form.errors.values() for e in errs))
-        messages.error(request, errors)
-    return redirect("applications:detail", app_id=app.app_id)
-
-
-@require_POST
-@capability_required("applications.manage")
-def contact_remove(request, app_id, pk):
-    contact = get_object_or_404(Contact, pk=pk, application__app_id__iexact=app_id)
-    services.remove_contact(actor=request.user, contact=contact, request=request)
-    messages.success(request, f"{contact.email} was removed.")
-    return redirect("applications:detail", app_id=contact.application.app_id)
-
-
 @require_GET
 def app_lookup(request):
     """<option>s for App ID inputs (datalist), from the applications this user can see."""
@@ -294,3 +292,48 @@ def app_lookup(request):
     q = request.GET.get("app_id", "") or request.GET.get("q", "")
     apps = application_list(request.user, q=q.strip())[:20] if q.strip() else []
     return render(request, "applications/_lookup_options.html", {"apps": apps})
+
+
+# Import ------------------------------------------------------------------------------------------------------------
+
+IMPORT = bulk_import.ImportPages(
+    importer=importer,
+    session_key="applications_import",
+    template="applications/import.html",
+    urls={
+        "upload": "applications:import",
+        "apply": "applications:import_apply",
+        "template": "applications:import_template",
+    },
+    noun="application",
+    nouns="applications",
+    key_label="App ID",
+    key_class="font-monospace",
+    existing_label="App IDs already in Herald",
+    done_url="applications:list",
+    changed_notice="Applications changed since the file was checked. Look over the result again.",
+)
+
+
+@capability_required("applications.manage")
+def app_import(request):
+    """Upload a CSV or Excel file of applications and their contacts, and see what importing it would do."""
+    return IMPORT.upload(request)
+
+
+@require_POST
+@capability_required("applications.manage")
+def app_import_apply(request):
+    return IMPORT.apply(request)
+
+
+@capability_required("applications.manage")
+def app_import_template(request, fmt):
+    """An empty file with the import's columns, as CSV or Excel."""
+    return bulk_import.template_response(
+        fmt,
+        file_stem="herald-applications-template",
+        columns=importer.COLUMNS,
+        sheet_title="Applications",
+        notes=importer.TEMPLATE_NOTES,
+    )

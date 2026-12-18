@@ -1,0 +1,6 @@
+{% load herald %}
+<div class="contact">
+  <span class="avatar avatar-sm avatar-muted" aria-hidden="true">{{ contact.name|default:contact.email|initials }}</span>
+  <div class="contact-main"><div class="contact-email" title="{{ contact.email }}">{{ contact.email }}</div>{% if contact.name and contact.name != role_name %}<div class="contact-name small text-body-secondary">{{ contact.name }}</div>{% endif %}</div>
+  {% if contact.source != 'manual' %}<span class="badge text-bg-light border" title="From {{ contact.get_source_display }}">{{ contact.get_source_display }}</span>{% endif %}
+</div>

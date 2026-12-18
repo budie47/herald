@@ -1,0 +1,5 @@
+{% load herald %}
+<div class="contact">
+  <span class="avatar avatar-sm avatar-muted" aria-hidden="true">{{ name|default:email|initials }}</span>
+  <div class="contact-main"><div class="contact-email" title="{{ email }}">{{ email }}</div></div>
+</div>

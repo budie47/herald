@@ -57,3 +57,10 @@ def test_signed_in_user_gets_only_their_data():
     assert [a["app_id"] for a in client.get("/api/v1/applications").json()["items"]] == ["APP-MINE"]
     assert client.get("/api/v1/servers").json()["items"] == []
     assert client.get("/api/v1/applications/APP-OTHER").status_code == 404
+
+
+def test_application_search_covers_the_department_like_the_web_list(client, token):
+    make_app("APP-1", "Portal", department="Cyber Security")
+    make_app("APP-2", "Other")
+    data = get(client, "/applications", token, q="cyber").json()
+    assert [a["app_id"] for a in data["items"]] == ["APP-1"]

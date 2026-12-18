@@ -353,7 +353,7 @@ STAMP=$(date -u +%Y-%m-%d_%H%M%S)
 DUMP_FILE="${BACKUP_DIR}/herald-${STAMP}.dump"
 
 cd "${HERALD_DIR}"
-docker compose exec -T db pg_dump -U "${POSTGRES_USER:-herald}" -Fc "${POSTGRES_DB:-herald}" > "${DUMP_FILE}"
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > "${DUMP_FILE}"
 chmod 600 "${DUMP_FILE}"
 
 # Keep the 14 newest dumps

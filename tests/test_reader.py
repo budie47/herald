@@ -86,3 +86,31 @@ def test_csv_quotes_inside_long_cells_keep_columns_in_place(tmp_path):
     path.write_text(text, encoding="utf-8")
     _, rows = rows_of(path)
     assert [r[1]["app_id"] for r in rows] == ["APP-1", "APP-2"]
+
+
+@pytest.mark.parametrize("encoding", ["utf-16", "utf-16-be"])
+def test_utf16_csv_with_a_byte_order_mark_is_read(tmp_path, encoding):
+    path = tmp_path / "list.csv"
+    bom = "\ufeff" if encoding == "utf-16-be" else ""  # Python's "utf-16" writes its own
+    path.write_bytes((bom + "Asset Name,App ID\r\nsrv-1,APP-1\r\n").encode(encoding))
+    assert rows_of(path)[1][0][1] == {"name": "srv-1", "app_id": "APP-1"}
+
+
+@pytest.mark.parametrize(
+    "data",
+    ["Asset Name\r\nsrv-1\r\n".encode("utf-16-le"), b"Asset Name\r\nsrv\x00-1\r\n"],
+    ids=["no-bom", "nul"],
+)
+def test_text_with_nul_characters_is_refused(tmp_path, data):
+    # PostgreSQL can't store a NUL; reading one used to crash the import with a database error.
+    path = tmp_path / "list.csv"
+    path.write_bytes(data)
+    with pytest.raises(FileProblem, match="isn't readable text"):
+        rows_of(path)
+
+
+def test_email_lists_from_files_drop_addresses_too_long_to_store():
+    from apps.ingest.values import split_emails
+
+    long_email = "a" * 60 + "@" + ".".join(["b" * 50] * 4) + ".com"
+    assert split_emails(f"ok@example.com; {long_email}") == ["ok@example.com"]

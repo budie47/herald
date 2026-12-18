@@ -64,7 +64,7 @@ def _one(found, what):
 
 
 class ContactOut(Schema):
-    role: str = Field(description="support, owner, technical, business, cms, group, financial or other")
+    role: str = Field(description="support, owner, group or other (also notify)")
     email: str
     name: str
     source: str = Field(description="Where it came from: manual (Herald), salus or cmdb")
@@ -74,6 +74,7 @@ class ApplicationOut(Schema):
     app_id: str
     name: str
     service: str
+    department: str
     portfolio: str
     service_area: str
     data_classification: str
@@ -173,7 +174,7 @@ class ApplicationDetailOut(ApplicationOut):
 
 
 class ApplicationFilters(SyncFilter):
-    q: str = Field("", description="Part of the App ID, name or business service")
+    q: str = Field("", description="Part of the App ID, name, business service or department")
     contact: str = Field("", description="Applications where this email is a contact (needs contacts:read)")
 
 
@@ -197,7 +198,10 @@ def list_applications(request, filters: Query[ApplicationFilters], page: Query[P
     qs = _with_contacts(request, _applications(request))
     if filters.q:
         qs = qs.filter(
-            Q(app_id__icontains=filters.q) | Q(name__icontains=filters.q) | Q(service__icontains=filters.q)
+            Q(app_id__icontains=filters.q)
+            | Q(name__icontains=filters.q)
+            | Q(service__icontains=filters.q)
+            | Q(department__icontains=filters.q)
         )
     if filters.contact:
         check_scope(request, Scope.CONTACTS)

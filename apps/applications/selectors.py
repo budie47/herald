@@ -34,6 +34,7 @@ def application_list(user, *, q="", contacts="", source=""):
             Q(app_id__icontains=q)
             | Q(name__icontains=q)
             | Q(service__icontains=q)
+            | Q(department__icontains=q)
             | Q(portfolio__icontains=q)
             | Q(pk__in=Contact.objects.filter(email__icontains=q).values("application_id"))
         )

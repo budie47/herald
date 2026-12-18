@@ -304,9 +304,9 @@ Herald 2 uses **Procrastinate 3.12** backed directly by PostgreSQL (no Redis/Rab
 - Every email — whether triggered from an application page, a resolver team page, or **Notifications > Send** — creates a `SendBatch` with one or more `Notification` items.
 - **Crash-safe sending:** Before talking to SMTP, the item's status becomes `SENDING` inside a committed transaction (and no DB lock is held during network I/O). If the worker crashes mid-SMTP, the next worker run detects any `SENDING` row and marks it **`CHECK`** instead of blindly re-sending a duplicate email.
 - **Recipients & copy list:**
-  - Application team email: **To** `Support team` contacts (falling back to `Technical` contacts if no Support team exists); **Cc** `Also notify` contacts.
+  - Application team email: **To** `Support team` contacts (Salus fills these from its OMNI Technical contact when Herald has none); **Cc** `Also notify` contacts.
   - Escalation (and reminders while escalated): **To** `Application owner`; **Cc** the team contacts.
-  - Resolver team email: **To** team `emails`; **Cc** `extra_emails` (escalations go **To** `escalation_email`).
+  - Resolver team email: **To** the team email (`emails`); **Cc** Also notify (`extra_emails`). Escalations (and reminders while escalated) go **To** the escalation contact email (`escalation_email`), **Cc** the team email and Also notify.
   - **Global copy list (`SiteSettings.copy_emails`):** Automatically appended to every notification, reminder, and escalation as **Bcc** (default) or **Cc** (`SiteSettings.copy_as`), deduplicated against existing `To`/`Cc`.
 - **Attachments:** Every open finding is formatted into a formula-safe CSV. If it exceeds `SiteSettings.max_attachment_mb` (default 10 MB), Herald compresses it as `.csv.zip`. If the zip still exceeds the limit, the email omits the attachment and links directly to Herald.
 
@@ -316,10 +316,22 @@ Herald 2 uses **Procrastinate 3.12** backed directly by PostgreSQL (no Redis/Rab
 - **Human override (`team_locked`):** Findings manually handed over (or returned to the application team) have `team_locked = True` and are skipped by rules until someone clicks **Let the routing rules decide**.
 - **Scale:** Rule execution updates findings in bulk SQL and writes `TeamChange` audit history using set-based `INSERT ... SELECT`, handling hundreds of thousands of findings in seconds.
 
+### Bulk imports of reference data (`apps/core/bulk_import.py`)
+- Applications (`apps/applications/importer.py`) and resolver teams (`apps/teams/importer.py`) are imported from CSV or Excel on their own pages, without the worker and the staged `ImportRun` pipeline, because the files are small (at most 5,000 rows, 10 MB).
+- Each importer only describes its columns and plans or applies one row: every row is validated by the same form as the Add page and written by the same services, so audit events and webhooks match a change made by hand.
+- `bulk_import` holds the shared parts: reading the file with `apps.ingest.reader`, the plan (`New`, `Update`, `No change`, `Skipped`, `Error`), the upload-check-import pages (`ImportPages`, with `templates/_import.html`), and the CSV and Excel templates.
+- The check is stored in the session under a one-time token. **Import** plans the rows again and refuses (showing the new check) if anything changed since, and applies the whole file in one transaction, so nothing is imported if any row has an error.
+
 ### False positives & risk acceptances (`apps/dispositions/`)
 - Supports two kinds (`false_positive` requiring evidence/link; `risk_accepted` requiring exception RITM) and three scopes (`findings`, `app`, `everywhere`).
 - **Four-eyes enforcement:** `requested_by_id == actor.id` is strictly rejected in `services.py` for approve/reject actions.
 - **Sync:** After every import and daily at 03:15 UTC, `sync_all()` expires past-`review_by` approvals, extends active `app`/`everywhere` dispositions to newly discovered matching findings, clears `findings`-scoped requests whose findings all came back after remediation, and emails 14-day advance reminders to requesters.
+
+### Purge all data (`apps/core/purge.py`)
+- **Settings > Purge all data** (`settings:purge`, capability `data.purge`, Superadmin only) wipes Herald back to a fresh install while keeping users, `SiteSettings`, service accounts and API tokens, and webhooks.
+- `PURGED` and `KEPT` list every Herald model in named groups; the page shows both lists with live row counts, and `tests/test_purge.py` fails if a new model is in neither, so every new model needs a decision.
+- `purge_all()` runs in one transaction: `SET CONSTRAINTS ALL IMMEDIATE`, a 15-second `lock_timeout`, then a single `TRUNCATE <purged tables and their auto-created many-to-many tables> RESTART IDENTITY` **without `CASCADE`**, so PostgreSQL refuses (and nothing is deleted) if a kept table ever references a purged one. In the same transaction it cancels queued Procrastinate jobs that carry a purged row's ID (`read_import`, `apply_import`, `send_batch`, `email_requester`, `deliver_webhook`; IDs restart at 1, so a stale job could otherwise act on a new row), writes the one `data.purged` audit entry, and queues a dashboard recount. After commit it removes `MEDIA_ROOT/imports/`, where import uploads are stored.
+- The form needs the phrase `PURGE ALL DATA`, the user's current password (unless the account only signs in through SSO) and a backup acknowledgement; the view is CSRF protected, never cached, and only a valid `POST` deletes anything.
 
 ---
 
@@ -356,13 +368,13 @@ Herald 2 uses **Procrastinate 3.12** backed directly by PostgreSQL (no Redis/Rab
 | **Brute-force defence** | Sign-in lockout | `django-axes`: 5 failed attempts per `(email, client_ip)` → 15-minute lockout (`HERALD_TRUST_X_REAL_IP` aware) |
 | **Session hardening** | Cookie flags & lifetime | 8-hour timeout, `HttpOnly`, `SameSite=Lax`, `Secure` behind HTTPS; 1-hour password reset token expiry |
 | **XSS & framing** | Strict CSP + security headers | `default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `nosniff`. Zero inline `<script>` or `style=` anywhere |
-| **Authorisation** | Capability RBAC + row scoping | 15 explicit capabilities in `apps/accounts/roles.py` checked via `@capability_required` / `user.has_capability()`; `User` role strictly scoped to applications & resolver teams where their email is listed |
+| **Authorisation** | Capability RBAC + row scoping | 16 explicit capabilities in `apps/accounts/roles.py` checked via `@capability_required` / `user.has_capability()`; `User` role strictly scoped to applications & resolver teams where their email is listed |
 | **Exception governance** | Four-eyes approval | Requesters cannot approve/reject their own dispositions |
 | **Secrets at rest** | Fernet encryption + SHA-256 hashing | SMTP passwords and webhook secrets encrypted via `HERALD_ENCRYPTION_KEY` (or HKDF-SHA256 derived from `DJANGO_SECRET_KEY`). API tokens stored only as SHA-256 hashes; passwords hashed via Django PBKDF2 |
 | **CSV injection** | Formula escaping | `apps/core/csvsafe.py` prefixes cells beginning with `=`, `+`, `-`, `@`, `\t`, `\r` with `'` and emits UTF-8 BOM |
 | **Upload safety** | Non-served media + size/type caps | Uploads stored in `/data/uploads` (`0640`), never served by Nginx or Django; strict extension allowlist and 200 MB cap; evidence files validated by extension & 10 MB cap and stored in DB |
 | **Webhook SSRF/leakage** | HTTPS-only, no redirects, no URL creds | `check_url()` rejects embedded credentials and plain HTTP (in prod); `_NoRedirects` prevents redirect leakage of signed payloads |
-| **Accountability** | Append-only audit log | `AuditEvent` records actor, IP, target, action, and structured JSON details; never edited or deleted by the app. Procrastinate logger set to `WARNING` to prevent sensitive job args entering logs |
+| **Accountability** | Append-only audit log | `AuditEvent` records actor, IP, target, action, and structured JSON details; never edited, and deleted only by the Superadmin-only **Purge all data**, which leaves one `data.purged` entry naming who purged and when. Procrastinate logger set to `WARNING` to prevent sensitive job args entering logs |
 
 ### Trust boundaries
 

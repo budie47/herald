@@ -7,6 +7,14 @@ from apps.accounts.roles import has_capability
 from .models import ResolverTeam
 
 
+def name_taken(name, exclude=None):
+    """The team (other than `exclude`) already called `name`, ignoring capitals."""
+    teams = ResolverTeam.objects.filter(name__iexact=(name or "").strip())
+    if exclude is not None and exclude.pk:
+        teams = teams.exclude(pk=exclude.pk)
+    return teams.first()
+
+
 def teams_of(user):
     """The teams whose emails (team, escalation or also notify) include the user's."""
     email = (getattr(user, "email", "") or "").lower()

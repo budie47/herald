@@ -37,4 +37,5 @@ urlpatterns = [
         "webhooks/deliveries/<int:pk>/redeliver/", webhook_views.delivery_redeliver, name="webhook_redeliver"
     ),
     path("audit/", views.audit_log, name="audit"),
+    path("purge/", views.purge_data, name="purge"),
 ]

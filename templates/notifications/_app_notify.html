@@ -16,11 +16,11 @@
       <summary class="small text-primary">{% if f %}Send a reminder…{% else %}Notify the team…{% endif %}</summary>
       <form method="post" action="{% url 'notifications:notify_app' app.app_id %}" class="mt-2">
         {% csrf_token %}<input type="hidden" name="source" value="{{ source }}">
-        <label class="form-label small" for="remark-{{ source }}">Message for the team (optional)</label>
-        <textarea class="form-control form-control-sm mb-2" id="remark-{{ source }}" name="remark" rows="2" maxlength="2000"></textarea>
+        <label class="form-label small" for="notify-message-{{ source }}">Message for the team (optional)</label>
+        <textarea class="form-control form-control-sm mb-2" id="notify-message-{{ source }}" name="remark" rows="2" maxlength="2000"></textarea>
         <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send me-1"></i>{% if f %}Send reminder{% else %}Send{% endif %}</button>
       </form>
     </details>
-    {% else %}<p class="small text-danger mt-2 mb-0">{% if f.status == 'escalated' %}No Application owner email.{% else %}No Support team or Technical contact email.{% endif %} Add one under Contacts.</p>{% endif %}
+    {% else %}<p class="small text-danger mt-2 mb-0">{% if f.status == 'escalated' %}No Application owner email.{% else %}No Support team email.{% endif %} Add one under Notification contacts.</p>{% endif %}
   {% endif %}
 </div>

@@ -47,8 +47,13 @@ docker compose up -d --build
 
 ```bash
 cd /opt/herald
-docker compose exec -T db pg_dump -U "${POSTGRES_USER:-herald}" -Fc "${POSTGRES_DB:-herald}" > herald-$(date -u +%F).dump
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' \
+  | sudo tee /var/backups/herald/herald-$(date -u +%F).dump > /dev/null
 ```
+
+Keep the single quotes: the database user and name are read inside the `db` container, as `.env` sets them. (Written
+as `"${POSTGRES_USER:-herald}"`, your shell would fill in `herald`, which fails if `.env` names another database.)
+`/var/backups/herald` is the backup folder from the installation (`chmod 700`).
 
 ### Restore into the database
 
@@ -57,11 +62,20 @@ Stop `web` and `worker` first so no open connections or background jobs interfer
 ```bash
 cd /opt/herald
 docker compose stop web worker
-docker compose exec -T db pg_restore -U "${POSTGRES_USER:-herald}" -d "${POSTGRES_DB:-herald}" --clean --if-exists < herald-2026-12-17.dump
+docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < /var/backups/herald/herald-2026-12-17.dump
 docker compose start web worker
 ```
 
 Verify with `curl -s http://127.0.0.1:8000/healthz` and check `docker compose logs --tail=50 web worker`.
+
+### Before Settings > Purge all data
+
+**Settings > Purge all data** (Superadmin) deletes every application, finding, team, follow-up, import (with its
+uploaded files) and the audit log, keeping users, settings, service accounts and webhooks (see the
+[Administrator guide](admin-guide.md#purging-all-data)). Take a manual backup just before, as above, and keep it until
+you are sure nothing is needed from it (the purge page shows the command, writing to `/var/backups/herald`). To undo
+a purge, restore that backup as above. Restoring the database alone brings back import records whose uploaded files
+the purge deleted; that only matters for an import that was never applied.
 
 ### Disaster recovery on a brand-new host
 
@@ -150,7 +164,7 @@ If a release introduced a schema migration, **you must restore the pre-upgrade d
 cd /opt/herald
 docker compose stop web worker
 git checkout "$(cat /tmp/herald-before-upgrade.sha)"
-docker compose exec -T db pg_restore -U "${POSTGRES_USER:-herald}" -d "${POSTGRES_DB:-herald}" --clean --if-exists < /var/backups/herald/<pre-upgrade>.dump
+docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < /var/backups/herald/<pre-upgrade>.dump
 docker compose up -d --build
 ```
 

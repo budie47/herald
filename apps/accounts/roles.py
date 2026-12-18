@@ -15,7 +15,7 @@ class Role(models.TextChoices):
 
 
 ROLE_DESCRIPTIONS = {
-    Role.SUPERADMIN: "Everything, including users and roles.",
+    Role.SUPERADMIN: "Everything, including users, roles and purging all data.",
     Role.ADMINISTRATOR: "Manage settings, service accounts, upload data, manage applications and send notifications.",
     Role.OPERATION: "View everything and keep application ownership up to date.",
     Role.USER: "View only the applications where their email is a contact.",
@@ -39,12 +39,13 @@ CAPABILITIES = {
     "settings.manage": ("Change email and general settings", ADMINS),
     "audit.view": ("View the audit log", ADMINS),
     "applications.view_all": ("See every application (Users see only those where they are a contact)", STAFF),
-    "applications.manage": ("Register, edit and delete applications and their contacts", ADMINS),
+    "applications.manage": ("Add, edit and delete applications and their contacts", ADMINS),
     "cloud_accounts.assign": ("Add cloud accounts and assign them to App IDs", STAFF),
     "servers.assign": ("Assign servers without a CMDB App ID", STAFF),
     "imports.manage": ("Upload, apply and discard data imports", ADMINS),
     "notifications.view": ("See follow-ups, sent emails and send batches", STAFF),
     "notifications.send": ("Email application teams, record responses and escalate", ADMINS),
+    "data.purge": ("Purge all data, leaving Herald like a new install", frozenset({Role.SUPERADMIN})),
 }
 
 

@@ -5,23 +5,35 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core import audit
+from apps.core.text import same
 from apps.dashboard.services import request_refresh
 from apps.webhooks import services as webhooks
 
 from . import routing
 from .models import ResolverTeam, RoutingRule, Source
+from .selectors import name_taken
 
 MAX_HAND_OVER = 500
-TEAM_FIELDS = ["name", "emails", "escalation_name", "escalation_email", "extra_emails", "description"]
+TEAM_FIELDS = ["name", "description", "emails", "escalation_name", "escalation_email", "extra_emails"]
 RULE_FIELDS = ["name", "source", "conditions", "team", "enabled", "note"]
 
 
 # Teams ------------------------------------------------------------------------------------------------------------
 
 
+def _check_name(team):
+    other = name_taken(team.name, exclude=team)
+    if other is not None:
+        raise ValidationError(
+            {"name": f"There is already a team called {other.name} (capitals don't matter)."}
+        )
+
+
 @transaction.atomic
 def create_team(*, actor, request=None, **fields):
     team = ResolverTeam(created_by=actor, **{k: fields.get(k, "") for k in TEAM_FIELDS})
+    team.name = team.name.strip()
+    _check_name(team)
     team.full_clean()
     team.save()
     audit.record("team.created", actor=actor, target=team, request=request)
@@ -32,10 +44,13 @@ def create_team(*, actor, request=None, **fields):
 def update_team(*, actor, team, request=None, **fields):
     changes = {}
     for name in TEAM_FIELDS:
-        if name in fields and getattr(team, name) != fields[name]:
+        # Text typed in a browser ends its lines with \r\n: that alone isn't a change.
+        if name in fields and not same(getattr(team, name), fields[name]):
             changes[name] = [getattr(team, name), fields[name]]
             setattr(team, name, fields[name])
     if changes:
+        team.name = team.name.strip()
+        _check_name(team)
         team.full_clean()
         team.save()
         audit.record("team.updated", actor=actor, target=team, request=request, changes=changes)

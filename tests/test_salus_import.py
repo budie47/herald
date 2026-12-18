@@ -59,10 +59,10 @@ def test_first_import_registers_findings_apps_contacts_and_accounts(administrato
         "Public",
         Source.SALUS,
     )
+    # OMNI Technical is the Support team, Group stays; Business, CMS and Financial aren't read.
     assert {(c.role, c.email, c.source) for c in app.contacts.all()} == {
-        ("technical", "tech@example.com", "salus"),
+        ("support", "tech@example.com", "salus"),
         ("group", "group@example.com", "salus"),
-        ("financial", "finance@example.com", "salus"),
     }
     account = CloudAccount.objects.get()
     assert (account.provider, account.account_id, account.name, account.environment) == (
@@ -256,13 +256,18 @@ def test_salus_contacts_follow_salus_until_edited_in_herald(administrator):
     import_salus(
         [salus_row("A1", Last_Scan=later, OMNI_Technical_Contact="new.tech@example.com")], administrator
     )
-    assert set(app.contacts.filter(role=ContactRole.TECHNICAL).values_list("email", flat=True)) == {
+    assert set(app.contacts.filter(role=ContactRole.SUPPORT).values_list("email", flat=True)) == {
         "new.tech@example.com"
     }
 
-    from apps.applications.services import add_contact
+    from apps.applications.services import set_contacts
 
-    add_contact(actor=administrator, application=app, role="support", email="support@example.com")
+    set_contacts(
+        actor=administrator,
+        application=app,
+        support_emails=["new.tech@example.com"],
+        extra_emails=["also@example.com"],
+    )
     run = read(
         salus_upload([salus_row("A1", Last_Scan="22 December 2026", OMNI_Technical_Contact="x@example.com")]),
         administrator,
@@ -271,25 +276,40 @@ def test_salus_contacts_follow_salus_until_edited_in_herald(administrator):
     assert run.summary["contact_differences"] == [
         {
             "app_id": "APP-1",
-            "role": "Technical contact",
+            "role": "Support team",
             "salus": ["x@example.com"],
             "herald": ["new.tech@example.com"],
         }
     ]
     apply(run, administrator)
-    assert set(app.contacts.filter(role=ContactRole.TECHNICAL).values_list("email", flat=True)) == {
+    assert set(app.contacts.filter(role=ContactRole.SUPPORT).values_list("email", flat=True)) == {
         "new.tech@example.com"
     }
 
 
 def test_existing_application_details_are_kept_and_blanks_filled(administrator):
     app = make_app("APP-1", "Herald name")
-    make_contact(app, "mine@example.com", "technical")
+    make_contact(app, "mine@example.com", "other")
     import_salus([salus_row("A1")], administrator)
     app.refresh_from_db()
     assert (app.name, app.portfolio) == ("Herald name", "Operations")
     # Not edited in Herald (contacts_managed_in_herald is off), so Salus contacts are added beside it.
     assert set(app.contacts.values_list("email", flat=True)) >= {"mine@example.com", "tech@example.com"}
+
+
+def test_salus_only_fills_a_missing_support_team(administrator):
+    """The OMNI Technical contact used to be emailed only when there was no Support team. It still is."""
+    app = make_app("APP-1")
+    make_contact(app, "team@example.com", "support")
+    import_salus([salus_row("A1")], administrator)
+    assert set(app.contacts.filter(role=ContactRole.SUPPORT).values_list("email", flat=True)) == {
+        "team@example.com"
+    }
+    app.contacts.filter(email="team@example.com").delete()
+    import_salus([salus_row("A1", Last_Scan="20 December 2026")], administrator)
+    assert set(app.contacts.filter(role=ContactRole.SUPPORT).values_list("email", flat=True)) == {
+        "tech@example.com"
+    }
 
 
 def test_deleting_and_registering_an_app_again_moves_its_findings(administrator):

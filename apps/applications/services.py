@@ -1,10 +1,11 @@
 """Changes to applications, contacts and cloud accounts. Each one is checked here and written to the audit log."""
 
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.utils import timezone
 
 from apps.core import audit
+from apps.core.text import same
 from apps.dashboard.services import request_refresh
 from apps.dispositions.services import request_sync as request_disposition_sync
 from apps.findings.models import AppSource as FindingAppSource
@@ -12,10 +13,10 @@ from apps.findings.models import CloudFinding
 from apps.teams.routing import request_apply as request_routing
 from apps.webhooks import services as webhooks
 
-from .models import Application, CloudAccount, Contact, Source
+from .models import Application, CloudAccount, Contact, ContactRole, Source
 from .selectors import find_application
 
-APP_FIELDS = ["name", "service", "portfolio", "service_area", "data_classification", "notes"]
+APP_FIELDS = ["name", "service", "department", "portfolio", "service_area", "data_classification", "notes"]
 
 
 def _changed(application, change, **extra):
@@ -23,10 +24,11 @@ def _changed(application, change, **extra):
 
 
 @transaction.atomic
-def create_application(*, actor, app_id, request=None, **fields):
+def create_application(*, actor, app_id, request=None, contacts=None, **fields):
+    """Register an App ID by hand. `contacts`, if given, is set_contacts's keyword arguments."""
     app_id = app_id.strip()
     if find_application(app_id):
-        raise ValidationError({"app_id": f"{app_id} is already registered."})
+        raise ValidationError({"app_id": f"{app_id} is already in Herald (capitals don't matter)."})
     app = Application(app_id=app_id, source=Source.MANUAL, **{k: fields.get(k, "") for k in APP_FIELDS})
     app.full_clean()
     app.save()
@@ -39,16 +41,22 @@ def create_application(*, actor, app_id, request=None, **fields):
     request_disposition_sync()
     audit.record("application.created", actor=actor, target=app, request=request)
     _changed(app, "created")
+    if contacts:
+        set_contacts(actor=actor, application=app, request=request, **contacts)
     return app
 
 
 @transaction.atomic
 def update_application(*, actor, application, request=None, **fields):
+    """Change the given fields (of APP_FIELDS); the others keep their values."""
     changes = {}
     for name in APP_FIELDS:
-        new = fields.get(name, "")
+        if name not in fields:
+            continue
+        new = fields[name]
         old = getattr(application, name)
-        if old != new:
+        # Text typed in a browser ends its lines with \r\n: that alone isn't a change.
+        if not same(old, new):
             changes[name] = [old, new]
             setattr(application, name, new)
     if changes:
@@ -88,36 +96,71 @@ def delete_application(*, actor, application, request=None):
 
 
 @transaction.atomic
-def add_contact(*, actor, application, role, email, name="", request=None):
-    try:
-        with transaction.atomic():
-            contact = Contact.objects.create(application=application, role=role, email=email, name=name)
-    except IntegrityError as exc:
-        raise ValidationError({"email": "This email already has that role on this application."}) from exc
-    application.contacts_managed_in_herald = True
-    application.save(update_fields=["contacts_managed_in_herald", "updated_at"])
-    audit.record(
-        "contact.added", actor=actor, target=application, request=request, role=role, email=contact.email
-    )
-    _changed(application, "contacts")
-    return contact
+def set_contacts(
+    *,
+    actor,
+    application,
+    support_name="",
+    support_emails=(),
+    owner_name="",
+    owner_emails=(),
+    extra_emails=(),
+    request=None,
+):
+    """Make the application's Support team, Application owner and Also notify contacts match the form.
 
-
-@transaction.atomic
-def remove_contact(*, actor, contact, request=None):
-    application = contact.application
-    audit.record(
-        "contact.removed",
-        actor=actor,
-        target=application,
-        request=request,
-        role=contact.role,
-        email=contact.email,
-    )
-    contact.delete()
-    application.contacts_managed_in_herald = True
-    application.save(update_fields=["contacts_managed_in_herald", "updated_at"])
-    _changed(application, "contacts")
+    Contacts that stay keep where they came from; new ones are added in Herald. Group contacts (from Salus) aren't
+    touched. The form shows one name per role (the first): contacts already there are renamed only when that name
+    changes, so contacts with names of their own (from before) keep them while other contacts are edited. Any change
+    means the contacts are managed in Herald from now on. Returns whether anything changed."""
+    wanted = {
+        ContactRole.SUPPORT: (list(support_emails), support_name.strip()),
+        ContactRole.OWNER: (list(owner_emails), owner_name.strip()),
+        ContactRole.OTHER: (list(extra_emails), None),
+    }
+    changed = False
+    for role, (emails, name) in wanted.items():
+        current = {c.email: c for c in application.contacts.filter(role=role)}
+        shown = next((c.name for c in current.values() if c.name), "")
+        rename = name is not None and name != shown
+        for email, contact in current.items():
+            if email not in emails:
+                audit.record(
+                    "contact.removed",
+                    actor=actor,
+                    target=application,
+                    request=request,
+                    role=role,
+                    email=email,
+                )
+                contact.delete()
+                changed = True
+        for email in emails:
+            contact = current.get(email)
+            if contact is None:
+                Contact.objects.create(application=application, role=role, email=email, name=name or "")
+                audit.record(
+                    "contact.added", actor=actor, target=application, request=request, role=role, email=email
+                )
+                changed = True
+            elif rename and contact.name != name:
+                audit.record(
+                    "contact.updated",
+                    actor=actor,
+                    target=application,
+                    request=request,
+                    role=role,
+                    email=email,
+                    name=[contact.name, name],
+                )
+                contact.name = name
+                contact.save(update_fields=["name"])
+                changed = True
+    if changed:
+        application.contacts_managed_in_herald = True
+        application.save(update_fields=["contacts_managed_in_herald", "updated_at"])
+        _changed(application, "contacts")
+    return changed
 
 
 @transaction.atomic
