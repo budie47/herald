@@ -7,8 +7,6 @@ db.sqlite3
 *.docx
 # Deploy archives made with git archive
 herald-*.tar.gz
-# Fake scan files from manage.py sample_data
-sample_data/
 .pytest_cache/
 .ruff_cache/
 uploads/
