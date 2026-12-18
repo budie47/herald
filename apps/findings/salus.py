@@ -4,9 +4,10 @@ Rules:
 - A finding is identified by its Salus `Alert ID`. The same Alert ID twice counts once when the rows are identical;
   when they differ, both are rejected.
 - App ID: the row's own App ID, else the App ID given to its cloud account in Herald, else Unassigned.
-- App IDs and cloud accounts new to Herald are registered when the import is applied. Salus contacts (OMNI
-  Technical, Business, CMS, Group, Financial) fill an application's contacts until someone edits its contacts in
-  Herald; after that, differences are only shown on the preview.
+- App IDs and cloud accounts new to Herald are registered when the import is applied. Salus contacts fill an
+  application's contacts until someone edits its contacts in Herald; after that, differences are only shown on the
+  preview. The OMNI Technical contact fills the Support team (who gets the notifications) when Herald has no Support
+  team of its own; the OMNI Group contact is kept as a Group contact. OMNI Business, CMS and Financial aren't read.
 - Lifecycle: a finding is Remediated when a newer scan of the same account and asset no longer lists it. Only
   severities present in the file can be closed, so a High-only export never closes Critical findings. A rejected
   row is never proof of a fix: its alert, or its whole asset when the alert is unknown, stays open.
@@ -40,11 +41,8 @@ BATCH = 2000
 LIST_LIMIT = 100
 
 CONTACT_FIELDS = {
-    "contact_technical": ContactRole.TECHNICAL,
-    "contact_business": ContactRole.BUSINESS,
-    "contact_cms": ContactRole.CMS,
+    "contact_technical": ContactRole.SUPPORT,
     "contact_group": ContactRole.GROUP,
-    "contact_financial": ContactRole.FINANCIAL,
 }
 SALUS_ROLES = list(CONTACT_FIELDS.values())
 APP_FIELDS = {"name": "app_service", "portfolio": "portfolio", "service_area": "service_area"}
@@ -111,10 +109,7 @@ COLUMNS = Columns(
         "firm": ["Participating Firm"],
         "country": ["Country"],
         "contact_technical": ["OMNI Technical Contact", "Technical Contact"],
-        "contact_business": ["OMNI Business Contact", "Business Contact"],
-        "contact_cms": ["OMNI CMS Contact", "CMS Contact"],
         "contact_group": ["OMNI Group Contact", "Group Contact"],
-        "contact_financial": ["OMNI Financial Contact", "Financial Contact"],
     },
     required=["alert_id", "account_id", "asset_id", "severity", "cve", "last_scan"],
 )
@@ -639,6 +634,10 @@ class SalusAdapter(Adapter):
         Returns how many contacts were (added, removed)."""
         added = removed = 0
         for role, emails in contacts.items():
+            if role == ContactRole.SUPPORT and (
+                app.contacts.filter(role=role).exclude(source=AppRecordSource.SALUS).exists()
+            ):
+                emails = []  # Salus only fills a missing Support team: one added in Herald gets the emails.
             current = {c.email: c for c in app.contacts.filter(role=role, source__in=[AppRecordSource.SALUS])}
             for email, contact in current.items():
                 if email not in emails:

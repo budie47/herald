@@ -152,43 +152,27 @@
         </div>
       </div>
       {% endif %}
-      <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center"><h2 class="card-title-sm">Contacts <span class="fw-normal">· {{ contact_count }}</span></h2>
-          {% if can.applications_manage %}<button class="btn btn-sm btn-outline-primary py-0" type="button" data-bs-toggle="collapse" data-bs-target="#add-contact" aria-expanded="false" aria-controls="add-contact"><i class="bi bi-person-plus me-1"></i>Add</button>{% endif %}</div>
+      <div class="card" id="contacts">
+        <div class="card-header d-flex justify-content-between align-items-center"><h2 class="card-title-sm">Notification contacts <span class="fw-normal">· {{ contact_count }}</span></h2>
+          {% if can.applications_manage %}<a class="btn btn-sm btn-outline-primary py-0" href="{% url 'applications:edit' app.app_id %}#contacts"><i class="bi bi-pencil me-1"></i>Edit</a>{% endif %}</div>
         <div class="card-body">
-          {% if can.applications_manage %}
-          <form method="post" action="{% url 'applications:contact_add' app.app_id %}" class="collapse mb-3" id="add-contact" novalidate>{% csrf_token %}
-            <div class="d-grid gap-2">
-              {{ contact_form.role }}
-              <input class="form-control form-control-sm" type="email" name="email" placeholder="Email" required aria-label="Email">
-              <input class="form-control form-control-sm" type="text" name="name" placeholder="Name (optional)" aria-label="Name">
-              <button class="btn btn-sm btn-primary" type="submit">Add contact</button>
-            </div>
-          </form>
+          <div class="contact-role">Support team{% if contacts.support_name %} · <span class="text-body">{{ contacts.support_name }}</span>{% endif %}</div>
+          {% for contact in contacts.support %}{% include "applications/_contact.html" with role_name=contacts.support_name %}{% empty %}<div class="contact-empty">No support team email. Notifications can't be sent until there is one.</div>{% endfor %}
+          <div class="contact-role">Application owner{% if contacts.owner_name %} · <span class="text-body">{{ contacts.owner_name }}</span>{% endif %}</div>
+          {% for contact in contacts.owners %}{% include "applications/_contact.html" with role_name=contacts.owner_name %}{% empty %}<div class="contact-empty">No application owner email. Escalations need one.</div>{% endfor %}
+          <div class="contact-role">Additional emails <span class="fw-normal text-lowercase">(also notify)</span></div>
+          {% for contact in contacts.extra %}{% include "applications/_contact.html" %}{% empty %}<div class="contact-empty">None</div>{% endfor %}
+          {% if contacts.group %}
+          <div class="contact-role">Group contact</div>
+          {% for contact in contacts.group %}{% include "applications/_contact.html" %}{% endfor %}
           {% endif %}
-          {% for label, items in contacts_by_role %}
-            <div class="contact-role">{{ label }}</div>
-            {% for contact in items %}
-            <div class="contact">
-              <span class="avatar avatar-sm avatar-muted" aria-hidden="true">{{ contact.name|default:contact.email|initials }}</span>
-              <div class="contact-main"><div class="contact-email" title="{{ contact.email }}">{{ contact.email }}</div>{% if contact.name %}<div class="contact-name">{{ contact.name }}</div>{% endif %}</div>
-              {% if contact.source != 'manual' %}<span class="badge text-bg-light border" title="From {{ contact.get_source_display }}">{{ contact.get_source_display }}</span>{% endif %}
-              {% if can.applications_manage %}
-              <form method="post" action="{% url 'applications:contact_remove' app.app_id contact.pk %}" data-confirm="Remove {{ contact.email }}?">{% csrf_token %}
-                <button class="btn btn-sm btn-link text-danger p-0 remove" type="submit" aria-label="Remove {{ contact.email }}"><i class="bi bi-x-lg"></i></button>
-              </form>
-              {% endif %}
-            </div>
-            {% endfor %}
-          {% empty %}
-            <p class="text-body-secondary small mb-0">No contacts yet. Notifications can't be sent until there is a support team.</p>
-          {% endfor %}
         </div>
       </div>
       <div class="card">
         <div class="card-header"><h2 class="card-title-sm">Details</h2></div>
         <div class="card-body"><dl class="kv">
           <dt>Business service</dt><dd>{{ app.service|default:"—" }}</dd>
+          <dt>Department</dt><dd>{{ app.department|default:"—" }}</dd>
           <dt>Portfolio</dt><dd>{{ app.portfolio|default:"—" }}</dd>
           <dt>Service area</dt><dd>{{ app.service_area|default:"—" }}</dd>
           <dt>Data classification</dt><dd>{{ app.data_classification|default:"—" }}</dd>

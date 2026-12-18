@@ -189,10 +189,8 @@ def test_application_changes_raise_events(administrator):
     make_webhook()
     app = app_services.create_application(actor=administrator, app_id="APP-9", name="Portal")
     app_services.update_application(actor=administrator, application=app, name="Portal 2")
-    contact = app_services.add_contact(
-        actor=administrator, application=app, role="support", email="t@example.com"
-    )
-    app_services.remove_contact(actor=administrator, contact=contact)
+    app_services.set_contacts(actor=administrator, application=app, support_emails=["t@example.com"])
+    app_services.set_contacts(actor=administrator, application=app, support_emails=[])
     app_services.delete_application(actor=administrator, application=app)
     changes = [
         (d.payload["data"]["app_id"], d.payload["data"]["change"]) for d in sent("application.changed")

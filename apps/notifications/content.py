@@ -52,8 +52,8 @@ def label(target):
 
 
 def recipients(app, to_owner=False):
-    """(to, cc). The team is the Support team contacts, or the Technical contacts when there is no Support team
-    email (Salus fills Technical). To the owner: the Application owner contacts, copying the team.
+    """(to, cc). The team is the Support team contacts (Salus fills them from its OMNI Technical contact). To the
+    owner: the Application owner contacts, copying the team. Also notify contacts are copied either way.
 
     For a resolver team: its team email, copying "also notify"; escalations go to its escalation email."""
     if is_team(app):
@@ -65,7 +65,7 @@ def recipients(app, to_owner=False):
             to, cc = team, also
         return to, [e for e in dict.fromkeys(cc) if e not in to]
     contacts = list(app.contacts.all())
-    team = _emails(contacts, ContactRole.SUPPORT) or _emails(contacts, ContactRole.TECHNICAL)
+    team = _emails(contacts, ContactRole.SUPPORT)
     also = _emails(contacts, ContactRole.OTHER)
     if to_owner:
         to = _emails(contacts, ContactRole.OWNER)
@@ -90,7 +90,7 @@ def missing_recipient_reason(app, to_owner=False):
         return f"Team {app.name} has no team email. Add one to notify it."
     if to_owner:
         return f"{app.app_id} has no Application owner email. Add one to escalate."
-    return f"{app.app_id} has no Support team or Technical contact email. Add one to notify it."
+    return f"{app.app_id} has no Support team email. Add one to notify it."
 
 
 def _retired_q():

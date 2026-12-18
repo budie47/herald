@@ -86,6 +86,10 @@
             "title": "Data Classification",
             "type": "string"
           },
+          "department": {
+            "title": "Department",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -125,6 +129,7 @@
           "app_id",
           "name",
           "service",
+          "department",
           "portfolio",
           "service_area",
           "data_classification",
@@ -148,7 +153,7 @@
           },
           "q": {
             "default": "",
-            "description": "Part of the App ID, name or business service",
+            "description": "Part of the App ID, name, business service or department",
             "title": "Q",
             "type": "string"
           },
@@ -194,6 +199,10 @@
             "title": "Data Classification",
             "type": "string"
           },
+          "department": {
+            "title": "Department",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -225,6 +234,7 @@
           "app_id",
           "name",
           "service",
+          "department",
           "portfolio",
           "service_area",
           "data_classification",
@@ -1083,7 +1093,7 @@
             "type": "string"
           },
           "role": {
-            "description": "support, owner, technical, business, cms, group, financial or other",
+            "description": "support, owner, group or other (also notify)",
             "title": "Role",
             "type": "string"
           },
@@ -2874,13 +2884,13 @@
             }
           },
           {
-            "description": "Part of the App ID, name or business service",
+            "description": "Part of the App ID, name, business service or department",
             "in": "query",
             "name": "q",
             "required": false,
             "schema": {
               "default": "",
-              "description": "Part of the App ID, name or business service",
+              "description": "Part of the App ID, name, business service or department",
               "title": "Q",
               "type": "string"
             }
