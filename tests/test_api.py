@@ -109,8 +109,12 @@ def test_use_of_a_dead_token_is_audited_once_an_hour(client, superadmin, change)
 def test_tokens_are_shown_once_and_stored_hashed(superadmin):
     account = ServiceAccount.objects.create(name="EoL")
     token, raw = ApiToken.issue(service_account=account, name="x", created_by=superadmin)
-    assert raw.startswith(f"hrd_{token.lookup}_")
-    assert not ApiToken.objects.filter(key_hash__contains=raw.split("_")[2]).exists()
+    prefix = f"hrd_{token.lookup}_"
+    assert raw.startswith(prefix)
+    # The secret is token_urlsafe, which can itself contain "_", so take
+    # everything after the prefix rather than splitting on "_".
+    secret = raw.removeprefix(prefix)
+    assert secret and not ApiToken.objects.filter(key_hash__contains=secret).exists()
     assert ApiToken.authenticate(raw) == token
 
 
