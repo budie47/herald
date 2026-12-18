@@ -3,12 +3,12 @@
 {% block content %}
 <div class="page-head">
   <div><h1 class="page-title">Applications<span class="tab-count">{{ page.paginator.count }}</span></h1><div class="page-sub">Who owns what, and who gets the emails.</div></div>
-  <div class="page-actions">{% if can.applications_manage %}<a class="btn btn-primary btn-sm" href="{% url 'applications:create' %}"><i class="bi bi-plus-lg me-1"></i>Register application</a>{% endif %}</div>
+  <div class="page-actions">{% if can.applications_manage %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'applications:import' %}"><i class="bi bi-upload me-1"></i>Import</a><a class="btn btn-primary btn-sm" href="{% url 'applications:create' %}"><i class="bi bi-plus-lg me-1"></i>Add application</a>{% endif %}</div>
 </div>
 <div class="card">
   <form class="filter-bar" method="get" hx-get="{% url 'applications:list' %}" hx-target="#app-rows" hx-push-url="true"
         hx-trigger="input changed delay:300ms from:#q, change from:select">
-    <input class="form-control form-control-sm search" id="q" type="search" name="q" value="{{ q }}" placeholder="App ID, name, service or contact email" aria-label="Search">
+    <input class="form-control form-control-sm search" id="q" type="search" name="q" value="{{ q }}" placeholder="App ID, name, service, department or contact email" aria-label="Search">
     <select class="form-select form-select-sm" name="contacts" aria-label="Contacts">
       <option value="">Any contacts</option>
       <option value="none" {% if contacts == 'none' %}selected{% endif %}>No contacts at all</option>

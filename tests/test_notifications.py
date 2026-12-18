@@ -77,6 +77,8 @@ def cloud_app(administrator):
         administrator,
     )
     app = Application.objects.get(app_id="APP-1")
+    # Herald's own Support team replaces the one Salus filled in from its Technical contact.
+    app.contacts.filter(role=ContactRole.SUPPORT).delete()
     make_contact(app, "support@example.com", ContactRole.SUPPORT)
     make_contact(app, "owner@example.com", ContactRole.OWNER)
     make_contact(app, "cc@example.com", ContactRole.OTHER)
@@ -124,11 +126,12 @@ def server_app(administrator):
 # Recipients and email content -------------------------------------------------------------------------------------
 
 
-def test_recipients_prefers_support_falls_back_to_technical_and_deduplicates():
+def test_recipients_go_to_support_copy_also_notify_and_deduplicate():
     app = make_app("APP-R")
-    make_contact(app, "tech@example.com", ContactRole.TECHNICAL)
+    make_contact(app, "group@example.com", ContactRole.GROUP)
     make_contact(app, "other@example.com", ContactRole.OTHER)
-    assert content.recipients(app) == (["tech@example.com"], ["other@example.com"])
+    # Group contacts are never emailed: without a Support team there is nobody to send to.
+    assert content.recipients(app) == ([], ["other@example.com"])
 
     make_contact(app, "support@example.com", ContactRole.SUPPORT)
     make_contact(app, "support@example.com", ContactRole.OTHER)
@@ -285,7 +288,7 @@ def test_send_skips_when_no_open_findings_or_no_recipients(administrator, smtp):
     assert items["APP-EMPTY"].status == NotificationStatus.SKIPPED
     assert "no open cloud findings" in items["APP-EMPTY"].reason
     assert items["APP-NOCONTACT"].status == NotificationStatus.SKIPPED
-    assert "Support team or Technical" in items["APP-NOCONTACT"].reason
+    assert "no Support team email" in items["APP-NOCONTACT"].reason
     assert mail.outbox == []
     assert FollowUp.objects.count() == 0
 
@@ -808,7 +811,7 @@ def test_application_page_shows_follow_up_timeline_by_source(cloud_app, administ
     assert "Please patch" in page and "Included in the email" in page
     # The findings tabs and the side cards switch together (herald.js) and open on cloud here.
     assert page.count('data-source="cloud"') == 3 and page.count('data-source="server"') == 3
-    assert 'id="respond-cloud"' in page and 'id="respond-server"' not in page
+    assert 'id="follow-up-respond-cloud"' in page and 'id="follow-up-respond-server"' not in page
 
     # Actions on the page come back to it.
     response = client.post(
@@ -818,3 +821,54 @@ def test_application_page_shows_follow_up_timeline_by_source(cloud_app, administ
     assert response.url == reverse("applications:detail", args=["APP-1"])
     page = client.get(reverse("applications:detail", args=["APP-1"])).content.decode()
     assert "Chased on Teams" in page and "Internal, not emailed" in page
+
+
+def _duplicate_ids(html):
+    import re
+    from collections import Counter
+
+    return sorted(i for i, n in Counter(re.findall(r'\sid="([^"]+)"', html)).items() if n > 1)
+
+
+def test_follow_up_buttons_on_application_page_open_their_own_modal(cloud_app, administrator, smtp):
+    """Regression: "Add remark" only greyed the page. Its data-bs-target (#remark-cloud) also named the message box of
+    the Notifications card, which comes first in the page, so Bootstrap opened that textarea as the "modal"."""
+    import re
+
+    _run(services.queue(actor=administrator, source=Source.CLOUD, app_ids=["APP-1"]))
+    page = signed_in(administrator).get(reverse("applications:detail", args=["APP-1"])).content.decode()
+    assert "Send a reminder" in page  # the Notifications card's message box is on the page too
+    assert _duplicate_ids(page) == []
+    targets = re.findall(r'data-bs-toggle="modal" data-bs-target="#([^"]+)"', page)
+    assert {"follow-up-respond-cloud", "follow-up-remark-cloud", "follow-up-escalate-cloud"} <= set(targets)
+    for target in targets:
+        assert re.search(rf'<div class="modal fade" id="{re.escape(target)}"', page), target
+    # Each label points at the field in its own form.
+    remark = re.search(r'<div class="modal fade" id="follow-up-remark-cloud".*?</form>', page, re.S).group(0)
+    field_id = re.search(r'<textarea name="text"[^>]*id="([^"]+)"', remark).group(1)
+    assert f'for="{field_id}"' in remark
+
+
+def test_follow_up_page_has_unique_field_ids(cloud_app, administrator, smtp):
+    _run(services.queue(actor=administrator, source=Source.CLOUD, app_ids=["APP-1"]))
+    f = FollowUp.objects.get(application=cloud_app, source=Source.CLOUD)
+    client = signed_in(administrator)
+    assert _duplicate_ids(client.get(reverse("notifications:follow_up", args=[f.pk])).content.decode()) == []
+    # A form sent back with an error keeps the same ids.
+    bad = client.post(reverse("notifications:remark", args=[f.pk]), {"text": " "})
+    assert bad.status_code == 400
+    assert _duplicate_ids(bad.content.decode()) == []
+
+
+def test_record_response_date_is_filled_with_today(cloud_app, administrator, smtp):
+    # A date box only shows an ISO date (2026-12-18); the site's en-gb format (18/12/2026) left it blank.
+    _run(services.queue(actor=administrator, source=Source.CLOUD, app_ids=["APP-1"]))
+    f = FollowUp.objects.get(application=cloud_app, source=Source.CLOUD)
+    client = signed_in(administrator)
+    today = timezone.localdate().isoformat()
+    for url in (
+        reverse("notifications:follow_up", args=[f.pk]),
+        reverse("applications:detail", args=["APP-1"]),
+    ):
+        page = client.get(url).content.decode()
+        assert f'type="date" name="responded_on" value="{today}"' in page, url

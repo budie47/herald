@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% comment %}
+The bulk import page shared by every import (applications, resolver teams). Context from apps.core.bulk_import
+ImportPages: noun, nouns, key_label, key_class, columns, plan, token, upload_url, apply_url, template_xlsx, template_csv.
+A page extends it and fills in the blocks: title, back, heading_text, sub, skip_help, template_intro, import_step.
+{% endcomment %}
+{% block content %}
+{% block back %}{% endblock %}
+<div class="page-head"><div><h1 class="page-title">{% block heading_text %}{% endblock %}</h1><div class="page-sub">{% block sub %}{% endblock %}</div></div></div>
+
+{% if plan %}
+<div class="card mb-3" id="import-check">
+  <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h2 class="card-title-sm">Check of {{ file_name }}</h2>
+    <div class="d-flex flex-wrap gap-2 small">
+      <span class="h-chip chip-ok">{{ plan.summary.new }} new</span>
+      <span class="h-chip chip-warn">{{ plan.summary.update }} to update</span>
+      <span class="h-chip chip-plain">{{ plan.summary.unchanged }} unchanged</span>
+      <span class="h-chip chip-plain">{{ plan.summary.skip }} skipped</span>
+      <span class="h-chip {% if plan.summary.error %}chip-open{% else %}chip-plain{% endif %}">{{ plan.summary.error }} with errors</span>
+    </div>
+  </div>
+  <div class="card-body">
+    {% if notice %}<div class="alert alert-warning small">{{ notice }}</div>{% endif %}
+    {% if plan.has_errors %}
+      <div class="alert alert-danger small mb-0"><strong>Nothing was imported.</strong> {{ plan.summary.error }} row{{ plan.summary.error|pluralize }} {{ plan.summary.error|pluralize:"has,have" }} errors. Fix {{ plan.summary.error|pluralize:"it,them" }} in the file and upload it again: Herald only imports a file once every row is valid.</div>
+    {% elif plan.will_change %}
+      <p class="small mb-3">Nothing has changed yet. Importing will add {{ plan.summary.new }} {% if plan.summary.new == 1 %}{{ noun }}{% else %}{{ nouns }}{% endif %} and update {{ plan.summary.update }}{% if existing == 'skip' %}; {{ existing_label }} are skipped{% endif %}. Each change is recorded in the audit log.</p>
+      <form method="post" action="{{ apply_url }}" class="d-flex flex-wrap gap-2" data-submit-once>{% csrf_token %}
+        <input type="hidden" name="token" value="{{ token }}">
+        <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-check2 me-1"></i>Import {{ plan.will_change }} {% if plan.will_change == 1 %}{{ noun }}{% else %}{{ nouns }}{% endif %}</button>
+        <a class="btn btn-link btn-sm" href="{{ upload_url }}?cancel=1">Cancel</a>
+      </form>
+    {% else %}
+      <p class="small mb-0">Nothing to import: every row is {% if plan.summary.skip %}skipped or {% endif %}the same as in Herald.</p>
+    {% endif %}
+  </div>
+  <div class="table-responsive">
+    <table class="table h-table table-stack mb-0">
+      <thead><tr><th class="num">Row</th><th>{{ key_label }}</th><th>Result</th><th>Details</th></tr></thead>
+      <tbody>
+      {% for row in plan.rows %}{% if not plan.has_errors or row.action == 'error' %}
+        <tr class="import-row is-{{ row.action }}">
+          <td data-label="Row" class="num">{{ row.number }}</td>
+          <td data-label="{{ key_label }}" class="{{ key_class }}">{% if row.url %}<a href="{{ row.url }}">{{ row.key }}</a>{% else %}{{ row.key|default:"—" }}{% endif %}</td>
+          <td data-label="Result"><span class="h-chip {% if row.action == 'new' %}chip-ok{% elif row.action == 'update' %}chip-warn{% elif row.action == 'error' %}chip-open{% else %}chip-plain{% endif %}">{{ row.action_label }}</span></td>
+          <td data-label="Details" class="small text-break">
+            {% for error in row.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+            {% for label, value in row.changes %}<div><span class="text-body-secondary">{{ label }}:</span> {{ value|truncatechars:120 }}</div>{% endfor %}
+            {% for warning in row.warnings %}<div class="text-warning-emphasis"><i class="bi bi-exclamation-triangle me-1"></i>{{ warning }}</div>{% endfor %}
+            {% if row.action == 'skip' %}<span class="text-body-secondary">Already in Herald.</span>{% elif row.action == 'unchanged' %}<span class="text-body-secondary">Already the same in Herald.</span>{% endif %}
+          </td>
+        </tr>
+      {% endif %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header"><h2 class="card-title-sm">{% if plan %}Upload another file{% else %}Upload a file{% endif %}</h2></div>
+      <div class="card-body">
+        <form method="post" action="{{ upload_url }}" enctype="multipart/form-data" novalidate>
+          {% csrf_token %}
+          {% include "_form_errors.html" %}
+          <div class="dropzone mb-3">
+            <i class="bi bi-file-earmark-arrow-up fs-3 d-block mb-1" aria-hidden="true"></i>
+            <label class="form-label" for="{{ form.file.id_for_label }}">Choose a CSV, .xlsx or .xlsm file</label>
+            <div class="small">Up to {{ max_rows }} rows and {{ max_mb }} MB. For Excel, the first worksheet is read.</div>
+            <div class="mt-2 mx-auto w-auto d-inline-block">{{ form.file }}</div>
+            {% for error in form.file.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </div>
+          <fieldset class="mb-3">
+            <legend class="form-label small fw-semibold">{{ form.existing.label }}</legend>
+            <div class="kind-choice">
+              {% for value, label in form.existing.field.choices %}
+              <label class="kind-card">
+                <input class="form-check-input mt-1" type="radio" name="{{ form.existing.html_name }}" value="{{ value }}" {% if form.existing.value == value %}checked{% endif %}>
+                <i class="bi {% if value == 'update' %}bi-arrow-repeat{% else %}bi-skip-forward{% endif %}" aria-hidden="true"></i>
+                <span><strong>{{ label }}</strong><br><span class="text-body-secondary">{% if value == 'update' %}Filled cells replace the current values; empty cells keep them.{% else %}{% block skip_help %}{% endblock %}{% endif %}</span></span>
+              </label>
+              {% endfor %}
+            </div>
+            {% for error in form.existing.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </fieldset>
+          <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-upload me-1"></i>Upload and check</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header"><h2 class="card-title-sm">Template</h2></div>
+      <div class="card-body">
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <a class="btn btn-sm btn-outline-primary" href="{{ template_xlsx }}"><i class="bi bi-file-earmark-excel me-1"></i>Excel template</a>
+          <a class="btn btn-sm btn-outline-primary" href="{{ template_csv }}"><i class="bi bi-filetype-csv me-1"></i>CSV template</a>
+        </div>
+        <p class="small mb-2">{% block template_intro %}{% endblock %}</p>
+        <dl class="kv small import-columns">
+          {% for column in columns %}<dt>{{ column.header }}</dt><dd>{{ column.help }}</dd>{% endfor %}
+        </dl>
+        <ol class="steps small mb-0">
+          <li><strong>Check.</strong> Herald reads every row and shows what would change. Nothing is saved yet.</li>
+          <li><strong>Fix.</strong> If any row has an error, nothing can be imported: fix the file and upload it again.</li>
+          <li><strong>Import.</strong> {% block import_step %}Changes are made as if by hand, so they are in the audit log.{% endblock %}</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

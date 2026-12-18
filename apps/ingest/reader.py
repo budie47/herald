@@ -6,6 +6,7 @@ Qualys export has a few report lines above it). Every value comes back as stripp
 the same whether it came from CSV or from an Excel cell.
 """
 
+import codecs
 import csv
 import io
 import re
@@ -86,16 +87,33 @@ class Table:
             yield number, mapped, raw
 
 
-def _csv_rows(path):
-    data = Path(path).read_bytes()
-    for encoding in ("utf-8-sig", "cp1252"):
+NOT_TEXT = "The file isn't readable text. Save it as CSV (UTF-8) or Excel."
+
+
+def _decode(data):
+    """The text of a CSV file: UTF-16 if it starts with a UTF-16 byte order mark (Excel's "Unicode text"), else
+    UTF-8, else Windows-1252."""
+    if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        encodings = ("utf-16",)
+    else:
+        encodings = ("utf-8-sig", "cp1252")
+    for encoding in encodings:
         try:
             text = data.decode(encoding)
             break
         except UnicodeDecodeError:
             continue
-    else:  # pragma: no cover - cp1252 decodes nearly anything
-        raise FileProblem("The file isn't readable text. Save it as CSV (UTF-8) or Excel.")
+    else:
+        raise FileProblem(NOT_TEXT)
+    # A NUL character is never in a real CSV, and PostgreSQL can't store one. Most often the file is UTF-16 without
+    # a byte order mark, read as single bytes.
+    if "\x00" in text:
+        raise FileProblem(NOT_TEXT)
+    return text
+
+
+def _csv_rows(path):
+    text = _decode(Path(path).read_bytes())
     # Only the delimiter is guessed. Quoting stays standard (Excel's): the sniffer's quoting guesses go wrong on
     # long descriptions that contain quotes, which shifts every later cell of the row.
     try:
