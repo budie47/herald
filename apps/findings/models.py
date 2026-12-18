@@ -260,7 +260,7 @@ class ServerFinding(models.Model):
     status = models.CharField(max_length=12, choices=FindingStatus.choices, default=FindingStatus.OPEN)
     qualys_status = models.CharField(max_length=20, blank=True, help_text="NEW, ACTIVE, FIXED or REOPENED.")
     detection_type = models.CharField(max_length=12, choices=DetectionType.choices)
-    ports = models.CharField(max_length=500, blank=True, help_text="e.g. 443/TCP, 3389/TCP")
+    ports = models.TextField(blank=True, help_text="e.g. 443/TCP, 3389/TCP")
     # Who fixes it, when not the application's own team (Phase 8). Imports never change these.
     resolver_team = models.ForeignKey(
         "teams.ResolverTeam",

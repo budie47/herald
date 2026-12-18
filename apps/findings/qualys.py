@@ -35,6 +35,8 @@ from .models import (
 BATCH = 2000
 LIST_LIMIT = 100
 RESULTS_MAX = 4000
+ASSET_ID_MAX = QualysHost._meta.get_field("qualys_id").max_length
+NOTE_NAMES = 3  # CMDB server names listed in a match note
 
 COLUMNS = Columns(
     aliases={
@@ -120,6 +122,8 @@ def parse(mapped):
     asset_id = clean(mapped.get("asset_id", ""))
     if not asset_id:
         raise Rejected("The Asset Id is empty.")
+    if len(asset_id) > ASSET_ID_MAX:
+        raise Rejected(f"The Asset Id is longer than {ASSET_ID_MAX} characters.")
     qid = _int(mapped.get("qid", ""))
     if qid is None:
         raise Rejected(f"QID '{mapped.get('qid', '')}' isn't a number.")
@@ -235,14 +239,27 @@ class ServerIndex:
         if len(by_name) == 1:
             return next(iter(by_name)), MatchMethod.NAME, ""
         if len(by_name) > 1:
-            return None, MatchMethod.NONE, f"{len(by_name)} CMDB servers are called {short_name(name)}."
+            return None, MatchMethod.NONE, _fit(f"{len(by_name)} CMDB servers are called {short_name(name)}.")
         by_ip = self.by_ip.get(ipv4, set()) if ipv4 else set()
         if len(by_ip) == 1:
             return next(iter(by_ip)), MatchMethod.IP, ""
         if len(by_ip) > 1:
-            names = ", ".join(sorted(self.names[pk] for pk in by_ip))
-            return None, MatchMethod.NONE, f"IP {ipv4} belongs to {len(by_ip)} CMDB servers ({names})."
+            return None, MatchMethod.NONE, _shared_ip_note(ipv4, sorted(self.names[pk] for pk in by_ip))
         return None, MatchMethod.NONE, "No CMDB server has this name or IPv4."
+
+
+def _shared_ip_note(ipv4, names):
+    """'IP x belongs to N CMDB servers (a, b, c and 5 more).', within the match note's column."""
+    listed = ", ".join(names[:NOTE_NAMES])
+    if len(names) > NOTE_NAMES:
+        listed += f" and {len(names) - NOTE_NAMES} more"
+    return _fit(f"IP {ipv4} belongs to {len(names)} CMDB servers ({listed}).")
+
+
+def _fit(note):
+    """Cut a match note to its column, marking the cut."""
+    limit = QualysHost._meta.get_field("match_note").max_length
+    return note if len(note) <= limit else note[: limit - 1] + "…"
 
 
 def rematch_hosts():
