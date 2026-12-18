@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 from django.core import mail
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
@@ -113,6 +114,68 @@ def test_administrators_manage_teams(administrator, operation):
     assert signed_in(operation).get(reverse("teams:new")).status_code == 403
     assert signed_in(operation).get(reverse("teams:detail", args=[team.pk])).status_code == 200
     assert {"team.created"} <= set(AuditEvent.objects.values_list("action", flat=True))
+
+
+def test_team_form_has_details_and_notification_contacts(administrator, agents):
+    client = signed_in(administrator)
+    page = client.get(reverse("teams:new")).content.decode()
+    details, contacts = page.index("Team details"), page.index("Notification contacts")
+    assert details < page.index('name="name"') < page.index('name="description"') < contacts
+    for label in ("Team email", "Escalation contact name", "Escalation contact email", "Also notify"):
+        assert contacts < page.index(label)
+    response = client.post(
+        reverse("teams:new"),
+        {
+            "name": " Network ",
+            "description": "Load balancers",
+            "emails": "Net@Example.com",
+            "escalation_name": " Nora Lim ",
+            "escalation_email": "Nora@Example.com",
+            "extra_emails": "noc@example.com\nSOC@example.com; noc@example.com",
+        },
+    )
+    team = ResolverTeam.objects.get(name="Network")
+    assert response.url == reverse("teams:detail", args=[team.pk])
+    assert (team.emails, team.escalation_name, team.escalation_email, team.extra_emails) == (
+        "net@example.com",
+        "Nora Lim",
+        "nora@example.com",
+        "noc@example.com, soc@example.com",
+    )
+    # Names are unique ignoring capitals, when adding and when renaming.
+    taken = client.post(reverse("teams:new"), {"name": "security agents"})
+    assert (
+        taken.status_code == 400
+        and "There is already a team called Security Agents" in taken.content.decode()
+    )
+    renamed = client.post(reverse("teams:edit", args=[team.pk]), {"name": "SECURITY AGENTS"})
+    assert renamed.status_code == 400
+    # Changing only the capitals of its own name is fine.
+    client.post(reverse("teams:edit", args=[team.pk]), {"name": "NETWORK", "emails": "net@example.com"})
+    team.refresh_from_db()
+    assert team.name == "NETWORK"
+    with pytest.raises(ValidationError, match="already a team called"):
+        services.create_team(actor=None, name="network ")
+
+
+def test_team_page_and_list_show_the_contacts(administrator, agents, network):
+    client = signed_in(administrator)
+    page = client.get(reverse("teams:detail", args=[agents.pk])).content.decode()
+    contacts = page[page.index('id="contacts"') :]
+    assert contacts.index("Team email") < contacts.index("agents@example.com")
+    assert "Escalation contact" in contacts and "Agent Lead" in contacts and "lead@example.com" in contacts
+    assert "Also notify" in contacts and "watch@example.com" in contacts
+    assert reverse("teams:edit", args=[agents.pk]) + "#contacts" in contacts
+    mute = ResolverTeam.objects.create(name="Mute")
+    page = client.get(reverse("teams:detail", args=[mute.pk])).content.decode()
+    assert "No team email" in page and "No escalation contact email" in page
+
+    listing = client.get(reverse("teams:list")).content.decode()
+    assert "<th>Contacts</th>" in listing
+    assert "Escalation: Agent Lead · lead@example.com" in listing and "Also notify: 1 email" in listing
+    assert "No team email" in listing
+    found = client.get(reverse("teams:list"), {"q": "agent lead"}).content.decode()
+    assert "Security Agents" in found and "Network" not in found
 
 
 def test_users_see_only_teams_they_are_on(agents, network):
@@ -601,3 +664,42 @@ def test_api_shows_and_filters_by_team(client, superadmin, operation, agents, es
     assert teams[0]["emails"] == ["agents@example.com", "agents2@example.com"]
     limited = {"Authorization": f"Bearer {make_token(superadmin, scopes=['applications:read'])}"}
     assert client.get("/api/v1/resolver-teams", headers=limited).json()[0]["emails"] is None
+
+
+# Fixes from QA (docs/qa/03-resolver-teams.md) -----------------------------------------------------------------------
+
+LONG_EMAIL = "a" * 60 + "@" + ".".join(["b" * 50] * 4) + ".com"  # a valid address, 268 characters
+
+
+@pytest.mark.parametrize("field", ["emails", "escalation_email", "extra_emails"])
+def test_every_team_email_is_capped_at_254_characters(administrator, field):
+    response = signed_in(administrator).post(reverse("teams:new"), {"name": "Long", field: LONG_EMAIL})
+    assert response.status_code == 400 and field in response.context["form"].errors
+    assert not ResolverTeam.objects.exists()
+    exactly = "a" * 64 + "@" + ".".join(["b" * 61] * 3) + ".com"  # 254 characters: still fine
+    assert len(exactly) == 254
+    response = signed_in(administrator).post(reverse("teams:new"), {"name": "Exact", field: exactly})
+    assert response.status_code == 302
+
+
+def test_team_list_is_alphabetical(administrator):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    for name in ["Network Platform", "Cloud Platform", "No Contacts Yet", "DATABASE OPS", "Security Agents"]:
+        ResolverTeam.objects.create(name=name)
+    with CaptureQueriesContext(connection) as queries:
+        response = signed_in(administrator).get(reverse("teams:list"))
+    assert [t.name for t in response.context["teams"]] == [
+        t.name for t in ResolverTeam.objects.order_by("name")
+    ]
+    # The list counts routing rules (GROUP BY), which drops the model's ordering unless the view orders again.
+    listing = next(q["sql"] for q in queries.captured_queries if 'COUNT("teams_routingrule"' in q["sql"])
+    assert 'ORDER BY "teams_resolverteam"."name"' in listing
+
+
+def test_a_description_typed_in_a_browser_is_the_same_as_one_from_a_file(administrator):
+    team = ResolverTeam.objects.create(name="Agents", description="Line 1\nLine 2")
+    client = signed_in(administrator)
+    client.post(reverse("teams:edit", args=[team.pk]), {"name": "Agents", "description": "Line 1\r\nLine 2"})
+    assert not AuditEvent.objects.filter(action="team.updated").exists()

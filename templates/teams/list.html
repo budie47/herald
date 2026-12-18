@@ -3,29 +3,33 @@
 {% block content %}
 <div class="page-head">
   <div><h1 class="page-title">Resolver teams</h1><div class="page-sub">Teams that fix findings for many applications: security agents, network, a cloud platform team.</div></div>
-  <div class="page-actions">{% if can.teams_manage %}<a class="btn btn-primary btn-sm" href="{% url 'teams:new' %}"><i class="bi bi-plus-lg me-1"></i>Add team</a>{% endif %}</div>
+  <div class="page-actions">{% if can.teams_manage %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'teams:import' %}"><i class="bi bi-upload me-1"></i>Import</a><a class="btn btn-primary btn-sm" href="{% url 'teams:new' %}"><i class="bi bi-plus-lg me-1"></i>Add team</a>{% endif %}</div>
 </div>
 {% with tab="teams" %}{% include "teams/_tabs.html" %}{% endwith %}
 {% if not teams and not q %}
 <div class="card"><div class="empty"><i class="bi bi-people"></i>
   <div class="empty-title">{% if can.teams_manage %}No resolver teams yet{% else %}You aren't on any resolver team{% endif %}</div>
   <p class="small mb-3 mx-auto">A finding handed to a team, by a person or a routing rule, stays on its application but goes in the team's email instead of the application team's.</p>
-  {% if can.teams_manage %}<a class="btn btn-primary btn-sm" href="{% url 'teams:new' %}"><i class="bi bi-plus-lg me-1"></i>Add the first team</a>{% endif %}
+  {% if can.teams_manage %}<div class="d-flex justify-content-center gap-2"><a class="btn btn-primary btn-sm" href="{% url 'teams:new' %}"><i class="bi bi-plus-lg me-1"></i>Add the first team</a><a class="btn btn-outline-secondary btn-sm" href="{% url 'teams:import' %}"><i class="bi bi-upload me-1"></i>Import from a file</a></div>{% endif %}
 </div></div>
 {% else %}
 <div class="card">
   <form class="filter-bar" method="get">
-    <input class="form-control form-control-sm search" type="search" name="q" value="{{ q }}" placeholder="Search name, description or email" aria-label="Search">
+    <input class="form-control form-control-sm search" type="search" name="q" value="{{ q }}" placeholder="Search name, description, contact name or email" aria-label="Search">
     <button class="btn btn-sm btn-dark" type="submit">Search</button>
   </form>
   <div class="table-responsive">
     <table class="table h-table table-hover table-stack">
-      <thead><tr><th>Team</th><th>Team email</th><th class="num">Open server</th><th class="num">Open cloud</th><th class="num">Placed by hand</th><th class="num">Rules on</th><th>Follow-ups</th></tr></thead>
+      <thead><tr><th>Team</th><th>Contacts</th><th class="num">Open server</th><th class="num">Open cloud</th><th class="num">Placed by hand</th><th class="num">Rules on</th><th>Follow-ups</th></tr></thead>
       <tbody>
       {% for team in teams %}
         <tr>
           <td data-label="Team"><a class="row-link" href="{% url 'teams:detail' team.pk %}">{{ team.name }}</a>{% if team.description %}<div class="cell-sub cell-trunc">{{ team.description }}</div>{% endif %}</td>
-          <td data-label="Team email">{% if team.has_email %}{{ team.email_list|join:", " }}{% else %}<span class="badge text-bg-warning">Not set</span>{% endif %}</td>
+          <td data-label="Contacts" class="small">
+            <div>{% if team.has_email %}{{ team.email_list|join:", " }}{% else %}<span class="badge text-bg-warning">No team email</span>{% endif %}</div>
+            {% if team.escalation_email or team.escalation_name %}<div class="cell-sub" title="Escalation contact">Escalation: {% if team.escalation_name %}{{ team.escalation_name }}{% if team.escalation_email %} · {% endif %}{% endif %}{{ team.escalation_email }}</div>{% endif %}
+            {% with also=team.extra_email_list|length %}{% if also %}<div class="cell-sub" title="{{ team.extra_email_list|join:', ' }}">Also notify: {{ also }} email{{ also|pluralize }}</div>{% endif %}{% endwith %}
+          </td>
           <td data-label="Open server" class="num"><a href="{% url 'server_findings:list' %}?team={{ team.pk }}">{{ team.counts.server }}</a></td>
           <td data-label="Open cloud" class="num"><a href="{% url 'cloud_findings:list' %}?team={{ team.pk }}">{{ team.counts.cloud }}</a></td>
           <td data-label="Placed by hand" class="num">{{ team.counts.manual }}</td>

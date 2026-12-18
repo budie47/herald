@@ -9,6 +9,7 @@ import re
 
 from django.conf import settings
 from django.db import models
+from django.db.models.functions import Upper
 
 
 def split_emails(text):
@@ -22,21 +23,32 @@ class Source(models.TextChoices):
 
 
 class ResolverTeam(models.Model):
-    name = models.CharField("team name", max_length=100, unique=True)
+    """A team that fixes findings across many applications. Its form has two parts, as in the first Herald:
+
+    - Team details: its name (unique, ignoring capitals) and what it handles.
+    - Notification contacts: the team email (gets the team's emails), the escalation contact (gets escalations, with
+      the team copied) and also notify (copied on every email).
+
+    Everyone whose email is in any of these sees the team's page and its findings."""
+
+    name = models.CharField("team name", max_length=100)
+    description = models.TextField(
+        blank=True,
+        help_text="What the team handles, for example the agents it runs on every server.",
+    )
     emails = models.TextField(
         "team email",
         blank=True,
-        help_text="Receives the team's emails. Separate several with commas or new lines.",
+        help_text="Receives the team's notifications. Separate several with commas.",
     )
-    escalation_name = models.CharField("escalation contact", max_length=150, blank=True)
-    escalation_email = models.EmailField("escalation email", blank=True, help_text="Receives escalations.")
+    escalation_name = models.CharField("escalation contact name", max_length=150, blank=True)
+    escalation_email = models.EmailField(
+        "escalation contact email", blank=True, help_text="Receives escalations, usually the team lead."
+    )
     extra_emails = models.TextField(
         "also notify",
         blank=True,
-        help_text="Copied on every email. Separate several with commas or new lines.",
-    )
-    description = models.TextField(
-        blank=True, help_text="What this team fixes, for example the agents it runs."
+        help_text="Additional emails, copied on every email. Separate several with commas or new lines.",
     )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
@@ -46,9 +58,22 @@ class ResolverTeam(models.Model):
 
     class Meta:
         ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                Upper("name"),
+                name="resolverteam_name_unique_ci",
+                violation_error_message="A team with that name already exists (capitals don't matter).",
+            )
+        ]
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        self.name = self.name.strip()
+        self.escalation_name = self.escalation_name.strip()
+        self.escalation_email = self.escalation_email.strip().lower()
+        super().save(*args, **kwargs)
 
     def email_list(self):
         return split_emails(self.emails)
@@ -58,7 +83,9 @@ class ResolverTeam(models.Model):
 
     def member_emails(self):
         """People whose email is on the team see its page and its findings."""
-        return set(self.email_list()) | set(self.extra_email_list()) | {self.escalation_email.lower()} - {""}
+        return (set(self.email_list()) | set(self.extra_email_list()) | {self.escalation_email.lower()}) - {
+            ""
+        }
 
     @property
     def has_email(self):
