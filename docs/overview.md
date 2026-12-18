@@ -36,11 +36,11 @@ A vulnerability scanner can tell you that a container image or server has a crit
 
 ## Who uses Herald
 
-Herald uses **four fixed roles** backed by 15 explicit capabilities (see [Role × Capability matrix](reference.md#3-roles-and-capabilities)):
+Herald uses **four fixed roles** backed by 16 explicit capabilities (see [Role × Capability matrix](reference.md#3-roles-and-capabilities)):
 
 | Role | Typical person | What they can do |
 |---|---|---|
-| **Superadmin** | Herald system owner | Full access, including managing users, roles, and password resets |
+| **Superadmin** | Herald system owner | Full access, including managing users, roles, and password resets, and **Settings > Purge all data** |
 | **Administrator** | Vulnerability management lead | Upload/apply imports, manage applications/contacts, send notifications & manage follow-ups, configure resolver teams & routing rules, approve/reject/renew/revoke other people's false positives, manage settings, service accounts, webhooks, and view the audit log |
 | **Operation** | Security operations analyst | View all applications, findings, and notifications; fix ownership gaps (assign cloud accounts & servers, match Qualys hosts); hand findings to resolver teams; request false positives |
 | **User** | Application or resolver team member | View only the applications where their email is listed as a contact and the resolver teams their email is on; request false positives or risk acceptances on those findings |

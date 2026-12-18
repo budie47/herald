@@ -15,7 +15,7 @@ Herald reads three file-based reports. There is no live connection to the scanne
 | **Qualys** ("Asset Vuln Datalist") | Server findings per Qualys host (`Asset Id`) and `QID`, including severity, status, detection type, ports/protocols, QDS, TruRisk, CISA KEV (from RTI), solution, and results |
 
 From these reports Herald maintains:
-- **Applications**, identified by case-insensitive **App ID** (cannot contain `/`, `,`, `;`, or spaces), with **contacts** in 8 roles (`Support team`, `Application owner`, `Technical`, `Business`, `CMS`, `Group`, `Financial`, `Also notify`).
+- **Applications**, identified by case-insensitive **App ID** (cannot contain `/`, `,`, `;`, or spaces), with **contacts** in 4 roles (`Support team`, `Application owner`, `Also notify`, and `Group` from Salus).
 - **Servers** (from CMDB) and **Cloud accounts** (AWS, Azure, GCP, Other — from Salus or added manually).
 - **Findings**: **Cloud findings** (one per Salus `Alert ID`) and **Server findings** (one per Qualys host + `QID`, combining multiple ports into a single row like `443/TCP, 3389/TCP`).
 
@@ -125,9 +125,9 @@ Both cloud and server findings use the same five normalized levels and colour pa
 | **User** | Sees only applications where their email is a contact (plus their servers, cloud accounts, and findings) and resolver teams their email is on. Can request false positives / risk acceptances on those findings. |
 | **Operation** | Sees everything across Herald. Fixes ownership gaps (adds/assigns cloud accounts, assigns servers, matches Qualys hosts), hands findings to resolver teams, and views notifications. |
 | **Administrator** | Everything Operation can do, plus: registers/edits/deletes applications and contacts, uploads & applies imports, sends emails & manages follow-ups, manages resolver teams & routing rules, approves/rejects/renews/revokes other people's false positives, manages settings, service accounts, webhooks, and views the audit log. |
-| **Superadmin** | Everything, including managing users and assigning roles. |
+| **Superadmin** | Everything, including managing users, assigning roles and purging all data. |
 
-See [Technical reference — Roles and capabilities](reference.md#3-roles-and-capabilities) or **Settings > Roles** in Herald for the exact 15-capability matrix.
+See [Technical reference — Roles and capabilities](reference.md#3-roles-and-capabilities) or **Settings > Roles** in Herald for the exact 16-capability matrix.
 
 ---
 

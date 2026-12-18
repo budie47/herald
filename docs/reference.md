@@ -125,6 +125,7 @@ Disabled while `HERALD_OAUTH_ISSUER` or `HERALD_OAUTH_JWKS_URL` is empty.
 | Password minimum length | `12` characters | `herald/settings/base.py` |
 | Password reset link lifetime | `1 hour` (`3,600` s) | `herald/settings/base.py` |
 | Header scan window | First `50` rows | `apps/ingest/reader.py` |
+| Application and resolver team import limits | `5,000` rows, `10 MB` per file | `apps/core/bulk_import.py` |
 | Import bulk batch size | `2,000` rows | `cmdb.py`, `salus.py`, `qualys.py` |
 | Qualys `Results` truncation | `4,000` characters | `apps/findings/qualys.py` |
 | Dashboard weekly flow window | `13` weeks (Monday-aligned) | `apps/dashboard/services.py` |
@@ -147,13 +148,14 @@ Defined once in `apps/accounts/roles.py` and displayed live at **Settings > Role
 | Capability | Description | Superadmin | Administrator | Operation | User |
 |---|---|:---:|:---:|:---:|:---:|
 | `users.manage` | Create users, assign roles, and reset passwords | ✓ | | | |
+| `data.purge` | Purge all data, leaving Herald like a new install (**Settings > Purge all data**) | ✓ | | | |
 | `service_accounts.manage` | Manage service accounts and API tokens | ✓ | ✓ | | |
 | `webhooks.manage` | Manage outbound webhooks | ✓ | ✓ | | |
 | `teams.manage` | Add and edit resolver teams and routing rules | ✓ | ✓ | | |
 | `dispositions.decide` | Approve, reject, renew, revoke false positives (not own) | ✓ | ✓ | | |
 | `settings.manage` | Change email and findings policy settings | ✓ | ✓ | | |
-| `audit.view` | View the append-only audit log | ✓ | ✓ | | |
-| `applications.manage` | Register, edit, delete applications and contacts | ✓ | ✓ | | |
+| `audit.view` | View the append-only audit log (only **Purge all data** deletes it) | ✓ | ✓ | | |
+| `applications.manage` | Add, edit, delete applications and contacts | ✓ | ✓ | | |
 | `imports.manage` | Upload, apply, and discard data imports | ✓ | ✓ | | |
 | `notifications.send` | Email teams, record responses, escalate, close follow-ups | ✓ | ✓ | | |
 | `applications.view_all` | View all applications (Users see only their contact apps) | ✓ | ✓ | ✓ | |
@@ -218,7 +220,55 @@ Header names are matched ignoring case, spaces, underscores, and punctuation (`r
 | `os`, `os_version`, `os_end_of_life`, `environment` | | `OS`, `OS Version`, `End of Life`/`OS End of Life`, `Environment` |
 | `app_id`, `app_service`, `portfolio`, `service_area`, `data_classification` | | `App ID`/`AppID`, `App Service`/`Application Name`, `Service Portfolio`, `Service Area`, `Data Classification` |
 | Org fields (`CloudAccount.attributes`) | | `CSB ID`, `CMS`, `Function`, `Participating Firm`, `Country` |
-| OMNI contacts | | `OMNI Technical Contact`/`Technical Contact`, `OMNI Business Contact`/`Business Contact`, `OMNI CMS Contact`/`CMS Contact`, `OMNI Group Contact`/`Group Contact`, `OMNI Financial Contact`/`Financial Contact` |
+| OMNI contacts | | `OMNI Technical Contact`/`Technical Contact` (fills the Support team when Herald has none), `OMNI Group Contact`/`Group Contact` (Group contact). OMNI Business, CMS and Financial contacts are ignored |
+
+### Applications and contacts (`apps/applications/importer.py`)
+
+Uploaded on **Applications > Import**, not on the Imports page: it is checked and applied straight away, without the
+worker. The columns match the Add application form, and the page offers an empty CSV and Excel template.
+
+| Field | Required | Accepted column headers |
+|---|:---:|---|
+| `app_id` | **Yes** | `App ID`, `AppID`, `Application ID` |
+| `name`, `service`, `department` | | `Name`/`Application name`; `Business service`/`Service`; `Department` |
+| `support_name`, `support_emails` | | `Support team name`/`Support team`; `Support team email`/`Support team emails`/`Support email` |
+| `owner_name`, `owner_emails` | | `Application owner`/`Owner`; `Application owner email`/`Application owner emails`/`Owner email` |
+| `extra_emails` | | `Additional emails`/`Also notify`/`Additional email` (the form's Also notify) |
+| `notes` | | `Notes` |
+
+Several emails in one cell are separated by commas, semicolons, spaces or new lines. Each row is validated with the
+Add application form (App ID characters, lengths, email addresses of at most 254 characters, a contact name only with
+an email); an App ID used on two rows (ignoring capitals) is an error. If any row has an error nothing is imported. App
+IDs already in Herald are updated (the default: filled cells replace the current value, empty cells keep it, and an
+email cell with only separators counts as empty) or skipped, as chosen on upload. Emails are compared as sets and text
+ignoring line endings (`\r\n` or `\n`), so neither alone makes a row an **Update**. Changes go through
+`create_application`, `update_application` and `set_contacts`, so the audit log, webhooks and "contacts managed in
+Herald" behave as for a change made by hand.
+
+### Resolver teams (`apps/teams/importer.py`)
+
+Uploaded on **Resolver teams > Import** and checked and applied the same way as the application import (both use
+`apps/core/bulk_import.py`: the file reader, the check, the preview and confirm pages, the templates and the limits).
+The columns match the Add team form.
+
+| Field | Required | Accepted column headers |
+|---|:---:|---|
+| `name` | **Yes** | `Team name`, `Team`, `Name`, `Resolver team` |
+| `description` | | `Description`, `What they handle`, `Handles` |
+| `emails` | | `Team email`, `Team emails`, `Email` |
+| `escalation_name` | | `Escalation contact name`, `Escalation contact`, `Escalation name` |
+| `escalation_email` | | `Escalation contact email`, `Escalation email` (one address) |
+| `extra_emails` | | `Also notify`, `Additional emails`, `Additional email` |
+
+A row matches an existing team by name, ignoring capitals; the same name on two rows is an error. Each row is
+validated with the Add team form. Teams already in Herald are updated (filled cells replace the current value, empty
+cells keep it; the name is never changed) or skipped. Changes go through `create_team` and `update_team`, and the file
+is recorded as one `teams.imported` audit event.
+
+Shared by both (`apps/core/bulk_import.py`): files are `.csv` (UTF-8, Windows-1252, or UTF-16 with a byte order mark;
+a file with a NUL character is refused), `.xlsx` or `.xlsm`. The check is kept in the session with a fingerprint of
+every row's plan and of the records it touches; **Import** takes a PostgreSQL advisory lock per kind of import, plans
+again and imports only if the fingerprint still matches, else shows the check again. **Cancel** drops the check.
 
 ### Qualys Server Findings (`apps/findings/qualys.py`)
 
@@ -265,7 +315,7 @@ Header names are matched ignoring case, spaces, underscores, and punctuation (`r
 | `notifications_followupevent` | `FollowUpEvent` | `pk` | Follow-up timeline entries |
 | `notifications_sendbatch` | `SendBatch` | `pk` | Single & bulk email batches |
 | `notifications_notification` | `Notification` | `(batch, position)` unique | Individual email delivery records |
-| `teams_resolverteam` | `ResolverTeam` | `name` unique | Resolver teams & contact lists |
+| `teams_resolverteam` | `ResolverTeam` | `UPPER(name)` unique (`resolverteam_name_unique_ci`) | Resolver teams: name, description, team email, escalation contact name and email, also notify |
 | `teams_routingrule` | `RoutingRule` | Ordered by `(position, id)` | Automated routing rules (JSON conditions) |
 | `teams_teamchange` | `TeamChange` | Indexed `(source, finding_id)` | Full hand-over history per finding |
 | `dispositions_disposition` | `Disposition` | `pk` (+ M2M to cloud/server findings) | False positive & risk acceptance requests |
@@ -302,16 +352,16 @@ System tables managed by packages: `procrastinate_*` (job queue), `axes_*` (logi
 | `/` | `/`, `/healthz`, `/dashboard/refresh/` | Dashboard home, container health check, manual recount |
 | `/accounts/` | `login/`, `logout/`, `password/change/`, `password/reset/…` | Local sign-in, password change & reset |
 | `/oidc/` | `authenticate/`, `callback/` | OpenID Connect SSO (404 when disabled) |
-| `/applications/` | `""`, `new/`, `lookup/`, `<app_id>/`, `<app_id>/edit/`, `<app_id>/delete/`, `<app_id>/contacts/…` | Applications & contacts |
+| `/applications/` | `""`, `new/`, `lookup/`, `import/`, `import/apply/`, `import/template.csv`, `import/template.xlsx`, `<app_id>/`, `<app_id>/edit/`, `<app_id>/delete/` | Applications & contacts (contacts are edited on the application's form) |
 | `/cloud-accounts/` | `""`, `new/`, `<pk>/`, `<pk>/assign/` | Cloud accounts & App ID assignment |
 | `/servers/` | `""`, `lookup/`, `<pk>/`, `<pk>/assign/` | CMDB servers & manual App ID assignment |
 | `/cloud-findings/` | `""`, `export.csv`, `<alert_id>/` | Cloud findings list, CSV export, detail |
 | `/server-findings/` | `""`, `export.csv`, `hosts/`, `hosts/<pk>/match/`, `<pk>/` | Server findings list, CSV export, Qualys host matching, detail |
 | `/imports/` | `""`, `<pk>/`, `<pk>/status/`, `<pk>/apply/`, `<pk>/discard/`, `<pk>/rejected.csv` | Upload, live status polling, preview, apply/discard, rejected CSV |
 | `/notifications/` | `""`, `follow-ups/<pk>/…`, `send/`, `notify/<app_id>/`, `batches/…`, `emails/` | Follow-ups, bulk/single send, live batches, sent email log |
-| `/teams/` | `""`, `new/`, `hand-over/`, `rules/…`, `<pk>/`, `<pk>/edit/`, `<pk>/delete/`, `<pk>/notify/` | Resolver teams, manual hand-over, routing rules |
+| `/teams/` | `""`, `new/`, `import/`, `import/apply/`, `import/template.csv`, `import/template.xlsx`, `hand-over/`, `rules/…`, `<pk>/`, `<pk>/edit/`, `<pk>/delete/`, `<pk>/notify/` | Resolver teams, manual hand-over, routing rules |
 | `/false-positives/` | `""`, `new/`, `export.csv`, `evidence/<pk>/`, `<pk>/`, `<pk>/<action>/` | Dispositions, evidence downloads, scanner CSV export |
-| `/settings/` | `policy/`, `email/`, `email/test/`, `users/…`, `roles/`, `service-accounts/…`, `api-tokens/<pk>/revoke/`, `webhooks/…`, `audit/` | All settings & administration |
+| `/settings/` | `policy/`, `email/`, `email/test/`, `users/…`, `roles/`, `service-accounts/…`, `api-tokens/<pk>/revoke/`, `webhooks/…`, `audit/`, `purge/` | All settings & administration (`purge/` is Superadmin only) |
 | `/api/v1/` | `docs`, `openapi.json`, `health`, `me`, `lookup`, `applications/…`, `servers/…`, `cloud-accounts/…`, `cloud-findings/…`, `server-findings/…`, `dashboard`, `dispositions/…`, `resolver-teams` | REST API v1 (see [API guide](api/README.md)) |
 
 ---
@@ -363,10 +413,11 @@ System tables managed by packages: `procrastinate_*` (job queue), `axes_*` (logi
 - **Authentication:** `auth.login`, `auth.login_failed`, `auth.logout`, `auth.locked_out`, `auth.sso_failed`, `auth.password_changed`, `auth.password_reset_link_sent`, `auth.password_reset_completed`
 - **Users:** `user.created`, `user.updated`, `user.temporary_password_set`, `user.reset_link_requested`
 - **Settings:** `settings.email_updated`, `settings.policy_updated`, `settings.test_email_sent`
-- **Applications & ownership:** `application.created`, `application.updated`, `application.deleted`, `contact.added`, `contact.removed`, `cloud_account.created`, `cloud_account.assigned`, `server.assigned`, `qualys_host.matched`
+- **Purge all data:** `data.purged` (the only entry left after a purge: who, when, from where, and the rows deleted per group, uploaded files removed and queued jobs cancelled), `data.purge_refused` (wrong password on the purge form)
+- **Applications & ownership:** `application.created`, `application.updated`, `application.deleted`, `contact.added`, `contact.updated`, `contact.removed`, `applications.imported` (one per import file, with its counts; each application change is also recorded on its own), `cloud_account.created`, `cloud_account.assigned`, `server.assigned`, `qualys_host.matched`
 - **Imports:** `import.uploaded`, `import.apply_requested`, `import.applied`, `import.discarded`, `import.failed`
 - **Notifications & follow-ups:** `notifications.queued`, `notifications.batch_paused`, `notifications.batch_resumed`, `notifications.batch_cancelled`, `follow_up.response`, `follow_up.remark`, `follow_up.closed`
-- **Resolver teams & routing:** `team.created`, `team.updated`, `team.deleted`, `findings.handed_over`, `findings.follow_rules` *(plus routing rule actions)*
+- **Resolver teams & routing:** `team.created`, `team.updated`, `team.deleted`, `teams.imported` (one per import file, with its counts; each team change is also recorded on its own), `findings.handed_over`, `findings.follow_rules` *(plus routing rule actions)*
 - **Dispositions:** `disposition.requested`, `disposition.withdrawn`, `disposition.approved`, `disposition.rejected`, `disposition.renewed`, `disposition.revoked`, `disposition.expired`
 - **API & Webhooks:** `service_account.created`, `service_account.updated`, `service_account.enabled`, `service_account.disabled`, `api_token.created`, `api_token.revoked`, `api_token.refused`, `api_oauth.refused`, `api.rate_limited`, `webhook.created`, `webhook.updated`, `webhook.deleted`, `webhook.secret_rotated`, `webhook.test_sent`, `webhook.redelivered`, `webhook.delivery_failed`
 

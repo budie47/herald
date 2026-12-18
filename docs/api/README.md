@@ -257,6 +257,7 @@ secret) before trusting the body, and refuse old timestamps:
 ```python
 import hashlib, hmac, time
 
+
 def verify(secret: str, headers, body: bytes) -> bool:
     ts = headers["X-Herald-Timestamp"]
     expected = hmac.new(secret.encode(), ts.encode() + b"." + body, hashlib.sha256).hexdigest()
