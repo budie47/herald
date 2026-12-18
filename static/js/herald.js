@@ -1,11 +1,37 @@
 // Small behaviours used across pages. Herald serves no inline scripts (the security policy blocks them).
 document.addEventListener("DOMContentLoaded", () => {
-  // <form data-confirm="Are you sure?"> asks before submitting.
+  // <form data-confirm="Are you sure?"> asks before submitting, unless a required field is still empty (the server
+  // then says what is missing, and nothing happens). <form data-submit-once> sends once: a second click while the
+  // first is on its way does nothing, and its buttons are disabled.
   document.body.addEventListener("submit", (event) => {
-    const message = event.target.dataset.confirm;
-    if (message && !window.confirm(message)) {
+    const form = event.target;
+    const message = form.dataset.confirm;
+    if (message && form.checkValidity() && !window.confirm(message)) {
       event.preventDefault();
+      return;
     }
+    if (!("submitOnce" in form.dataset)) return;
+    if (form.dataset.submitted) {
+      event.preventDefault();
+      return;
+    }
+    form.dataset.submitted = "1";
+    // Disabled after this event, so the clicked button's own name and value are still sent.
+    setTimeout(() => {
+      form.querySelectorAll("button[type=submit], input[type=submit]").forEach((b) => {
+        b.disabled = true;
+      });
+    });
+  });
+  // Coming back with the browser's Back button shows the page as it was left: let its forms be sent again.
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    document.querySelectorAll("form[data-submit-once]").forEach((form) => {
+      delete form.dataset.submitted;
+      form.querySelectorAll("button[type=submit], input[type=submit]").forEach((b) => {
+        b.disabled = false;
+      });
+    });
   });
 
   // <button data-copy-target="#id"> copies that element's text.

@@ -121,7 +121,8 @@ class SiteSettings(models.Model):
 
 
 class AuditEvent(models.Model):
-    """Append-only record of who did what. Never edited or deleted by the application."""
+    """Append-only record of who did what. Never edited, and deleted only by Settings > Purge all data, which then
+    records who purged and when."""
 
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     actor = models.ForeignKey(

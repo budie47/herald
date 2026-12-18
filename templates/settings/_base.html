@@ -24,6 +24,10 @@
       <div class="nav-group">Records</div>
       <a class="nav-link {% if current == 'audit' %}active{% endif %}" href="{% url 'settings:audit' %}"><i class="bi bi-journal-text"></i>Audit log</a>
       {% endif %}
+      {% if can.data_purge %}
+      <div class="nav-group">Danger zone</div>
+      <a class="nav-link {% if current == 'purge' %}active{% else %}text-danger{% endif %}" href="{% url 'settings:purge' %}"><i class="bi bi-trash"></i>Purge all data</a>
+      {% endif %}
     </nav>
   </div>
   <div class="col-md-9 col-xl-10">{% block settings_content %}{% endblock %}</div>

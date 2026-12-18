@@ -4,13 +4,13 @@ from datetime import datetime, time
 from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
 from django.core.paginator import Paginator
-from django.db import connection, transaction
+from django.db import OperationalError, connection, transaction
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.accounts.decorators import capability_required
 
@@ -18,7 +18,7 @@ from . import audit
 from .crypto import SecretUnreadable
 from .email import EmailNotConfigured, send_email
 from .models import AuditEvent, SiteSettings
-from .settings_forms import EmailSettingsForm, PolicySettingsForm, TestEmailForm
+from .settings_forms import EmailSettingsForm, PolicySettingsForm, PurgeForm, TestEmailForm
 
 log = logging.getLogger(__name__)
 
@@ -151,6 +151,7 @@ def audit_log(request):
         "import.",
         "notifications.",
         "follow_up.",
+        "data.",
     ]
     context = {
         "page": page,
@@ -161,3 +162,60 @@ def audit_log(request):
         "to": request.GET.get("to", ""),
     }
     return render(request, "settings/audit.html", context)
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+@capability_required("data.purge")
+def purge_data(request):
+    """Settings > Purge all data (Superadmin): delete every record, keep users, settings and integrations."""
+    from . import purge
+
+    form = PurgeForm(request.POST or None, user=request.user)
+    if request.method == "POST":
+        if form.is_valid():
+            try:
+                result = purge.purge_all(
+                    actor=request.user, request=request, loaded_at=form.cleaned_data["token"]
+                )
+            except purge.AlreadyPurged:
+                messages.info(
+                    request,
+                    "Herald was already purged after this page was loaded (a second click, perhaps), so nothing "
+                    "more was deleted. The audit log shows that purge.",
+                )
+                return redirect("settings:purge")
+            except OperationalError as exc:
+                log.warning("Purge gave up: %s", exc)
+                messages.error(
+                    request,
+                    "Nothing was deleted: Herald was busy with these records (an import or a send, for example). "
+                    "Wait for it to finish and try again.",
+                )
+                return redirect("settings:purge")
+            messages.success(
+                request,
+                f"All data purged: {result.total_rows:,} record{'s' if result.total_rows != 1 else ''} and "
+                f"{result.files:,} uploaded file{'s' if result.files != 1 else ''} deleted. Herald is like a new "
+                "install; users, settings, service accounts and webhooks are unchanged.",
+            )
+            if result.files_error:
+                messages.warning(
+                    request,
+                    f"Some uploaded files could not be removed ({result.files_error}). Delete the "
+                    f"{purge.UPLOAD_SUBDIR} folder in the upload volume by hand.",
+                )
+            return redirect("settings:purge")
+        # Only a password that was typed and wrong: an empty box is just a form left unfinished.
+        if form.has_error("password", code="wrong_password"):
+            audit.record("data.purge_refused", request=request, reason="wrong password")
+    context = {
+        "form": form,
+        "phrase": purge.CONFIRM_PHRASE,
+        "purged": [(group, n) for group, n in zip(purge.PURGED, purge.counts().values(), strict=True)],
+        "kept": purge.KEPT,
+        "files": purge.upload_file_count(),
+        "busy": purge.busy_work(),
+    }
+    context["total"] = sum(n for _, n in context["purged"])
+    return render(request, "settings/purge.html", context)
