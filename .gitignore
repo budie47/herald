@@ -12,3 +12,7 @@ sample_data/
 .pytest_cache/
 .ruff_cache/
 uploads/
+# Local data: database backups and scan exports
+backups/
+*.xlsx
+*.csv
