@@ -8,6 +8,14 @@
   {% if s.duplicates_merged %}<p class="mb-2 text-body-secondary">{{ s.duplicates_merged }} identical duplicate row{{ s.duplicates_merged|pluralize }} counted once.</p>{% endif %}
   {% if s.new_app_count %}<p class="mb-2">{% if run.status == 'applied' %}Registered{% else %}Will register{% endif %} <strong>{{ s.new_app_count }}</strong> App ID{{ s.new_app_count|pluralize }}, with the Salus contacts: {{ s.new_app_ids|join:", " }}{% if s.new_app_count > s.new_app_ids|length %} and more{% endif %}.</p>{% endif %}
   {% if s.new_account_count %}<p class="mb-2">{% if run.status == 'applied' %}Added{% else %}Will add{% endif %} <strong>{{ s.new_account_count }}</strong> cloud account{{ s.new_account_count|pluralize }}: {{ s.new_accounts|join:", " }}{% if s.new_account_count > s.new_accounts|length %} and more{% endif %}.</p>{% endif %}
+  {% if s.auto_assigned_count %}
+  <p class="mb-1">{% if run.status == 'applied' %}Assigned{% else %}Will assign{% endif %} <strong>{{ s.auto_assigned_count }}</strong> cloud account{{ s.auto_assigned_count|pluralize }} without an App ID to the one App ID all {{ s.auto_assigned_count|pluralize:"its,their" }} open alerts carry (at least {{ s.auto_assign.min_alerts }}). Findings there without an App ID of their own follow:</p>
+  <table class="table table-sm mb-2" id="auto-assigned">
+    <thead><tr><th>Cloud account</th><th>App ID</th><th class="text-end">Alerts</th></tr></thead>
+    <tbody>{% for a in s.auto_assigned %}<tr><td>{% if a.pk %}<a href="{% url 'cloud_accounts:detail' a.pk %}">{{ a.account }}</a>{% else %}{{ a.account }}{% endif %}{% if a.name %} <span class="text-body-secondary">({{ a.name }})</span>{% endif %}</td><td>{{ a.app_id }}</td><td class="text-end">{{ a.alerts }}</td></tr>{% endfor %}
+    {% if s.auto_assigned_count > s.auto_assigned|length %}<tr><td colspan="3" class="text-body-secondary">The first {{ s.auto_assigned|length }} of {{ s.auto_assigned_count }}.</td></tr>{% endif %}</tbody>
+  </table>
+  {% elif s.auto_assign and not s.auto_assign.on %}<p class="mb-2 text-body-secondary">Assigning cloud accounts from Salus is off in Settings, so new accounts wait for someone to assign them.</p>{% endif %}
   {% if run.status == 'applied' and s.contacts_added %}<p class="mb-2">Added {{ s.contacts_added }} Salus contact{{ s.contacts_added|pluralize }}.</p>{% endif %}
   {% if s.contact_differences %}
   <p class="mb-1">Contacts edited in Herald differ from Salus. Herald's are kept; check whether they need updating:</p>

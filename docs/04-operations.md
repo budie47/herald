@@ -15,7 +15,7 @@ cd /opt/herald
 | Weekly | Upload and finalize the MFS12 report, and Qualys if wanted. See [9.4](09-servers.md#94-weekly-upload-mfs12-and-qualys) | Administrator |
 | Weekly | Give unassigned servers an App ID | Operation |
 | Monthly | Upload and apply the CMDB server report. See [9.3](09-servers.md#93-monthly-upload-the-cmdb-report) | Administrator |
-| Weekly | Assign new cloud accounts | Operation |
+| Weekly | Assign new cloud accounts the Salus import didn't (mixed App IDs or too few alerts), and check the ones it did on the import page | Operation |
 | Weekly | Review overdue follow-ups, for applications and resolver teams | Administrator, Operation |
 | Weekly | Decide false positive and risk acceptance requests waiting for approval. See [11.5](11-false-positives.md#115-decide-a-request) | Administrators (two are needed) |
 | Monthly | Renew or let expire the approvals on **False positives > Expiring in 30 days** | Administrator |

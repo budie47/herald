@@ -72,7 +72,9 @@ def test_first_import_registers_findings_apps_contacts_and_accounts(administrato
         "PRD",
     )
     assert account.attributes["cms"] == "DEMO-IT"
-    assert account.application is None  # the account itself isn't assigned by Salus
+    assert (
+        account.application is None
+    )  # two alerts: fewer than needed to assign the account (see auto assign)
 
 
 def test_findings_without_app_id_follow_their_account(administrator):

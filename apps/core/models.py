@@ -76,6 +76,18 @@ class SiteSettings(models.Model):
         help_text="On: Users still see them on their pages, marked with the team that fixes them. Off: Users see only "
         "what their own team must fix. Administrators and Operation always see everything.",
     )
+    # Cloud accounts. A Salus import gives an account with no App ID the one App ID all its alerts carry.
+    auto_assign_accounts = models.BooleanField(
+        "Salus imports assign cloud accounts",
+        default=True,
+        help_text="On: when a Salus import is applied, a cloud account that has never had an App ID gets the one "
+        "App ID that all its open alerts carry. Accounts with alerts for more than one App ID stay manual.",
+    )
+    auto_assign_min_alerts = models.PositiveIntegerField(
+        "only with at least (alerts)",
+        default=3,
+        help_text="How many open alerts with that App ID an account needs before it is assigned. Fewer stay manual.",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

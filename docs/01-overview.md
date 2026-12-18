@@ -79,7 +79,7 @@ flowchart TD
 3. Herald removes duplicates and previews what will change. **Nothing is live yet.**
 4. The Administrator checks the preview and clicks **Finalize**.
 5. Herald marks new, unchanged, fixed, and reopened alerts, applies the routing rules, then refreshes the dashboard.
-6. Operation assigns any new cloud accounts that have no App ID.
+6. Herald assigns new cloud accounts whose alerts all agree on one App ID. Operation assigns the rest.
 7. Administrators notify application and resolver teams, and track their responses.
 8. Teams ask for false positives or risk acceptances where a finding doesn't apply, and a second Administrator
    decides.
@@ -92,7 +92,7 @@ flowchart TD
 | **Batch imports** | Combines many CSV or Excel files, removes duplicates, and previews every change |
 | **Completeness check** | Compares Herald's unique alert count with the Power BI total |
 | **Alert lifecycle** | Tracks Open, Remediated, Reopened, and Not seen |
-| **Cloud account assignment** | Assigns AWS accounts and Azure subscriptions to App IDs, with search and suggestions |
+| **Cloud account assignment** | Assigns AWS accounts and Azure subscriptions to App IDs, with search and suggestions. A Salus import assigns new accounts whose alerts all agree on one App ID |
 | **Application registry** | Stores team, owner, service, department, and notes for each App ID |
 | **Bulk contact import** | Loads contacts for thousands of App IDs with a preview of each change |
 | **Support-first notifications** | Emails the team first, with the top 10 alerts and the full list attached |
@@ -184,6 +184,7 @@ Reading all of the roughly 41 Power BI batches is estimated at **more than 2 hou
 | **Tagged alert** | An alert with an App ID from the scanner. |
 | **Untagged alert** | An alert with no App ID. It follows the App ID assigned to its cloud account. |
 | **Unassigned account** | A cloud account with untagged alerts and no assigned App ID. |
+| **Auto-assigned account** | A cloud account a Salus import assigned, because all its open alerts with an App ID carried the same one. |
 | **Team** | The support group that receives the first notification. |
 | **Owner** | The person who receives escalations for an application. |
 | **SLO** | Service Level Objective: the date by which an alert should be fixed. |

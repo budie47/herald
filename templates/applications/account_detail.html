@@ -33,7 +33,7 @@
         <div class="card-header"><h2 class="card-title-sm">App ID</h2></div>
         <div class="card-body">
           {% if account.application %}
-          <p class="small mb-2">Belongs to <a href="{% url 'applications:detail' account.application.app_id %}">{{ account.application }}</a>{% if account.assigned_by %}, assigned by {{ account.assigned_by.email }} on {{ account.assigned_at|date:"j M Y" }}{% endif %}. Findings here without an App ID of their own go to it.</p>
+          <p class="small mb-2">Belongs to <a href="{% url 'applications:detail' account.application.app_id %}">{{ account.application }}</a>{% if account.assigned_import_id %}, <span id="auto-assigned">assigned automatically by <a href="{% url 'ingest:detail' account.assigned_import_id %}">Salus import {{ account.assigned_import_id }}</a> on {{ account.assigned_at|date:"j M Y" }}</span>, because all its open alerts with an App ID carried this one{% elif account.assigned_by %}, assigned by {{ account.assigned_by.email }} on {{ account.assigned_at|date:"j M Y" }}{% endif %}. Findings here without an App ID of their own go to it.{% if account.assigned_import_id and can.cloud_accounts_assign %} If that's wrong, choose another App ID below, or clear it: Salus imports won't assign it again.{% endif %}</p>
           {% elif untagged %}
           <p class="small mb-2"><strong>{{ untagged }} open finding{{ untagged|pluralize }}</strong> here {{ untagged|pluralize:"has,have" }} no App ID of {{ untagged|pluralize:"its,their" }} own, so {{ untagged|pluralize:"it reaches,they reach" }} nobody until this account has one.</p>
           {% else %}
