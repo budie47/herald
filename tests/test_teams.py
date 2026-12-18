@@ -666,7 +666,7 @@ def test_api_shows_and_filters_by_team(client, superadmin, operation, agents, es
     assert client.get("/api/v1/resolver-teams", headers=limited).json()[0]["emails"] is None
 
 
-# Fixes from QA (docs/qa/03-resolver-teams.md) -----------------------------------------------------------------------
+# Fixes from QA: resolver teams --------------------------------------------------------------------------------------
 
 LONG_EMAIL = "a" * 60 + "@" + ".".join(["b" * 50] * 4) + ".com"  # a valid address, 268 characters
 

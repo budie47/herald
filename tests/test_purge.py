@@ -328,7 +328,7 @@ def test_nothing_is_deleted_if_herald_is_too_busy(superadmin, monkeypatch):
     assert purge.counts()["Applications and contacts"] == 1
 
 
-# Fixes from QA (docs/qa/04-purge.md) --------------------------------------------------------------------------------
+# Fixes from QA: purge -----------------------------------------------------------------------------------------------
 
 
 def test_a_second_click_doesnt_purge_again_or_lose_the_first_purges_record(superadmin):

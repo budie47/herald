@@ -299,7 +299,7 @@ def test_too_many_rows_and_too_large(administrator, monkeypatch):
     assert bulk_import.MAX_ROWS == 5000 and bulk_import.MAX_MB == 10
 
 
-# Fixes from QA (docs/qa/03-resolver-teams.md and the shared ones from 02) -------------------------------------------
+# Fixes from QA: resolver teams (and the shared ones from application import) ----------------------------------------
 
 
 def test_cells_with_only_separators_keep_the_current_emails(administrator, agents):

@@ -319,7 +319,7 @@ def test_too_many_rows(administrator, monkeypatch):
     assert "more than 2 rows" in body
 
 
-# Fixes from QA (docs/qa/02-application-import-remark.md, 01 and 03) -------------------------------------------------
+# Fixes from QA: application import and remarks (also add application and resolver teams) ----------------------------
 
 LONG_EMAIL = "a" * 60 + "@" + ".".join(["b" * 50] * 4) + ".com"  # a valid address, 268 characters
 

@@ -236,7 +236,7 @@ def test_detail_page_shows_contacts_servers_and_accounts(administrator):
         assert text in body
 
 
-# Fixes from QA (docs/qa/01-add-application.md) --------------------------------------------------------------------
+# Fixes from QA: add application -----------------------------------------------------------------------------------
 
 # Valid as an address (every label under 63 characters) but 268 characters long: more than an email column holds.
 LONG_EMAIL = "a" * 60 + "@" + ".".join(["b" * 50] * 4) + ".com"
